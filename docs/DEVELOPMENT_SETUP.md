@@ -1,0 +1,137 @@
+# ForgeAI development setup
+
+ForgeAI is in Phase 0. This setup builds the Python skeleton and verifies a
+local inference environment. It does not install an end-user coding agent.
+The required tools and local evaluation need **no paid software, API key,
+subscription or hosted inference**. Initial package and model downloads need
+internet access and disk space.
+
+## 1. Tools
+
+Use a 64-bit terminal, Git, stable uv, 64-bit CPython 3.12 and a stable Ollama
+release with local-only mode. Windows 11 x64 is verified. The Python layout is
+portable; other operating systems have not yet been tested here.
+OpenCode is the development interface. GitHub CLI is optional.
+
+Reuse compatible installations. Check `git --version`, `uv --version`,
+`uv python list --only-installed`, `ollama --version` and your OpenCode
+launcher's `--version`. For missing tools use the official instructions for
+[Git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/getting-started/installation/),
+[Ollama](https://ollama.com/download) and [OpenCode](https://opencode.ai/docs/).
+On Windows, check `winget show -e --id <ID> --source winget` before installing
+the corresponding missing tool with `winget install -e --id <ID> --source winget`.
+IDs: `Git.Git`, `astral-sh.uv`, `Ollama.Ollama`, optional `GitHub.cli`.
+Open a new terminal after a PATH change. Do not change global Python or Git
+settings for this project.
+
+## 2. One environment per checkout
+
+From the repository root, run `uv python find 3.12 --no-python-downloads`.
+Only if missing, use `uv python install 3.12 --no-bin`. The baseline is
+`3.12.x`; the recorded run used `3.12.16`. `.python-version` selects the
+minor release and `uv.lock` pins the dependency graph.
+
+uv normally uses `.venv/`. In a OneDrive checkout, **before the first uv sync
+and in each new project shell**, use a dedicated external environment instead:
+
+```powershell
+$env:UV_PROJECT_ENVIRONMENT = Join-Path $env:LOCALAPPDATA 'ForgeAI\venv'
+```
+
+Use a distinct location for each checkout. Never point uv at a shared or system
+environment: synchronization can remove unrelated packages. Keep this setting
+session-scoped. On Unix, the equivalent for a synced checkout is
+`export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/forgeai/venv"`.
+
+```sh
+uv sync --locked
+uv run python --version
+uv cache dir
+```
+
+No activation or global pip install is needed. Use `uv add` or `uv add --dev`
+only for approved dependency changes. Review `pyproject.toml` and `uv.lock`
+together. Hatchling runs in isolated builds. Keep caches, build output and
+model weights out of version control.
+
+## 3. Local inference
+
+Check for an existing server first. In PowerShell:
+
+```powershell
+$env:OLLAMA_HOST = 'http://127.0.0.1:11434'
+Invoke-RestMethod "$env:OLLAMA_HOST/api/version"
+(Invoke-RestMethod "$env:OLLAMA_HOST/api/status").cloud
+```
+
+If cloud is enabled, quit the idle Ollama tray app. For a dedicated terminal
+set `$env:OLLAMA_NO_CLOUD = '1'` before `ollama serve` (only if the server is
+stopped). For the Windows tray application, set the **user** environment
+variable `OLLAMA_NO_CLOUD=1`, then relaunch it in a fresh session. This affects
+all Ollama clients of that account. See the [official FAQ](https://docs.ollama.com/faq).
+On Unix, use `OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 ollama serve`
+or configure the existing service. Confirm `cloud.disabled` is true. Use only
+the loopback endpoint pinned in `pyproject.toml`; never expose the listener.
+
+Run `ollama list` and `ollama ps`. Reuse a suitable installed local model.
+For the Phase 0 tool-call check, the smallest model tested successfully was
+[`qwen3:1.7b`](https://ollama.com/library/qwen3:1.7b) (about 1.36 GB,
+Apache-2.0). If needed:
+
+```sh
+ollama pull qwen3:1.7b
+ollama show qwen3:1.7b
+ollama show --license qwen3:1.7b
+```
+
+Ollama manages weights separately (normally `%USERPROFILE%\.ollama\models`
+on Windows; check `OLLAMA_MODELS` and the server log for overrides). Compare
+the model IDs in the report because tags can change. The original
+[`qwen2.5-coder:3b`](https://ollama.com/library/qwen2.5-coder:3b) evaluation
+requires the **Qwen Research License**, limited to noncommercial research or
+evaluation. It is not required for general development. Do not bundle models
+or assume that their licenses match the proposed application license.
+
+## 4. Verification
+
+```sh
+uv lock --check
+uv run python scripts/verify_environment.py
+uv run python scripts/verify_environment.py --json
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv build
+```
+
+The verifier checks tools, imports, the virtual environment, a temporary file
+write, SQLite in memory, and local API metadata. A required failure exits 1.
+Missing optional GitHub CLI is a skip. The verifier never installs or pulls
+anything. To avoid uv synchronizing first, run the environment's Python
+directly or use `uv run --no-sync python scripts/verify_environment.py`.
+Unit tests are offline. `uv build` produces a source archive and wheel in `dist/`.
+
+For an **opt-in** live smoke test, wait until `ollama ps` is empty and run:
+
+```sh
+uv run python scripts/smoke_ollama.py qwen3:1.7b
+```
+
+Use an exact installed tag. Only fixed synthetic prompts are sent. The script
+compares Python syntax without executing it, verifies JSON and, when advertised,
+validates a native call to an in-memory addition mock. Text resembling a call
+does not count. A failed probe exits nonzero. No repository or shell access
+is granted to the model.
+
+## Troubleshooting
+
+- Wrong Python or missing package: check the project environment variable and
+  `.python-version`, then run `uv sync --locked`. Avoid creating another venv.
+- API unavailable: inspect the Ollama app and port before starting a server.
+  Check `%LOCALAPPDATA%\Ollama\server.log` privately. A missing `/api/status`
+  may indicate an older server that cannot attest to local-only mode.
+- Slow CPU or memory pressure: use one small model at a time. Let an idle model
+  expire or stop only your own model with `ollama stop <name:tag>`.
+- Keep `.forgeai-local/`, `.env` files, credentials and logs private. Git ignore
+  rules do not control filesystem synchronization. Never add secrets to reports
+  or send code to an outside service without permission.
