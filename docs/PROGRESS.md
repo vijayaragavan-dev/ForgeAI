@@ -3,13 +3,14 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current:** Phase 1 complete; next implement Phase 2 CLI, config and adapter.
-Pending: 2–11. Latest verified baseline: `21a75fd`.
+**Current:** Phase 2 complete; next implement safe workspace and budgeted context.
+Pending: 3–11. Prior gate: `d67345e`.
 
 | Phase | Changes and actual evidence |
 |---|---|
 | 0 | Reused external venv. Lock matches inventory; 14 environment checks, 3 tests, Ruff and wheel/sdist passed. |
 | 1 | Updated AGENTS and ignores, wrote design map. Local-only model policy, hash-bound approvals and Windows-first test scope confirmed. Verified byte-identical inventory copy under platformdirs data/private; original ignored, awaiting permission to delete. |
+| 2 | Added cli/config/model, entry point and tests. `uv run pytest` 7 passed, Ruff and build passed. Live Ask streamed LOCAL; missing model exit 3, invalid command 2. |
 
 ## Open decisions and limits
 

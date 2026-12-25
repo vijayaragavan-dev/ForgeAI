@@ -130,6 +130,8 @@ if __name__ == "__main__":
         TypeError,
         StopIteration,
     ) as exc:
-        raise SystemExit(f"FAIL: {type(exc).__name__} — check local Ollama and model")
+        raise SystemExit(
+            f"FAIL: {type(exc).__name__} — check local Ollama and model"
+        ) from None
     print(json.dumps(report, indent=2))
     raise SystemExit(int(not all(test["pass"] for test in report["checks"].values())))
