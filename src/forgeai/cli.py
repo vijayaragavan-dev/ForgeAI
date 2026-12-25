@@ -1,15 +1,19 @@
 """Terminal entry point."""
 
 import json
+import sqlite3
 import sys
+from contextlib import closing
 from importlib.metadata import version
 from pathlib import Path
 
 import typer
 
-from .config import Failure, clean, load
-from .context import build
+from .agent import Agent
+from .config import Blocked, Failure, clean, load
 from .model import LocalModel
+from .storage import Store
+from .tools import Registry
 from .workspace import Workspace
 
 app = typer.Typer(
@@ -55,16 +59,49 @@ def config():
     typer.echo(load(Path.cwd()).model_dump_json(indent=2))
 
 
+def terminal():
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def approve(action):
+    if not terminal():
+        return False
+    typer.echo(clean(action))
+    return input("Approve this exact action? Type yes: ") == "yes"
+
+
+def edit_plan(steps):
+    for i, step in enumerate(steps, 1):
+        typer.echo(f"{i}. {step}")
+    answer = input("Replacement plan (separate steps with |), or Enter to keep: ")
+    return [s.strip() for s in answer.split("|")] if answer else steps
+
+
 @app.command()
-def run(task: str, model: str | None = None, workspace: Path = Path(".")):
-    """Ask the local model."""
+def run(
+    task: str, model: str | None = None, workspace: Path = Path("."), mode: str = "ask"
+):
+    """Work on a task. Modes: ask, plan, build (interactive approvals)."""
+    if mode not in ("ask", "plan", "build"):
+        raise Failure("Choose ask, plan or build.", 2)
+    if mode == "build" and not terminal():
+        raise Blocked("Build requires an interactive terminal.")
     repo = Workspace(workspace)
     settings = load(repo.root, model=model)
-    LocalModel(settings).chat(
-        build(task, settings, repo.snippets(task)),
-        emit=lambda s: typer.echo(clean(s), nl=False),
-    )
-    typer.echo()
+    with closing(Store(repo.root)) as store:
+        store.start(settings.model, mode)
+        registry = Registry(repo, settings, store, mode, approve)
+        agent = Agent(
+            LocalModel(settings),
+            registry,
+            lambda s: typer.echo(clean(s), nl=False),
+            lambda s: typer.echo("\n" + clean(s)),
+            edit_plan,
+        )
+        report = agent.run(task)
+        typer.echo("\n" + report.evidence())
+        if report.code:
+            raise typer.Exit(report.code)
 
 
 def main():
@@ -75,8 +112,13 @@ def main():
     except Failure as exc:
         typer.echo(clean(str(exc)), err=True)
         sys.exit(exc.code)
-    except (KeyboardInterrupt, typer.Abort):
+    except (KeyboardInterrupt, EOFError, typer.Abort):
         sys.exit(130)
+    except sqlite3.Error:
+        typer.echo(
+            "History is locked or invalid. Preserve it and check local state.", err=True
+        )
+        sys.exit(1)
     except (OSError, typer.exceptions.TyperException) as exc:
         typer.echo(f"Check arguments and workspace ({type(exc).__name__}).", err=True)
         sys.exit(2)

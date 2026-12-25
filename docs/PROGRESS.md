@@ -3,8 +3,8 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current:** Phase 4 implemented; next run the controller through approved fixtures.
-Pending: 5–11. Prior gate: `2aca872`.
+**Current:** Phase 5 complete; next implement targeted test discovery and repair.
+Pending: 6–11. Prior gate: `6e49262`.
 
 | Phase | Changes and actual evidence |
 |---|---|
@@ -13,6 +13,7 @@ Pending: 5–11. Prior gate: `2aca872`.
 | 2 | Added cli/config/model, entry point and tests. `uv run pytest` 7 passed, Ruff and build passed. Live Ask streamed LOCAL; missing model exit 3, invalid command 2. |
 | 3 | Added workspace/context and tests; Ask includes bounded untrusted snippets. 25 tests and Ruff passed, including Windows link, traversal, nested ignores, binary and paging checks. |
 | 4 | tools/changes/terminal/storage plus policy tests. 51 tests passed. SQLite snapshots precede mutation; commands restricted to reviewed Python, pytest and Ruff. Read-only Git rejects custom helpers. No OS isolation. |
+| 5 | Added agent, CLI wiring and scripted tests. 58 tests passed; approved fixture wrote code and ran a real unittest. Live Qwen3 Ask read 43 from a synthetic file. |
 
 ## Open decisions and limits
 

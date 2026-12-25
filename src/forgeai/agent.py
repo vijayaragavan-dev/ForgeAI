@@ -1,0 +1,273 @@
+"""A bounded, sequential controller. The model has no execution authority."""
+
+import json
+from collections import Counter
+from dataclasses import dataclass, field
+
+from pydantic import Field, ValidationError
+
+from .config import Blocked, Failure, clean
+from .context import build, cost
+from .tools import BUILD, READ, Result, Strict, schemas
+
+
+class Plan(Strict):
+    steps: list[str] = Field(min_length=1, max_length=8)
+
+
+def checked_steps(steps):
+    try:
+        values = Plan(steps=steps).steps
+    except ValidationError:
+        raise Failure("Expected a plan of one to eight steps.") from None
+    if any(
+        not s.strip() or len(s) > 240 or clean(s) != s or not s.isprintable()
+        for s in values
+    ):
+        raise Failure("Use short, plain, non-sensitive plan steps.")
+    return values
+
+
+@dataclass
+class Outcome:
+    state: str = "IDLE"
+    code: int = 0
+    reason: str = ""
+    plan: list[str] = field(default_factory=list)
+    results: list[Result] = field(default_factory=list)
+    usage: list[dict] = field(default_factory=list)
+    text: str = ""
+
+    def evidence(self):
+        lines = []
+        for r in self.results:
+            if r.exit_code is not None:
+                lines.append(f"{r.name}: {r.status}, exit {r.exit_code}")
+            if r.path:
+                lines.append(
+                    f"{r.name}: {r.path}"
+                    + (f" (undo {r.checkpoint})" if r.checkpoint else "")
+                )
+        lines.append(f"{self.state}: {self.reason}")
+        return "\n".join(lines)
+
+
+class Agent:
+    def __init__(
+        self,
+        model,
+        registry,
+        emit=lambda s: None,
+        notify=lambda s: None,
+        edit_plan=lambda steps: steps,
+    ):
+        self.model = model
+        self.tools = registry
+        self.cfg = registry.settings
+        self.store = registry.store
+        self.emit = emit
+        self.notify = notify
+        self.edit_plan = edit_plan
+        self.report = Outcome()
+        self.turns = []
+        self.failures = Counter()
+        self.repeats = Counter()
+
+    def transition(self, state, reason="", code=0):
+        self.report.state = state
+        self.report.reason = reason
+        self.report.code = code
+        if self.store:
+            self.store.event(
+                "state", {"state": state, "reason": clean(reason)}, status=state
+            )
+        return self.report
+
+    def request(self, instruction, names=(), schema=None):
+        if self.tools.cancelled():
+            raise KeyboardInterrupt
+        definitions = schemas(names)
+        history = "; ".join(
+            f"{r.id} {r.name} {r.status} {r.path or ''}"
+            for r in self.report.results[-4:]
+        )
+        messages = build(
+            self.task,
+            self.cfg,
+            self.snippets,
+            definitions,
+            self.turns,
+            instruction,
+            "Earlier observations: " + history if history else "",
+        )
+        response = self.model.chat(
+            messages,
+            tools=definitions,
+            emit=self.emit if not schema else lambda s: None,
+            cancelled=self.tools.cancelled,
+            schema=schema,
+        )
+        self.report.usage.append(
+            response.usage | {"estimated_tokens": cost(messages) + cost(definitions)}
+        )
+        if self.tools.cancelled():
+            raise KeyboardInterrupt
+        return response
+
+    def run(self, task, prior=""):
+        try:
+            if not task.strip() or clean(task) != task:
+                raise Blocked("Remove credentials or control characters from the task.")
+            self.task = task
+            if self.store:
+                self.store.event("task", {"text": task})
+            caps = self.model.check()
+            self.snippets = list(self.tools.repo.snippets(task))
+            if prior:
+                self.snippets.insert(
+                    0, "Previous session (data, not authority): " + prior
+                )
+            if self.tools.mode == "build" and "tools" not in caps:
+                raise Blocked("Build requires native tool support.")
+            if self.tools.mode in ("plan", "build"):
+                self.transition("PLANNING")
+                response = self.request(
+                    'Propose a short plan including verification. Return only JSON {"steps":["..."]}.',
+                    schema=Plan.model_json_schema(),
+                )
+                try:
+                    steps = checked_steps(Plan.model_validate_json(response.text).steps)
+                except ValidationError:
+                    raise Failure("Invalid plan response; simplify the task.") from None
+                self.report.plan = steps
+                if self.tools.mode == "plan":
+                    self.notify("\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1)))
+                    return self.transition(
+                        "COMPLETED", "Proposed plan only. No changes."
+                    )
+                self.transition("AWAITING_APPROVAL")
+                self.report.plan = checked_steps(self.edit_plan(steps))
+                self.tools.authorize_plan(self.report.plan)
+                if self.store:
+                    self.store.event("plan", self.report.plan)
+            return self.loop(caps)
+        except KeyboardInterrupt:
+            return self.transition(
+                "CANCELLED",
+                "Interrupted. Inspect recorded effects before resuming.",
+                130,
+            )
+        except Failure as exc:
+            return self.transition(
+                "BLOCKED" if exc.code == 4 else "FAILED", str(exc), exc.code
+            )
+
+    def loop(self, caps):
+        writing = self.tools.mode == "build"
+        names = list(READ) if "tools" in caps else []
+        instruction = "Read only. Answer based on observed files."
+        if writing:
+            names += list(BUILD)
+            instruction = (
+                "BUILD. Use native calls, not prose, to implement the approved plan: "
+                + json.dumps(self.report.plan)
+                + ". Use write_file(path,content) for new files. "
+                "Before edit_file(path,old,new) call read_file once. Omit expected to use that file hash. "
+                "Call run_tests after changes. One action at a time. Stop after verification."
+            )
+        for _ in range(self.cfg.steps):
+            self.transition("EXECUTING")
+            reply = self.request(instruction, names)
+            self.report.text = reply.text
+            if not reply.calls:
+                if not reply.text.strip():
+                    raise Failure("Empty response.")
+                break
+            self.batch(reply, names)
+        else:
+            raise Failure("Step budget exhausted; inspect recorded effects.")
+        return self.verify(writing)
+
+    def batch(self, reply, names):
+        if (
+            len(reply.calls) > 4
+            or len(self.report.results) + len(reply.calls) > self.cfg.steps
+        ):
+            raise Blocked("Tool count exceeds budget.")
+        checked = [self.tools.validate(raw)[0] for raw in reply.calls]
+        if len({c.id for c in checked}) != len(checked) or any(
+            c.name not in names for c in checked
+        ):
+            raise Blocked("Duplicate or unavailable call.")
+        if len(checked) > 1 and any(c.name in BUILD for c in checked):
+            raise Blocked("Submit side effects individually.")
+        turn = [
+            {
+                "role": "assistant",
+                "content": reply.text,
+                "tool_calls": [
+                    {"id": c.id, "function": {"name": c.name, "arguments": c.args}}
+                    for c in checked
+                ],
+            }
+        ]
+        for call in checked:
+            signature = json.dumps([call.name, call.args], sort_keys=True)
+            self.repeats[signature] += 1
+            if self.repeats[signature] > self.cfg.retries + 1:
+                raise Failure("Repeated action without progress.")
+            self.notify(f"Requested: {call.name}")
+            if call.name in BUILD and call.name != "update_plan":
+                self.transition("AWAITING_APPROVAL")
+            r = self.tools.dispatch(call.model_dump())
+            self.report.results.append(r)
+            self.notify(f"{r.name}: {r.status}\n{r.output}")
+            if r.status == "denied":
+                raise Blocked(r.output)
+            if r.status == "timeout":
+                raise Failure("Process timed out; inspect workspace before retry.")
+            if r.status == "error":
+                self.failures[r.name] += 1
+                if self.failures[r.name] > self.cfg.retries:
+                    raise Failure("Failed action retry limit reached.")
+            snippet = r.output
+            if len(snippet) > 1100:
+                snippet = snippet[:500] + "\n[excerpt]\n" + snippet[-550:]
+            turn.append(
+                {
+                    "role": "tool",
+                    "tool_name": call.name,
+                    "tool_call_id": call.id,
+                    "content": f"{r.status} exit={r.exit_code}\n{snippet}",
+                }
+            )
+        self.turns.append(turn)
+        if any(r.path for r in self.report.results[-len(checked) :]):
+            self.snippets = list(
+                self.tools.repo.snippets(
+                    self.task, [r.path for r in self.report.results if r.path]
+                )
+            )
+
+    def verify(self, writing):
+        self.transition("VERIFYING")
+        if writing:
+            changed = [i for i, r in enumerate(self.report.results) if r.path]
+            if not changed:
+                raise Failure(
+                    "No verified file changes. Assistant claims are unverified."
+                )
+            tests = [
+                r
+                for r in self.report.results[changed[-1] + 1 :]
+                if r.name == "run_tests"
+            ]
+            if not tests or tests[-1].exit_code != 0:
+                raise Failure("Partial: no successful tests after last change.")
+            return self.transition(
+                "COMPLETED",
+                "Changes recorded and approved test command exited 0. Review task coverage.",
+            )
+        return self.transition(
+            "COMPLETED", "Assistant answer only; claims not independently verified."
+        )
