@@ -120,6 +120,7 @@ class Workspace:
         if not root.is_dir() or linked(root):
             raise Blocked("Choose an ordinary workspace directory.")
         self.root = root.resolve(strict=True)
+        self.identity = self.root.stat()
         self.ignores = {}
         self.cache = {}
         self.truncated = False
@@ -147,6 +148,8 @@ class Workspace:
         return self.ignores[key]
 
     def path(self, name, *, directory=False, missing=False):
+        if linked(self.root) or not os.path.samestat(self.identity, self.root.stat()):
+            raise Blocked("Workspace root changed.")
         if name == "." and directory:
             return self.root
         if (

@@ -1,0 +1,122 @@
+import subprocess
+
+import pytest
+from conftest import request
+
+from forgeai.config import Blocked
+from forgeai.tools import BUILD, schemas
+from forgeai.workspace import digest
+
+
+@pytest.mark.parametrize("mode", ["ask", "plan", "other"])
+def test_modes(reg, mode):
+    reg.mode = mode
+    assert (
+        reg.dispatch(request("write_file", path="x", content="abc")).status == "denied"
+    )
+    assert not (reg.repo.root / "x").exists()
+    with pytest.raises(Blocked):
+        reg.authorize_plan(["again"])
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {},
+        request("evil"),
+        request("read_file", path=0),
+        request("git_diff", extra="yes"),
+        request("run_command", argv="python"),
+        request("run_command", argv=["python"], timeout=True),
+        request("run_tests", argv=["python", "x.py"]),
+        request("update_plan", step=8, status="done"),
+    ],
+)
+def test_validation(reg, raw):
+    assert reg.dispatch(raw).status == "denied"
+
+
+def test_atomic_edit(reg):
+    f = reg.repo.root / "a.py"
+    f.write_bytes(b"\xef\xbb\xbfhi\r\nthere\r\n")
+    raw = request("read_file", path="a.py")
+    assert "hi" in reg.dispatch(raw).output
+    assert reg.dispatch(raw).status == "denied"
+    proposals = []
+    reg.approve = lambda text: proposals.append(text) is None
+    r = reg.dispatch(request("edit_file", "2", path="a.py", old="hi", new="hello"))
+    assert (
+        r.status == "ok"
+        and "+hello" in proposals[0]
+        and f.read_bytes() == b"\xef\xbb\xbfhello\r\nthere\r\n"
+    )
+    assert (
+        reg.dispatch(request("restore_checkpoint", "3", checkpoint=r.checkpoint)).status
+        == "ok"
+    )
+    assert f.read_bytes() == b"\xef\xbb\xbfhi\r\nthere\r\n"
+    assert (
+        reg.dispatch(request("restore_checkpoint", "4", checkpoint=r.checkpoint)).status
+        == "denied"
+    )
+
+
+def test_denial_conflicts_and_undo(reg):
+    def create(i):
+        return reg.dispatch(request("write_file", str(i), path="new", content="text"))
+
+    f = reg.repo.root / "new"
+    reg.approve = lambda _: False
+    assert create(1).status == "denied" and not f.exists()
+    reg.approve = lambda _: True
+    key = create(2).checkpoint
+    assert key and create(3).status == "denied"
+    f.write_text("mine")
+    assert (
+        reg.dispatch(request("restore_checkpoint", "4", checkpoint=key)).status
+        == "denied"
+    )
+    assert f.read_text() == "mine"
+    f.write_text("text")
+    assert (
+        reg.dispatch(request("restore_checkpoint", "5", checkpoint=key)).status == "ok"
+    )
+    assert not f.exists()
+
+    def race(_):
+        f.write_text("user")
+        return True
+
+    reg.approve = race
+    assert create(6).status == "denied" and f.read_text() == "user"
+
+
+def test_ambiguous_and_sensitive(reg):
+    (reg.repo.root / "x").write_bytes(b"aa")
+    assert (
+        reg.dispatch(
+            request("edit_file", path="x", old="a", new="b", expected=digest(b"aa"))
+        ).status
+        == "denied"
+    )
+    assert (
+        reg.dispatch(
+            request("write_file", "2", path="y", content="password=example")
+        ).status
+        == "denied"
+    )
+    assert len(schemas(BUILD)) == len(BUILD)
+
+
+def test_git_readonly(reg):
+    root = reg.repo.root
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    f = root / "test.txt"
+    f.write_bytes(b"old\n")
+    subprocess.run(["git", "add", "test.txt"], cwd=root, check=True)
+    f.write_bytes(b"new\n")
+    assert "test.txt" in reg.dispatch(request("git_status")).output
+    assert "+new" in reg.dispatch(request("git_diff", "2")).output
+    with (root / ".git/config").open("a") as s:
+        s.write('\n[filter "danger"]\n')
+    assert reg.dispatch(request("git_diff", "3")).status == "denied"

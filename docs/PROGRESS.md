@@ -3,8 +3,8 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current:** Phase 3 complete; next implement strict tools and permission gates.
-Pending: 4–11. Prior gate: `4f50ac0`.
+**Current:** Phase 4 implemented; next run the controller through approved fixtures.
+Pending: 5–11. Prior gate: `2aca872`.
 
 | Phase | Changes and actual evidence |
 |---|---|
@@ -12,6 +12,7 @@ Pending: 4–11. Prior gate: `4f50ac0`.
 | 1 | Updated AGENTS and ignores, wrote design map. Local-only model policy, hash-bound approvals and Windows-first test scope confirmed. Verified byte-identical inventory copy under platformdirs data/private; original ignored, awaiting permission to delete. |
 | 2 | Added cli/config/model, entry point and tests. `uv run pytest` 7 passed, Ruff and build passed. Live Ask streamed LOCAL; missing model exit 3, invalid command 2. |
 | 3 | Added workspace/context and tests; Ask includes bounded untrusted snippets. 25 tests and Ruff passed, including Windows link, traversal, nested ignores, binary and paging checks. |
+| 4 | tools/changes/terminal/storage plus policy tests. 51 tests passed. SQLite snapshots precede mutation; commands restricted to reviewed Python, pytest and Ruff. Read-only Git rejects custom helpers. No OS isolation. |
 
 ## Open decisions and limits
 
