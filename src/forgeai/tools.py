@@ -1,6 +1,7 @@
 """The controller can propose; the registry and policy decide."""
 
 import json
+import re
 import time
 from dataclasses import dataclass
 from typing import Literal
@@ -110,6 +111,7 @@ class Result:
     exit_code: int | None = None
     path: str | None = None
     checkpoint: str | None = None
+    tests_passed: int = 0
     duration: float = 0
 
 
@@ -122,6 +124,36 @@ def parse(raw):
         return call, cls.model_validate(call.args)
     except ValidationError:
         raise Blocked("Invalid tool arguments.") from None
+
+
+def discover(repo, cwd):
+    tests = [
+        n
+        for n in repo.files(cwd)
+        if n.endswith(".py")
+        and (n.split("/")[-1].startswith("test") or n.endswith("_test.py"))
+    ]
+    if not tests:
+        raise Failure("No Python tests discovered. Ask for a verification fixture.")
+    if all(b"unittest" in repo.read(n) for n in tests[:10]):
+        subdir = (
+            ["-s", "tests"]
+            if all(n.startswith("tests/") for n in tests) and cwd == "."
+            else []
+        )
+        return ["python", "-m", "unittest", "discover", *subdir]
+    return ["python", "-m", "pytest", "-q"]
+
+
+def passed_count(output):
+    matches = re.findall(r"\b(\d+) passed\b", output)
+    if matches:
+        return int(matches[-1])
+    ran = re.search(r"Ran (\d+) tests? in ", output)
+    if ran and re.search(r"^OK\b", output, re.MULTILINE):
+        skipped = re.search(r"skipped=(\d+)", output)
+        return max(0, int(ran[1]) - (int(skipped[1]) if skipped else 0))
+    return 0
 
 
 def is_test(argv):
@@ -244,7 +276,7 @@ class Registry:
             self.plan[a.step - 1] = a.status
             r.output = "Step status recorded, not verification."
         elif isinstance(a, Command):
-            argv = a.argv or ["python", "-m", "pytest", "-q"]
+            argv = a.argv or discover(repo, a.cwd)
             timeout = a.timeout or self.settings.command_timeout
             if timeout > self.settings.command_timeout or (
                 isinstance(a, Tests) and not is_test(argv)
@@ -263,6 +295,11 @@ class Registry:
                 raise Blocked("Command changed.")
             p = terminal.execute(vector, directory, timeout, self.cancelled)
             r.status, r.exit_code, r.output = p.status, p.exit_code, p.output
+            if isinstance(a, Tests):
+                r.tests_passed = passed_count(p.output)
+                if r.status == "ok" and not r.tests_passed:
+                    r.status = "error"
+                    r.output += "\nNo passing tests observed."
         else:
             p = terminal.git(repo, r.name == "git_diff")
             r.status, r.exit_code, r.output = p.status, p.exit_code, p.output

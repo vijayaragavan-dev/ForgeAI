@@ -3,8 +3,8 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current:** Phase 5 complete; next implement targeted test discovery and repair.
-Pending: 6–11. Prior gate: `6e49262`.
+**Current:** Phase 6 complete; next implement session recovery and retention.
+Pending: 7–11. Prior gate: `ef49382`.
 
 | Phase | Changes and actual evidence |
 |---|---|
@@ -14,6 +14,7 @@ Pending: 6–11. Prior gate: `6e49262`.
 | 3 | Added workspace/context and tests; Ask includes bounded untrusted snippets. 25 tests and Ruff passed, including Windows link, traversal, nested ignores, binary and paging checks. |
 | 4 | tools/changes/terminal/storage plus policy tests. 51 tests passed. SQLite snapshots precede mutation; commands restricted to reviewed Python, pytest and Ruff. Read-only Git rejects custom helpers. No OS isolation. |
 | 5 | Added agent, CLI wiring and scripted tests. 58 tests passed; approved fixture wrote code and ran a real unittest. Live Qwen3 Ask read 43 from a synthetic file. |
+| 6 | Agent/tools: detect unittest or pytest, propose verification, feed failure evidence back and check final file hashes. 60 tests passed including real failing pytest → scripted edit → passing pytest → rollback. Live coding evaluated separately in Phase 9. |
 
 ## Open decisions and limits
 

@@ -3,12 +3,16 @@
 import json
 from collections import Counter
 from dataclasses import dataclass, field
+from uuid import uuid4
 
 from pydantic import Field, ValidationError
 
+from .changes import current
 from .config import Blocked, Failure, clean
 from .context import build, cost
+from .model import Reply
 from .tools import BUILD, READ, Result, Strict, schemas
+from .workspace import digest
 
 
 class Plan(Strict):
@@ -43,6 +47,8 @@ class Outcome:
         for r in self.results:
             if r.exit_code is not None:
                 lines.append(f"{r.name}: {r.status}, exit {r.exit_code}")
+                if r.name == "run_tests":
+                    lines.append(f"Observed passing tests: {r.tests_passed}")
             if r.path:
                 lines.append(
                     f"{r.name}: {r.path}"
@@ -177,9 +183,41 @@ class Agent:
             )
         for _ in range(self.cfg.steps):
             self.transition("EXECUTING")
-            reply = self.request(instruction, names)
+            previous = self.report.results[-1] if self.report.results else None
+            repair = bool(
+                previous and previous.name == "run_tests" and previous.status == "error"
+            )
+            extra = (
+                " Diagnose the test failure. Read and repair the implementation, never weaken tests."
+                if repair
+                else ""
+            )
+            reply = self.request(instruction + extra, names)
             self.report.text = reply.text
             if not reply.calls:
+                last_change = max(
+                    (i for i, r in enumerate(self.report.results) if r.path), default=-1
+                )
+                if (
+                    writing
+                    and last_change >= 0
+                    and not any(
+                        r.name == "run_tests"
+                        for r in self.report.results[last_change + 1 :]
+                    )
+                ):
+                    self.notify(
+                        "Controller: propose discovered tests before finishing."
+                    )
+                    self.batch(
+                        Reply(
+                            calls=[{"id": uuid4().hex, "name": "run_tests", "args": {}}]
+                        ),
+                        names,
+                    )
+                    if self.report.results[-1].status == "error":
+                        continue
+                    break
                 if not reply.text.strip():
                     raise Failure("Empty response.")
                 break
@@ -262,8 +300,23 @@ class Agent:
                 for r in self.report.results[changed[-1] + 1 :]
                 if r.name == "run_tests"
             ]
-            if not tests or tests[-1].exit_code != 0:
+            if not tests or tests[-1].status != "ok" or not tests[-1].tests_passed:
                 raise Failure("Partial: no successful tests after last change.")
+            if any(
+                r.name == "run_command"
+                for r in self.report.results[self.report.results.index(tests[-1]) + 1 :]
+            ):
+                raise Failure("Partial: command ran after last test.")
+            latest = {r.path: r for r in self.report.results if r.path}
+            for name, r in latest.items():
+                if (
+                    r.checkpoint
+                    and digest(current(self.tools.repo, name))
+                    != self.store.checkpoint(r.checkpoint)["after_hash"]
+                ):
+                    raise Failure(
+                        "File changed since approval; review before continuing."
+                    )
             return self.transition(
                 "COMPLETED",
                 "Changes recorded and approved test command exited 0. Review task coverage.",
