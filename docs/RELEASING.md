@@ -6,13 +6,14 @@ authorized publishing the verified ForgeAI source to the official repository,
 licensing. It did **not** authorize release tags, a GitHub release, PyPI
 publication or paid services.
 
-## Current status (2026-12-26, Phase 14 source publication and hosted CI)
+## Current status (2026-12-26, Phase 15/16 release preparation)
 
-**Status: experimental source preview published; hosted CI passed; public
-package release pending.** The verified `main` branch was pushed to the
-official public repository after local checks, and hosted CI passed on Windows,
-Ubuntu and macOS for source revision `46ac677`. There is no tag, GitHub release
-or PyPI package.
+**Status: experimental source preview; Phase 15/16 local validation passed;
+public package release pending.** The verified `main` branch is published to
+the official public repository. Hosted CI passed on Windows, Ubuntu and macOS
+for the published baseline `46ac677`; see Actions and
+[docs/PROGRESS.md](PROGRESS.md) for the latest recorded run. There is no tag,
+GitHub release or PyPI package.
 
 Completed:
 
@@ -26,9 +27,27 @@ Completed:
       weights, Ollama and the development toolchain are separate and are not
       redistributed.
 - [x] Pre-push local gates: `uv sync --locked`, `uv lock --check`,
-      `uv pip check` (32 packages compatible), 91 offline tests with 87.78%
+      `uv pip check` (32 packages compatible), 134 offline tests with 91.89%
       coverage against the 80% gate, Ruff lint and format checks, scripted
-      benchmark 7/7, `uv build`, and release verification.
+      benchmark 7/7 (10 test passes, 8/8 valid calls, 22 approvals) and
+      scripted independent evaluation 11/11 (90/90 assertions, 15/15 valid
+      calls, 28 approvals), `uv build`, and release verification.
+- [x] Phase 15/16 validation: genuine Windows Terminal smoke test of bare
+      `forgeai` exercised welcome/status, `/help`, Tab completion, model
+      catalog/errors/chat-only warning, `/sessions`, `/diff`, multiline Ask and
+      Ctrl+C, `/plan`, read-only `/resume` without replay, `/clear`, confirmed
+      `/forget`, Build approvals/denials, previews, approved edit/test
+      execution, `/undo` and clean exit. Independent disposable-repository live
+      evaluation on the current source: `qwen3:1.7b` passed 7/11 cases (63/79
+      assertions; 223.71 s; 24 model requests; 16 native calls, 15 valid; 21
+      approvals; failures were unchanged write, stale hash, invalid arguments
+      and follow-up unchanged write); noncommercial `qwen2.5-coder:3b` passed
+      2/11 records (34/79 assertions; 568.18 s; zero native tool calls). On the
+      current source, a fresh legacy `scripts/benchmark.py --live` run with
+      `qwen3:1.7b` passed 7/7 (207.63 s; 10 test passes; 8/8 valid calls; 22
+      approvals; 7.24–9.56 tokens/s). The first qwen2.5 run exposed a harness
+      `None`-checkpoint bug that was fixed with a regression test before the
+      full rerun.
 - [x] Live stability evidence: three additional independent full `qwen3:1.7b`
       suites on revision `959aa0c` passed 7/7 each (21/21 cases, 24/24 valid
       calls, 66 approvals, 30 test passes, no error events). With the Phase 12
@@ -101,14 +120,23 @@ uv run pytest -q --cov=forgeai --cov-fail-under=80
 uv run ruff check .
 uv run ruff format --check .
 uv run python scripts/benchmark.py
+uv run python scripts/evaluate.py
 uv build
 uv run python scripts/verify_release.py --live
 ```
 
 Add `--tool-install` to `verify_release.py` to test an isolated online
-`uv tool install` in temporary directories; CI uses that option. The verifier
-checks the 31 locked registry packages on Windows and the 30 applicable to
-POSIX, where `colorama` is locked only for `sys_platform == 'win32'`. On this
+`uv tool install` in temporary directories; CI uses that option. Optional live
+evaluation commands with an idle local Ollama service and installed models:
+
+```sh
+uv run python scripts/evaluate.py --live --model qwen3:1.7b
+uv run python scripts/evaluate.py --live --model qwen2.5-coder:3b
+```
+
+The verifier checks the 31 locked registry packages on Windows and the 30
+applicable to POSIX, where `colorama` is locked only for
+`sys_platform == 'win32'`. On this
 host, set `UV_PROJECT_ENVIRONMENT` to the existing per-checkout environment as
 described in [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md), and replace `.venv`
 in the `uv pip check` command with that path. Rebuild and rerun the verifier
@@ -124,15 +152,17 @@ release tag and GitHub release are separately authorized:
 > **ForgeAI 0.1.0 — experimental local terminal coding agent (pre-release).**
 > Ask, plan and build small Python changes with a local Ollama model and
 > explicit per-action approvals. Original code is MIT licensed. Verified
-> locally on Windows 11 x64 / Python 3.12.16 with `qwen3:1.7b`: 91 offline
-> tests passed; scripted benchmark 7/7; three additional independent full live
-> suites passed 7/7 each (21/21 case runs), following the Phase 12 final 7/7
-> while two earlier Phase 12 reruns scored 6/7 at the reviewed-AST gate (local
-> sampling variance). Hosted CI passed offline checks on Windows, Linux and
-> macOS for source revision `46ac677`; live inference on Linux/macOS remains
-> unverified. Build is interactive and unsandboxed. No package-index publication
-> exists yet. No model weights or paid service required. Read the documented
-> limitations before installing.
+> locally on Windows 11 x64 / Python 3.12.16 with `qwen3:1.7b`: 134 offline
+> tests passed at 91.89% coverage; scripted benchmark 7/7; scripted independent
+> evaluation 11/11; live independent disposable-repository evaluation 7/11
+> (63/79 assertions, failures were unchanged-write, stale-hash and invalid
+> tool-argument blocks); three earlier independent full benchmark suites passed
+> 7/7 each. Noncommercial `qwen2.5-coder:3b` emitted zero native calls and
+> passed 2/11 records. Hosted CI passed offline checks on Windows, Linux and
+> macOS for the published baseline `46ac677`; live inference on Linux/macOS
+> remains unverified. Build is interactive and unsandboxed. No package-index
+> publication exists yet. No model weights or paid service required. Read the
+> documented limitations before installing.
 
 ## Tag, release and package-publication steps (not authorized yet)
 

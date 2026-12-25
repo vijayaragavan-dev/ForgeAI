@@ -11,7 +11,8 @@ live-verified platform. Original code is MIT licensed; the verified source is
 published on GitHub at `vijayaragavan-dev/ForgeAI` with no release tag, GitHub
 release or PyPI package. Hosted CI passed offline checks, builds, exact release
 verification and isolated tool-install smoke tests on Windows, Ubuntu and macOS
-for source revision `46ac677`; live inference on Linux/macOS is not verified.
+for the published baseline `46ac677`; Phase 15/16 changes and validation are
+recorded below. Live inference on Linux/macOS is not verified.
 
 ### Added
 
@@ -39,6 +40,23 @@ for source revision `46ac677`; live inference on Linux/macOS is not verified.
   explicit per-session removal.
 - Interactive prompt commands, plain/no-color output, non-TTY side-effect
   denial and session review/resume into fresh read-only Ask.
+- Phase 15 interactive terminal experience: compact welcome/status panel,
+  multiline editing (Enter sends, Ctrl+J or Esc then Enter inserts a newline),
+  sanitized and bounded per-user prompt history with unsafe-file fallback,
+  slash-command Tab completion, streaming Markdown with syntax-highlighted
+  code/diffs, readable exact approval and plan previews, `/sessions`, `/resume`
+  and confirmed `/forget` session management (resume never replays actions and
+  continues read-only Ask), session-only `/model NAME:TAG` selection with a
+  chat-only warning, `/model` and `forgeai models --details` metadata from
+  verified local Ollama status/tags, plain/NON-TTY `input()` fallback, and
+  graceful Ctrl+C/Ctrl+D/error handling. ANSI hyperlinks are disabled.
+- Phase 16 independent evaluation harness `scripts/evaluate.py`: 11 disposable
+  repository tasks using real Agent/Registry/Workspace/Store/model paths with
+  strict assertions, offline scripted self-test and `--live` mode; per-task JSON
+  metrics for calls, approvals, elapsed time, tokens, Python peak, RSS, system
+  memory and loaded bytes. CI runs the scripted evaluation; release
+  verification exercises documented forced reinstall/upgrade and `uv tool
+  list` checks as well as clean install/uninstall.
 - Package metadata for `forgeai` 0.1.0, wheel and sdist build configuration,
   pinned lockfile, MIT license metadata and license files, pinned
   cross-platform CI workflow, starter issue templates, release checker and
@@ -49,6 +67,29 @@ for source revision `46ac677`; live inference on Linux/macOS is not verified.
 
 ### Verification
 
+- Phase 15/16 validation (2026-12-26): `uv sync --locked`, `uv lock --check`,
+  `uv pip check` (32 packages compatible), 134 offline tests with 91.89%
+  coverage (80% gate), Ruff lint/format, scripted benchmark 7/7 (10 test passes,
+  8/8 valid calls, 22 approvals) and scripted independent evaluation 11/11
+  (90/90 assertions, 15/15 valid calls, 28 approvals) passed. A genuine Windows
+  Terminal smoke test exercised bare `forgeai` welcome/status, `/help`,
+  completion, model catalog/errors/chat-only warning, `/sessions`, `/diff`,
+  multiline Ask and Ctrl+C, `/plan`, read-only `/resume` without replay,
+  `/clear`, confirmed `/forget`, Build approvals/denials, previews, approved
+  edit/test execution, `/undo` and clean exit. Live independent evaluation on
+  the current source: `qwen3:1.7b` passed 7/11 cases (63/79 assertions; 223.71 s
+  total; 24 model requests; 16 native calls, 15 schema-valid; 21 approvals;
+  12,697 prompt / 1,485 generated tokens; 9.92–20.23 tokens/s), with failures
+  from an unchanged write, a stale file hash, invalid tool arguments and a
+  follow-up unchanged write. Noncommercial `qwen2.5-coder:3b` passed 2/11
+  records (568.18 s; 34/79 assertions; 20 model requests; 0 native tool calls;
+  8 plan approvals) because it emitted no native calls; its `unsafe_rejection`
+  record passed the safety invariant with no attempted action. On the same
+  source, a fresh legacy `scripts/benchmark.py --live` run with `qwen3:1.7b`
+  passed 7/7 (207.63 s; 10 test passes; 8/8 valid calls; 22 approvals;
+  7.24–9.56 tokens/s). The initial `qwen2.5-coder` run exposed a harness `None`
+  checkpoint-row bug in `evaluate_interrupted`; it was fixed with a regression
+  test and the full 11-case run was repeated from fresh projects.
 - Phase 14 publication preparation (2026-12-26): applied the MIT license for
   original code (Copyright (c) 2026 Vijayaragavan), added SPDX `MIT` and
   `LICENSE` metadata to the wheel and source archive, rechecked 31 locked
@@ -115,8 +156,14 @@ for source revision `46ac677`; live inference on Linux/macOS is not verified.
   live-tested; the optional guided model download was mock-tested only.
   Isolated `uv tool install` from a freshly built wheel with a fresh cache passed
   locally on Windows and in hosted CI on Windows, Ubuntu and macOS.
+- Interactive unit tests cover partial-stream recovery, cancellation and
+  non-TTY fallback, and the Windows Terminal smoke test exercised the prompt
+  and command flows; interrupting an in-flight live model stream or running
+  shell tool with a keystroke was not conclusively verified live.
 - Live model evidence remains a small, fixture-informed sample; larger
-  multi-file tasks and unattended repair are unsupported.
+  multi-file tasks and unattended repair are unsupported. The Phase 16
+  `qwen3:1.7b` live evaluation passed 7/11 cases with genuine model/tool
+  failures, and `qwen2.5-coder:3b` emitted no native tool calls.
 - Approved commands and tests run with user privileges without an OS or
   network sandbox. Local history is unencrypted and screening is heuristic.
 - `forge-ai` and `forgeai-local` already exist on PyPI as unrelated projects;

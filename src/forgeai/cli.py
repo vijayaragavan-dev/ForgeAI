@@ -114,10 +114,31 @@ def doctor(as_json: bool = typer.Option(False, "--json")):
 
 
 @app.command()
-def models():
+def models(
+    details: bool = typer.Option(
+        False, "--details", help="Show local size, quantization and capabilities."
+    ),
+):
     """List installed local models."""
-    for name in LocalModel.models():
-        typer.echo(clean(name))
+    if not details:
+        for name in LocalModel.models():
+            typer.echo(clean(name))
+        return
+    from .ui import format_size
+
+    catalog = LocalModel.catalog()
+    if not catalog:
+        typer.echo("No local models found.")
+        return
+    for item in catalog:
+        family = " ".join(p for p in (item.family, item.parameters) if p) or "-"
+        caps = ", ".join(item.capabilities) or "-"
+        typer.echo(
+            clean(
+                f"{item.name} | {format_size(item.size)} | "
+                f"{item.quantization or '-'} | {family} | {caps}"
+            )
+        )
 
 
 @app.command()
@@ -130,19 +151,26 @@ def terminal():
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
+def make_ui(plain=None):
+    from .ui import TerminalUI
+
+    if plain is None:
+        plain = (
+            not sys.stdout.isatty()
+            or "NO_COLOR" in os.environ
+            or os.environ.get("TERM") == "dumb"
+        )
+    return TerminalUI(plain=plain)
+
+
 def approve(action):
     if not terminal():
         return False
-    typer.echo("\n--- ForgeAI approval request ---")
-    typer.echo(clean(action))
-    return input("Approve this exact action? Type yes: ") == "yes"
+    return make_ui().approve(action)
 
 
 def edit_plan(steps):
-    for i, step in enumerate(steps, 1):
-        typer.echo(f"{i}. {step}")
-    answer = input("Replacement plan (separate steps with |), or Enter to keep: ")
-    return [s.strip() for s in answer.split("|")] if answer else steps
+    return make_ui().edit_plan(steps)
 
 
 @app.command()
@@ -153,122 +181,249 @@ def run(
     perform(task, model, workspace, mode)
 
 
-def perform(task, model, workspace, mode, prior=""):
+def perform(task, model, workspace, mode, prior="", *, ui=None, keep=False):
     if mode not in ("ask", "plan", "build"):
         raise Failure("Choose ask, plan or build.", 2)
     if mode == "build" and not terminal():
         raise Blocked("Build requires an interactive terminal.")
     repo = Workspace(workspace)
     settings = load(repo.root, model=model)
+    if ui is None:
+        ui = make_ui(
+            plain=not settings.color
+            or not sys.stdout.isatty()
+            or "NO_COLOR" in os.environ
+            or os.environ.get("TERM") == "dumb"
+        )
     with closing(Store(repo.root)) as store:
         store.prepare(repo, settings.retention_days)
         sid = store.start(settings.model, mode)
-        typer.echo(
-            f"Session {sid} | {mode} / {settings.model}\nAssistant (unverified):"
-        )
-        registry = Registry(repo, settings, store, mode, approve)
+        ui.session_header(sid, mode, settings.model)
+        ui.begin_task()
+        registry = Registry(repo, settings, store, mode, ui.approve)
         agent = Agent(
             LocalModel(settings),
             registry,
-            lambda s: typer.echo(clean(s), nl=False),
-            lambda s: typer.echo("\n" + clean(s)),
-            edit_plan,
+            ui.stream,
+            ui.notify,
+            ui.edit_plan,
+            end_stream=ui.end_stream,
+            on_state=ui.state,
         )
         report = agent.run(task, prior)
-        typer.echo("\n" + report.evidence())
+        ui.end_stream()
+        ui.evidence(report)
+        if keep:
+            return sid, report
         if report.code:
             raise typer.Exit(report.code)
         return sid
 
 
-@app.command()
-def undo(checkpoint_id: str):
-    """Preview and reverse an unchanged agent edit in this workspace."""
+def undo_action(checkpoint_id, ui=None):
     if not terminal():
         raise Blocked("Undo requires an interactive terminal.")
     repo = Workspace(Path.cwd())
     with closing(Store(repo.root)) as store:
         store.prepare(repo, load(repo.root).retention_days)
-        name = restore(repo, store, checkpoint_id, approve)
+        return restore(repo, store, checkpoint_id, ui.approve if ui else approve)
+
+
+@app.command()
+def undo(checkpoint_id: str):
+    """Preview and reverse an unchanged agent edit in this workspace."""
+    name = undo_action(checkpoint_id)
     typer.echo("Restored " + clean(name))
 
 
-HELP = """/ask, /plan, /build [task]    Switch mode; optionally start a task
-/model [name:tag]             List or select an installed local model
-/status   /diff               Check runtime or review visible Git changes
-/undo ID                      Preview undo (Build only)
-/clear    /help    /exit      Clear active context, help, or leave"""
-
-
 def interactive(plain=False):
-    from prompt_toolkit import PromptSession
-    from rich.console import Console
+    from .ui import StatusInfo, TerminalUI
 
     repo = Workspace(Path.cwd())
     cfg = load(repo.root)
-    plain = plain or not cfg.color
-    prompt = input if plain else PromptSession().prompt
+    no_color = (
+        plain
+        or not cfg.color
+        or not sys.stdout.isatty()
+        or "NO_COLOR" in os.environ
+        or os.environ.get("TERM") == "dumb"
+    )
+    ui = TerminalUI(plain=no_color)
     mode = "ask"
     prior = ""
+    prior_session = None
 
-    def status():
+    def runtime():
         try:
             caps = LocalModel(cfg).check()
-            state = "local, tools" if "tools" in caps else "local, chat only"
+            return "ready", tuple(sorted(caps)), ""
         except Failure as exc:
-            state = str(exc)
-        typer.echo(clean(f"{repo.root} | {mode} | {cfg.model} | {state}"))
+            return "unavailable", (), str(exc)
 
-    Console(color_system=None if plain else "auto").print(
-        "ForgeAI  /help for commands · Ctrl+C cancels", style="bold"
-    )
-    status()
+    def status_info():
+        state, caps, detail = runtime()
+        return StatusInfo(
+            version=version("forgeai"),
+            workspace=str(repo.root),
+            mode=mode,
+            model=cfg.model,
+            runtime=state,
+            capabilities=caps,
+            detail=detail,
+            prior=bool(prior),
+        )
+
+    def show_status(welcome=False):
+        info = status_info()
+        if welcome:
+            ui.welcome(info)
+        else:
+            ui.status(info)
+
+    def execute(task, task_mode, context, model_name=None):
+        nonlocal prior, prior_session
+        sid, _ = perform(
+            task,
+            model_name,
+            repo.root,
+            task_mode,
+            context,
+            ui=ui,
+            keep=True,
+        )
+        prior_session = sid
+        try:
+            with closing(Store(repo.root)) as store:
+                prior = store.summary(sid)[:1600]
+        except (Failure, OSError, sqlite3.Error):
+            prior = ""
+
+    show_status(welcome=True)
     while True:
         try:
-            line = prompt(f"{mode}> ").strip()
+            raw = ui.read(f"{mode}> ", multiline=True, use_history=True)
+            line = raw.strip()
             if not line:
                 continue
             if line.startswith("/"):
                 command, _, arg = line[1:].partition(" ")
-                if command == "exit":
+                command = command.lower()
+                arg = arg.strip()
+                if command in ("exit", "quit"):
+                    ui.end_stream()
                     return
-                if command in ("ask", "build", "plan"):
+                if command in ("ask", "plan", "build"):
                     mode = command
                     if not arg:
+                        ui.info(f"Mode set to {mode}.")
                         continue
                     line = arg
-                else:
-                    if command == "help":
-                        typer.echo(HELP)
-                    elif command == "clear":
-                        prior = ""
-                    elif command == "status":
-                        status()
-                    elif command == "model":
-                        if not arg:
-                            models()
-                        else:
-                            candidate = load(repo.root, model=arg)
-                            LocalModel(candidate).check()
-                            cfg = candidate
-                            status()
-                    elif command == "diff":
-                        result = git(repo, True)
-                        typer.echo(f"Git ({result.status}):\n{result.output}")
-                    elif command == "undo" and mode == "build" and arg:
-                        undo(arg)
-                    else:
-                        typer.echo("Unknown or unavailable command; use /help.")
+                elif command == "help":
+                    ui.help()
                     continue
-            sid = perform(line, cfg.model, repo.root, mode, prior)
-            with closing(Store(repo.root)) as store:
-                prior = store.summary(sid)[:1600]
+                elif command == "clear":
+                    prior = ""
+                    prior_session = None
+                    ui.info(
+                        "Active context cleared; local session history was not changed."
+                    )
+                    continue
+                elif command == "status":
+                    show_status()
+                    continue
+                elif command == "model":
+                    if not arg:
+                        try:
+                            infos = LocalModel.catalog()
+                        except Failure as exc:
+                            ui.error(str(exc))
+                        else:
+                            ui.models(infos, cfg.model)
+                        continue
+                    try:
+                        candidate = load(repo.root, model=arg)
+                        caps = LocalModel(candidate).check()
+                    except Failure as exc:
+                        ui.error(str(exc))
+                        continue
+                    cfg = candidate
+                    note = "" if "tools" in caps else " Chat-only: Build needs tools."
+                    ui.success(
+                        f"Session model: {cfg.model} "
+                        f"({', '.join(sorted(caps)) or 'no capabilities'}).{note}"
+                    )
+                    continue
+                elif command == "diff":
+                    result = git(repo, True)
+                    ui.diff(result.status, result.output)
+                    continue
+                elif command == "undo":
+                    if mode != "build" or not arg:
+                        ui.info(
+                            "Undo is available in Build mode with /undo CHECKPOINT_ID."
+                        )
+                        continue
+                    ui.success("Restored " + clean(undo_action(arg, ui)))
+                    continue
+                elif command == "sessions":
+                    with closing(Store(repo.root)) as store:
+                        store.prepare(repo, load(repo.root).retention_days)
+                        rows = store.sessions()
+                    ui.sessions(rows)
+                    continue
+                elif command == "resume":
+                    sid_arg, _, task = arg.partition(" ")
+                    sid_arg, task = sid_arg.strip(), task.strip()
+                    if not sid_arg:
+                        ui.info("Usage: /resume SESSION_ID [task]")
+                        continue
+                    with closing(Store(repo.root)) as store:
+                        store.prepare(repo, load(repo.root).retention_days)
+                        summary = store.summary(sid_arg)
+                    ui.session_summary(sid_arg, summary)
+                    if task:
+                        execute(task, "ask", summary[:1800], cfg.model)
+                    else:
+                        prior = summary[:1800]
+                        prior_session = sid_arg
+                        mode = "ask"
+                        ui.info(
+                            f"Loaded read-only context from session {sid_arg}; "
+                            "next task runs in ask mode."
+                        )
+                    continue
+                elif command == "forget":
+                    if not arg:
+                        ui.info("Usage: /forget SESSION_ID")
+                        continue
+                    with closing(Store(repo.root)) as store:
+                        store.delete(arg, ui.approve)
+                    if prior_session == arg:
+                        prior = ""
+                        prior_session = None
+                    ui.success(f"Forgot session {clean(arg)}.")
+                    continue
+                else:
+                    ui.info("Unknown or unavailable command; use /help.")
+                    continue
+            execute(line, mode, prior, cfg.model)
         except EOFError:
+            ui.end_stream()
             return
-        except (KeyboardInterrupt, typer.Exit):
-            typer.echo("Task stopped.")
+        except KeyboardInterrupt:
+            ui.end_stream()
+            ui.info("Cancelled.")
+        except typer.Exit:
+            ui.end_stream()
         except Failure as exc:
-            typer.echo(clean(str(exc)))
+            ui.end_stream()
+            ui.error(str(exc))
+        except sqlite3.Error:
+            ui.end_stream()
+            ui.error("Local history is locked or invalid. Check local state.")
+        except OSError:
+            ui.end_stream()
+            ui.error("Check workspace permissions, paths and local runtime.")
 
 
 @app.command()

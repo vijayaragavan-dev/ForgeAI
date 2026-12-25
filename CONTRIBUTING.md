@@ -54,6 +54,7 @@ uv run pytest -q --cov=forgeai --cov-fail-under=80
 uv run ruff check .
 uv run ruff format --check .
 uv run python scripts/benchmark.py
+uv run python scripts/evaluate.py
 uv build
 uv run python scripts/verify_release.py
 ```

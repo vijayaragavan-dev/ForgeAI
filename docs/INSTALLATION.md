@@ -2,8 +2,9 @@
 
 Experimental, live-tested on Windows 11 x64 with Python 3.12. Hosted CI passed
 offline checks, builds, release verification and isolated tool installation on
-Windows, Ubuntu and macOS for revision `46ac677`; live Ollama inference is
-verified only on Windows. The source is published at
+Windows, Ubuntu and macOS for the published baseline `46ac677`; see Actions
+for the latest revision. Live Ollama inference is verified only on Windows. The
+source is published at
 [`vijayaragavan-dev/ForgeAI`](https://github.com/vijayaragavan-dev/ForgeAI);
 there is no tagged release or PyPI package yet. The steps below cover the
 verified local wheel and source-checkout installation.
@@ -12,7 +13,8 @@ verified local wheel and source-checkout installation.
 
 Clone the official repository and build the local wheel (live-tested on
 Windows; hosted CI passed build and isolated tool-install smoke tests on
-Windows, Ubuntu and macOS for revision `46ac677`):
+Windows, Ubuntu and macOS for the published baseline `46ac677`; see Actions for
+the latest revision):
 
 ```sh
 git clone https://github.com/vijayaragavan-dev/ForgeAI.git
@@ -32,6 +34,9 @@ Check that the tool executable directory reported by uv is on your PATH.
 Use `uv tool list` to check for conflicting installations. Installing a wheel
 can download Python packages. Git is needed for Git tools. Ollama and its
 weights are separate. No service account, cloud inference or API key required.
+The local release validator also exercises clean install, the documented
+`--force` reinstall/upgrade command, version/help/non-TTY checks and uninstall
+in isolated temporary tool directories.
 
 ## Set up local inference
 
@@ -95,14 +100,33 @@ with `cd` or `run --workspace`. Keep credentials out of prompts and settings.
 
 Locations are platformdirs user config/data paths for `ForgeAI` without an
 author prefix. On Windows the default files are
-`%LOCALAPPDATA%\ForgeAI\config.toml` and
-`%LOCALAPPDATA%\ForgeAI\state\history.sqlite3`. The latter can contain
-source, prompts, model text and undo data. It is not encrypted. Completed,
-failed, blocked and cancelled sessions expire when the workspace is next
-opened after the retention interval; unknown outcomes and checkpoint
+`%LOCALAPPDATA%\ForgeAI\config.toml`, `%LOCALAPPDATA%\ForgeAI\state\history.sqlite3`
+and `%LOCALAPPDATA%\ForgeAI\prompt_history`. On Linux/macOS the equivalent
+files live under the platformdirs user data directory for `ForgeAI`, for
+example `~/.local/share/ForgeAI/prompt_history` on Linux. `history.sqlite3` can
+contain source, prompts, model text and undo data; it is not encrypted.
+Completed, failed, blocked and cancelled sessions expire when the workspace is
+next opened after the retention interval; unknown outcomes and checkpoint
 conflicts are preserved for review. In that workspace use `forgeai sessions`
-and `forgeai forget SESSION_ID` to confirm removal of an individual session,
-including its undo snapshots. `/clear` only clears prompt context.
+and `forgeai forget SESSION_ID` (also `/sessions`, `/resume`, `/forget`) to
+review or confirm removal of an individual session, including its undo
+snapshots. `/clear` only clears prompt context.
+
+`prompt_history` is the separate Up/Down input history shared across
+workspaces for the current user. It stores sanitized prompt and slash-command
+lines in a human-readable plain text file, is capped at 1,000,000 bytes, and is
+written with private permissions where the OS supports them (best-effort on
+Windows). It is not encrypted and is not removed by `/clear` or `/forget`.
+Delete the file after exiting ForgeAI to erase it; if it is a symlink, hardlink
+or too large, ForgeAI keeps history in memory for that session only. Set
+`NO_COLOR=1` or pass `--no-color` for plain rendering, or pipe stdin/stdout for
+non-TTY behavior.
+
+Use `forgeai models --details` to print installed local model name, size,
+quantization, family/parameters and capabilities from verified local Ollama
+metadata. Inside the prompt, `/model` lists the same catalog and
+`/model NAME:TAG` selects a model for that session only without changing your
+config files.
 
 ## Upgrade and uninstall
 

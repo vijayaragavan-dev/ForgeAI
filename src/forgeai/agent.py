@@ -171,6 +171,8 @@ class Agent:
         emit=lambda s: None,
         notify=lambda s: None,
         edit_plan=lambda steps: steps,
+        end_stream=lambda cancelled=False: None,
+        on_state=lambda state, reason="": None,
     ):
         self.model = model
         self.tools = registry
@@ -179,6 +181,8 @@ class Agent:
         self.emit = emit
         self.notify = notify
         self.edit_plan = edit_plan
+        self.end_stream = end_stream
+        self.on_state = on_state
         self.report = Outcome()
         self.turns = []
         self.failures = Counter()
@@ -193,6 +197,7 @@ class Agent:
             self.store.event(
                 "state", {"state": state, "reason": clean(reason)}, status=state
             )
+        self.on_state(state, reason)
         return self.report
 
     def request(self, instruction, names=(), schema=None):
@@ -213,14 +218,20 @@ class Agent:
             "Earlier observations: " + history if history else "",
         )
         stream = SafeStream(self.emit)
-        response = self.model.chat(
-            messages,
-            tools=definitions,
-            emit=stream.write if not schema else lambda s: None,
-            cancelled=self.tools.cancelled,
-            schema=schema,
-        )
+        try:
+            response = self.model.chat(
+                messages,
+                tools=definitions,
+                emit=stream.write if not schema else lambda s: None,
+                cancelled=self.tools.cancelled,
+                schema=schema,
+            )
+        except BaseException:
+            stream.finish()
+            self.end_stream(cancelled=True)
+            raise
         stream.finish()
+        self.end_stream()
         self.report.usage.append(
             response.usage | {"estimated_tokens": cost(messages) + cost(definitions)}
         )

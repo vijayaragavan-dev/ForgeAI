@@ -371,11 +371,51 @@ def tool_smoke(wheel):
             codes=(4,),
             env=cli_env,
         )
+        listed = run([uv, "--no-config", "tool", "list"], work, env=env)[0]
+        check(
+            f"forgeai v{VERSION}" in listed,
+            "clean tool install is missing from the isolated tool list",
+        )
+        # Re-run the documented upgrade command in the same isolated directories.
+        run(
+            [
+                uv,
+                "--no-config",
+                "tool",
+                "install",
+                "--force",
+                "--python",
+                "3.12",
+                str(wheel),
+            ],
+            work,
+            timeout=300,
+            env=env,
+        )
+        check(
+            run([str(exe), "--version"], work, env=cli_env)[0] == VERSION,
+            "forced tool reinstall returned the wrong version",
+        )
+        check(
+            "doctor" in run([str(exe), "--help"], work, env=cli_env)[0],
+            "forced tool reinstall help failed",
+        )
+        run(
+            [str(exe), "run", "synthetic", "--mode", "build"],
+            work,
+            codes=(4,),
+            env=cli_env,
+        )
         run([uv, "--no-config", "tool", "uninstall", "forgeai"], work, env=env)
         check(not exe.exists(), "clean tool launcher remained after uninstall")
+        listed = run([uv, "--no-config", "tool", "list"], work, env=env)[0]
+        check(
+            f"forgeai v{VERSION}" not in listed,
+            "forced tool uninstall left forgeai registered",
+        )
         print(
             "PASS: isolated clean uv tool install, console CLI, config, "
-            "non-TTY denial and uninstall"
+            "non-TTY denial, forced reinstall/upgrade and uninstall"
         )
 
 

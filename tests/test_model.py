@@ -118,6 +118,86 @@ def test_remote_and_invalid_metadata(monkeypatch):
             local.check()
 
 
+def test_catalog_filters_and_bounds_metadata(monkeypatch):
+    def metadata(route, body=None, *, timeout=5):
+        assert body is None
+        if route == "status":
+            return {"cloud": {"disabled": True}}
+        assert route == "tags"
+        return {
+            "models": [
+                {
+                    "name": "good:1",
+                    "size": 1000,
+                    "modified_at": "m" * 100,
+                    "digest": "d" * 100,
+                    "capabilities": ["completion", "tools", "extra"] + ["c" * 60] * 20,
+                    "details": {
+                        "quantization_level": "Q" * 130,
+                        "family": "qwen3",
+                        "parameter_size": "2B",
+                    },
+                },
+                {"name": "good:1", "size": 2000},
+                {"name": "remote:1", "size": 10, "remote_model": "x"},
+                {"name": "remotehost:1", "size": 10, "remote_host": "y"},
+                {"name": "cloud:cloud", "size": 10},
+                {"name": "bad-size", "size": True},
+                {"name": "zero", "size": 0},
+                {"name": 123, "size": 10},
+                {
+                    "name": "badcaps:1",
+                    "size": 10,
+                    "capabilities": "tools",
+                    "details": "bad",
+                },
+                {"name": "baditems:1", "size": 10, "capabilities": ["completion", {}]},
+                "not a dict",
+            ]
+        }
+
+    monkeypatch.setattr(model, "metadata", metadata)
+    catalog = model.LocalModel.catalog()
+    assert [item.name for item in catalog] == ["good:1", "badcaps:1", "baditems:1"]
+    good, badcaps, baditems = catalog
+    assert good.size == 1000
+    assert good.quantization == "Q" * 120
+    assert good.family == "qwen3" and good.parameters == "2B"
+    assert good.modified == "m" * 80 and good.digest == "d" * 80
+    assert len(good.capabilities) == 16
+    assert all(len(cap) <= 40 for cap in good.capabilities)
+    assert badcaps.quantization == "" and badcaps.family == ""
+    assert badcaps.parameters == "" and badcaps.modified == ""
+    assert badcaps.digest == "" and badcaps.capabilities == ()
+    assert baditems.capabilities == ()
+    assert model.LocalModel.models() == ["good:1", "badcaps:1", "baditems:1"]
+
+
+def test_catalog_rejects_cloud_and_bad_lists_and_limits_count(monkeypatch):
+    monkeypatch.setattr(model, "metadata", lambda route: {"cloud": {"disabled": False}})
+    with pytest.raises(model.Unavailable, match="NO_CLOUD"):
+        model.LocalModel.catalog()
+
+    values = {"cloud": {"disabled": True}}
+    monkeypatch.setattr(model, "metadata", lambda route: values)
+    for tags in ({}, {"models": "nope"}, {"models": None}):
+        values.clear()
+        values.update({"cloud": {"disabled": True}, **tags})
+        with pytest.raises(model.Unavailable, match="Invalid"):
+            model.LocalModel.catalog()
+
+    values.clear()
+    values.update(
+        {
+            "cloud": {"disabled": True},
+            "models": [{"name": f"m{i}:1", "size": 1} for i in range(501)],
+        }
+    )
+    catalog = model.LocalModel.catalog()
+    assert len(catalog) == 500
+    assert catalog[0].name == "m0:1" and catalog[-1].name == "m499:1"
+
+
 def test_guided_download_requires_space_and_exact_consent(tmp_path, monkeypatch):
     monkeypatch.setenv("OLLAMA_MODELS", str(tmp_path))
     monkeypatch.setattr(model.LocalModel, "models", staticmethod(list))

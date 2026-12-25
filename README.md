@@ -16,22 +16,39 @@ hosted fallback or telemetry.
 ForgeAI is an experimental preview, not production-ready software. Local
 validation on Windows 11 x64 with Python 3.12.16 and Ollama 0.40.19 includes:
 
-- 91 passing offline tests with 87.78% measured coverage (80% gate), plus Ruff
+- 134 passing offline tests with 91.89% measured coverage (80% gate), plus Ruff
   lint and format checks.
-- A scripted seven-task benchmark passing 7/7 and repeated live suites with
-  local `qwen3:1.7b` passing 7/7 each.
+- A scripted seven-task benchmark passing 7/7 (10 observed test passes, 8/8
+  schema-valid calls, 22 approvals) and a scripted 11-task independent
+  evaluation harness self-test passing 11/11 (90/90 assertions) through real
+  files and tests.
+- A fresh legacy `benchmark.py --live` run on the current source with
+  `qwen3:1.7b` passing 7/7 (207.63 s; 10 observed test passes, 8/8 valid
+  calls, 22 approvals, 7.24–9.56 tokens/s).
+- A genuine Windows Terminal interactive smoke test of bare `forgeai`:
+  welcome/status, `/help`, Tab completion, model catalog and chat-only warning,
+  `/sessions`, `/diff`, multiline Ask input, cancellation, `/plan`, read-only
+  `/resume` without replay, `/clear`, confirmed `/forget`, Build plan/action
+  approvals and denials, approved edit/test execution, `/undo` and clean exit.
+- Independent disposable-repository live evaluation on the current source:
+  `qwen3:1.7b` passed 7/11 cases (63/79 assertions, suite exit 1; four failures
+  were genuine model/tool-output blocks: unchanged write, stale hash and
+  invalid tool arguments; full details in [benchmarks](docs/BENCHMARKS.md)).
+  Noncommercial `qwen2.5-coder:3b` passed 2/11 records because it emitted zero
+  native tool calls.
 - A built wheel and source archive verified for exact tracked contents,
   license metadata, clean offline wheel installation and isolated CLI startup.
-- An isolated clean `uv tool install` and uninstall of the local wheel.
+- Isolated clean `uv tool install`, documented `--force` reinstall/upgrade and
+  uninstall validation of the local wheel.
 
-Hosted CI passed on Windows, Ubuntu and macOS for source revision `46ac677`
-(run `51836818927`): locked sync and dependency checks, Ruff, offline tests,
-scripted benchmark 7/7, wheel/sdist build, exact archive checks and isolated
-clean `uv tool install`/uninstall all succeeded. Windows ran 91 tests with
-87.78% measured coverage and 31 locked dependencies; Ubuntu and macOS each ran
-90 tests with 1 Windows-only ignore test skipped (87.72%, 30 applicable locked
-dependencies). See the Actions tab for current results; live Ollama inference
-has been verified only on Windows so far. See
+Hosted CI passed on Windows, Ubuntu and macOS for the previous published source
+revision `46ac677` (run `51836818927`): locked sync and dependency checks, Ruff,
+offline tests, scripted benchmark 7/7, wheel/sdist build, exact archive checks
+and isolated clean `uv tool install`/uninstall all succeeded. Windows ran 91
+tests with 87.78% measured coverage and 31 locked dependencies; Ubuntu and macOS
+each ran 90 tests with 1 Windows-only ignore test skipped (87.72%, 30 applicable
+locked dependencies). See the Actions tab for results on the current revision;
+live Ollama inference has been verified only on Windows so far. See
 [benchmarks](docs/BENCHMARKS.md) for results, variance and limits.
 
 ## Features
@@ -58,10 +75,24 @@ has been verified only on Windows so far. See
 - **Local setup and diagnostics.** `forgeai setup` checks an installed model,
   `forgeai models` lists local tags, `forgeai doctor --json` checks local
   readiness and `forgeai config` prints validated settings.
-- **Interactive terminal.** `forgeai` opens a prompt with `/ask`, `/plan`,
-  `/build`, `/model`, `/status`, `/diff`, `/undo`, `/clear`, `/help` and
-  `/exit`. Plain input works with `--no-color` and in non-TTY sessions; modes
-  with side effects are denied without a terminal.
+- **Interactive terminal.** Bare `forgeai` opens a compact status panel and a
+  multiline prompt with persistent history, slash-command completion,
+  streaming Markdown, syntax-highlighted diffs and clear tool/test activity.
+  Commands: `/ask`, `/plan`, `/build`, `/model`, `/status`, `/sessions`,
+  `/resume`, `/forget`, `/diff`, `/undo`, `/clear`, `/help`, `/exit` and
+  `/quit`. Use `/model NAME:TAG` to switch models for the current session or
+  `/model` to list each installed local model with size, quantization and
+  capabilities; `forgeai models --details` shows the same catalog outside the
+  prompt. Chat-only models are accepted for read-only chat but warn that Build
+  needs native tools. Ask and Plan remain read-only; `/resume` loads prior
+  context without replaying actions and continues in Ask mode.
+- **Safe, accessible input.** Enter sends, Ctrl+J or Esc then Enter inserts a
+  newline, Up/Down navigate history, Tab completes slash commands, Ctrl+C
+  cancels and Ctrl+D exits on empty input. Approvals and plan edits stay
+  single-line and still require the exact `yes` confirmation. Plain input
+  works with `--no-color`, piped stdin/stdout and non-TTY sessions; modes with
+  side effects are denied without a real terminal. ANSI hyperlinks are
+  disabled in rendered Markdown.
 
 ## Architecture
 
@@ -80,8 +111,9 @@ CLI / interactive session
      -> SQLite session history, undo snapshots and evidence report
 ```
 
-Key modules in `src/forgeai/`: `cli.py` (terminal entry point), `agent.py`
-(controller and verification), `model.py` (loopback Ollama adapter),
+Key modules in `src/forgeai/`: `cli.py` (terminal entry point), `ui.py`
+(presentation, prompt input, history and approvals without authority),
+`agent.py` (controller and verification), `model.py` (loopback Ollama adapter),
 `workspace.py` and `context.py` (bounded context), `tools.py`, `changes.py` and
 `terminal.py` (validated tools and process limits), and `config.py`/`storage.py`
 (settings, SQLite sessions and checkpoints). The threat boundaries and design
@@ -101,6 +133,19 @@ contract are in [docs/DESIGN.md](docs/DESIGN.md).
   included in this repository or its distributions.
 - Build requires a model that advertises native tool support. Chat-only models
   can be used for read-only chat; other native-capable tags are not validated.
+
+Genuine `forgeai models --details` output on the validation host:
+
+```text
+qwen3:1.7b | 1.36 GB | Q4_K_M | qwen3 2.0B | completion, tools, thinking
+qwen2.5-coder:3b | 1.93 GB | Q4_K_M | qwen2 3.1B | completion, tools, insert
+deepseek-coder:latest | 776.08 MB | Q4_0 | llama 1B | completion
+```
+
+`qwen2.5-coder:3b` is under the noncommercial Qwen Research License and is not
+the default or tested Build model; `deepseek-coder` advertises completion only.
+Catalog metadata comes from verified local Ollama status/tags and does not
+guarantee model behavior.
 
 The benchmark host was Windows 11 x64 with an Intel Core i7-1265U, 32 GiB RAM
 and CPU inference only. Plan for roughly 2 GB of model storage and loaded
@@ -184,6 +229,23 @@ codes: `0` completed, `1` task incomplete or execution/history failure, `2`
 invalid arguments/configuration, `3` unavailable dependency or local server,
 `4` blocked/denied, `130` interrupted.
 
+Additional prompt examples:
+
+```text
+/ask In two short paragraphs, explain how the tests use the calculator
+/sessions
+/resume SESSION_ID
+/model qwen3:1.7b
+/forget SESSION_ID
+```
+
+The startup header summarizes workspace, mode, model, local runtime readiness
+and active prior context. Use `/status` to refresh it and `/help` for the
+command and key reference. Invalid runtime states, denied tools and failures
+are shown without tracebacks; the prompt returns for the next task. Prompt
+history is stored per user (not per workspace); session commands operate on
+the current workspace only.
+
 ## Permissions, safety and privacy
 
 - **Local inference only.** The Ollama endpoint is pinned to
@@ -205,11 +267,17 @@ invalid arguments/configuration, `3` unavailable dependency or local server,
 - **Heuristic screening.** Path and secret checks are defensive but cannot
   recognise every secret format or stop external processes racing an operation.
   Keep credentials out of prompts, workspace files and logs.
-- **Local history is not encrypted.** SQLite sessions and undo snapshots live
-  in the per-user data directory and can contain prompts, source excerpts,
-  model text and paths. Retention is user-controlled (default 30 days for
-  settled sessions); `/clear` clears only in-memory prompt context. Use
-  `forgeai forget SESSION_ID` to remove one session and its undo data.
+- **Local history and prompt history are not encrypted.** SQLite sessions and
+  undo snapshots live in the per-user data directory and can contain prompts,
+  source excerpts, model text and paths. Retention is user-controlled (default
+  30 days for settled sessions); `/clear` clears only in-memory prompt context.
+  Use `forgeai forget SESSION_ID` (or `/forget` in the prompt) to remove one
+  session and its undo data. The prompt input history is a separate file at
+  `prompt_history` in the same per-user data directory: lines are sanitized and
+  redacted before saving, the file is bounded to about 1 MB, POSIX permissions
+  are private where supported, and unsafe symlinks, hardlinks or oversized files
+  fall back to memory-only history. Delete that file after exiting ForgeAI to
+  remove stored prompt text; it keeps prompts after `/clear` or `/forget`.
 - **No telemetry.** ForgeAI does not send analytics or source to a hosted
   service. The separate Ollama server, Git, Python and approved commands are
   outside ForgeAI's trust boundary; see [SECURITY.md](SECURITY.md) and
@@ -242,11 +310,25 @@ full-suite passes. Local sampling is still not fully deterministic: two earlier
 Phase 12 reruns of that revision scored 6/7 with `feature` blocked by the
 reviewed-AST gate, while isolated `feature` reruns passed 4/4. Generation speed
 also varied between runs (5.04–9.73 tokens/s in Phase 13 versus 10.61–18.88 in
-the Phase 12 final run). Application source has not changed since `959aa0c`;
-Phase 14 changed packaging, licensing, CI and documentation only and did not
-rerun live benchmarks. This is a tiny, fixture-informed sample and does not
-establish general coding ability. Full per-task tokens, timing, memory,
-methodology and earlier attempts are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+the Phase 12 final run). Application source changed in Phase 15 (interactive
+terminal UI, controller callbacks and model adapter), so those earlier suites
+are historical; the independent evaluation below ran on the current source.
+
+Also on the current source, one fresh legacy `scripts/benchmark.py --live` run
+with `qwen3:1.7b` passed 7/7 (exit 0; 207.63 s; 10 observed test passes, 8/8
+valid calls, 22 approvals, 7.24–9.56 tokens/s).
+
+Phase 16's independent disposable-repository suite (`scripts/evaluate.py`, 11
+tasks using the real controller, registry, workspace, state store and model
+adapter) passed its offline scripted self-test 11/11 with 90/90 assertions.
+Live `qwen3:1.7b` passed **7/11** cases (63/79 assertions; 24 model requests,
+16 native calls with 15 schema-valid; 21 approvals; 223.71 s total). Failures
+were genuine unchanged-write, stale-hash and invalid-tool-argument blocks.
+Noncommercial `qwen2.5-coder:3b` passed 2/11 records (34/79 assertions; 20 model
+requests; zero native tool calls; 568.18 s total). This remains a tiny
+fixture-informed sample and does not establish general coding ability. Full
+per-task tokens, timing, memory, failure details, methodology and earlier
+attempts are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 ## Limitations
 
@@ -254,9 +336,14 @@ methodology and earlier attempts are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)
   multi-file changes and unattended repair are unsupported; passing fixture
   tests is not a general accuracy claim.
 - Windows 11 x64 / Python 3.12 is the only platform with live verification.
-  Hosted CI passed offline tests, builds, release checks and isolated tool
-  installation on Windows, Linux and macOS for revision `46ac677`; live Ollama
-  inference on Linux and macOS remains unverified.
+  Hosted CI runs offline tests, builds, release checks and isolated tool
+  installation on Windows, Linux and macOS; live Ollama inference on Linux and
+  macOS remains unverified.
+- Interactive unit tests cover partial-stream recovery, cancellation and
+  non-TTY fallback, and the Windows Terminal smoke test exercised the prompt
+  and command flows. Interrupting an in-flight live model stream or a running
+  shell tool with a keystroke was not conclusively verified live; review long
+  displays and commands accordingly.
 - No code-execution, filesystem or network sandbox. Approved commands can
   have side effects beyond checkpoints; rollback covers only previewed file
   edits.

@@ -106,9 +106,16 @@ uv run python scripts/verify_environment.py --json
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
+uv run python scripts/benchmark.py
+uv run python scripts/evaluate.py
 uv build
 uv run python scripts/verify_release.py --live
 ```
+
+The evaluation harness uses fresh disposable repositories and the real
+controller, registry, storage and local model adapter; scripted mode runs
+offline, while `--live` requires a ready local Ollama service. Optional live
+benchmarking is described in [benchmarks](BENCHMARKS.md).
 
 For an external environment, substitute its directory for `.venv` in the
 pip check. On PowerShell use `uv pip check --python $env:UV_PROJECT_ENVIRONMENT`.

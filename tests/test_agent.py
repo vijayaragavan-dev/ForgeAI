@@ -326,6 +326,58 @@ def test_empty_response_retry_budget_bounded(fresh):
     assert not list(fresh.repo.root.iterdir())
 
 
+def test_callbacks_state_and_partial_stream(fresh):
+    fresh.mode = "ask"
+    emitted = []
+    ended = []
+    states = []
+
+    class Partial:
+        def check(self):
+            return {"completion", "tools"}
+
+        def chat(self, messages, *, emit=lambda chunk: None, **kwargs):
+            emit("partial ")
+            raise KeyboardInterrupt
+
+    report = Agent(
+        Partial(),
+        fresh,
+        emit=emitted.append,
+        end_stream=lambda cancelled=False: ended.append(cancelled),
+        on_state=lambda state, reason="": states.append((state, reason)),
+    ).run("explain")
+    assert report.state == "CANCELLED" and report.code == 130
+    assert emitted == ["partial "]
+    assert ended == [True]
+    assert [state for state, _ in states] == ["EXECUTING", "CANCELLED"]
+    assert all(isinstance(reason, str) for _, reason in states)
+
+    emitted.clear()
+    ended.clear()
+    states.clear()
+
+    class Normal:
+        def check(self):
+            return {"completion", "tools"}
+
+        def chat(self, messages, *, emit=lambda chunk: None, **kwargs):
+            emit("answer\n")
+            return Reply("answer\n")
+
+    report = Agent(
+        Normal(),
+        fresh,
+        emit=emitted.append,
+        end_stream=lambda cancelled=False: ended.append(cancelled),
+        on_state=lambda state, reason="": states.append((state, reason)),
+    ).run("explain")
+    assert report.state == "COMPLETED" and report.code == 0
+    assert emitted == ["answer\n"]
+    assert ended == [False]
+    assert [state for state, _ in states] == ["EXECUTING", "VERIFYING", "COMPLETED"]
+
+
 def test_empty_plan_retry_budget_bounded(fresh):
     fresh.mode = "plan"
     fake = Fake("", "", "")

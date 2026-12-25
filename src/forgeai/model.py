@@ -76,32 +76,82 @@ class Reply:
     usage: dict = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class ModelInfo:
+    name: str
+    size: int
+    quantization: str = ""
+    family: str = ""
+    parameters: str = ""
+    modified: str = ""
+    digest: str = ""
+    capabilities: tuple[str, ...] = ()
+
+
+def _detail(details, key):
+    value = details.get(key)
+    return value[:120] if isinstance(value, str) else ""
+
+
 class LocalModel:
     def __init__(self, settings: Settings):
         self.settings = settings
         self.capabilities = set()
 
     @staticmethod
-    def models():
+    def catalog():
+        """List verified local models and bounded metadata from Ollama."""
         cloud = metadata("status").get("cloud")
         if not isinstance(cloud, dict) or cloud.get("disabled") is not True:
             raise Unavailable("Set OLLAMA_NO_CLOUD=1 and restart Ollama.")
-        names = []
         models = metadata("tags").get("models")
         if not isinstance(models, list):
             raise Unavailable("Invalid Ollama model list.")
-        for m in models:
+        result = []
+        seen = set()
+        for m in models[:500]:
             if not isinstance(m, dict) or m.get("remote_model") or m.get("remote_host"):
                 continue
             name = m.get("name")
             if (
-                isinstance(name, str)
-                and type(m.get("size")) is int
-                and m["size"] > 0
-                and not name.lower().endswith(("-cloud", ":cloud"))
+                not isinstance(name, str)
+                or name in seen
+                or type(m.get("size")) is not int
+                or m["size"] <= 0
+                or name.lower().endswith(("-cloud", ":cloud"))
             ):
-                names.append(name)
-        return names
+                continue
+            caps = m.get("capabilities")
+            if not (isinstance(caps, list) and all(isinstance(c, str) for c in caps)):
+                caps = []
+            details = m.get("details")
+            if not isinstance(details, dict):
+                details = {}
+
+            seen.add(name)
+            result.append(
+                ModelInfo(
+                    name=name,
+                    size=m["size"],
+                    quantization=_detail(details, "quantization_level"),
+                    family=_detail(details, "family"),
+                    parameters=_detail(details, "parameter_size"),
+                    modified=(
+                        m["modified_at"][:80]
+                        if isinstance(m.get("modified_at"), str)
+                        else ""
+                    ),
+                    digest=(
+                        m["digest"][:80] if isinstance(m.get("digest"), str) else ""
+                    ),
+                    capabilities=tuple(c[:40] for c in caps[:16]),
+                )
+            )
+        return result
+
+    @staticmethod
+    def models():
+        return [model.name for model in LocalModel.catalog()]
 
     def check(self):
         name = self.settings.model

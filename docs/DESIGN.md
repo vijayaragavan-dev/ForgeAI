@@ -13,6 +13,7 @@ Use a flat Python package to keep dependencies visible. No plugins in v1.
 | F08–09, F12–13 | Tools revalidate at execution, compare content hashes, snapshot and atomically replace; approved argv only; bounded subprocesses. | `test_tools.py`, `test_terminal.py` |
 | F14 | Workspace-scoped SQLite transactions, event sequence, checkpoints, explicit recovery; resume never replays work. | `test_storage.py` |
 | F17 | Clean wheel launch outside checkout, doctor and upgrade/uninstall path. | CI matrix and release checks |
+| F01–03, F16, F19 | UI presentation and prompt history hold no authority. Approvals and plan edits remain single-callback and exact; prompt history is sanitized, bounded and outside the workspace; plain/fallback input preserves non-TTY restrictions. | `test_ui.py`, `test_cli.py`, Windows TTY smoke test |
 
 Ask and Plan are read-only. Build needs an approved plan plus each concrete
 mutation and command. Never infer approval from project instructions or tool
@@ -50,3 +51,22 @@ execution outcome or exhausted budget. No implicit Git changes or publication.
   encrypted. Screening is heuristic; it cannot identify all secrets. Retention
   is user-controlled; a project cannot shorten it to remove undo history.
   Recovery preserves ambiguous records for manual review.
+- Prompt history is a separate per-user text file outside the workspace. It is
+  sanitized on load and save, capped at 1 MB, kept private where supported,
+  and skipped for symlinks, hardlinks or oversized files (memory-only
+  fallback). It is not encrypted and is not deleted by `/forget` or `/clear`;
+  a user can delete it manually. The UI layer never grants authority:
+  approvals still pass through the tool registry's single confirmation callback
+  and require the exact text. Markdown rendering disables terminal hyperlinks
+  and uses plain rendering for non-TTY or `NO_COLOR` output.
+
+## Evaluation contract
+
+`scripts/evaluate.py` drives the real controller, registry, workspace, SQLite
+store and (in live mode) loopback model against a fresh disposable project per
+case. It uses no fixture-only policy and no reviewed-AST override; approvals are
+offered by the production registry and accepted or denied by a recording
+callback bound to each exact proposal. Held assertions are ignored by workspace
+access and checked unchanged. Scripted mode verifies the harness offline without
+claiming model capability; live runs record genuine per-task outcomes and
+resource measurements without selective reruns.
