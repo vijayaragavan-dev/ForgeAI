@@ -94,6 +94,79 @@ passed 4/4 and the final exact-script run passed 7/7. This remains one small
 fixture-informed sample; keep publication pending additional stability
 evidence and owner authorization.
 
+## Phase 13 release-readiness stability runs (2026-12-26)
+
+Three additional independent full live suites were run sequentially on the
+same Windows 11 x64 host, model, settings and release-candidate source revision
+as Phase 12 (`959aa0c`), with no fixture, prompt, sampling or application-code
+changes. Each suite was launched as a separate process through a read-only
+transcript wrapper that imported the unmodified `scripts/benchmark.py`
+(SHA-256 `946e8f937bbab01293d6c7a503031dbe50f8102aff6e39063ddcf0f889601c54`),
+called `evaluate(case, live=True, ...)` for the seven cases in fixed order with
+a fresh temporary project, and logged each model reply, validation check,
+approval decision, dispatch result and outcome. It did not replace results or
+select reruns. Local Ollama 0.40.19 ran with cloud disabled (`OLLAMA_NO_CLOUD=1`;
+`/api/status` reported `cloud.disabled=true`, source `env`), Qwen3 1.7B Q4_K_M
+(`8f68893c685c`, 1,886,629,395 loaded bytes), temperature 0.1, thinking off,
+4,096 context, up to 512 generated tokens per call, seven steps and two
+retries. One task ran at a time. Run 1 started with no model loaded; runs 2 and
+3 reused the loaded model.
+
+All three suites passed 7/7 (21/21 case runs). Each suite totaled 10 observed
+test passes, 8/8 schema-valid model calls, 22 simulated approvals, 15 chat
+replies, 46 validation checks, 19 dispatch results, 7 outcome records and one
+`suite_complete` record with `passed=true`; stderr was empty and no error
+events occurred. Every outcome was `COMPLETED` with code 0. All 45 non-read
+dispatch results (15 per suite: `write_file`, `edit_file` or `run_tests`) were
+immediately preceded by an approved approval event; all approval decisions were
+true and all dispatch statuses were `ok`.
+
+| Run | Start (UTC) | Wall s | Task sum s | Passed | Calls | Approvals | Tests | Prompt / generated | Max Python peak | Model at start |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | 2026-12-25 18:46:09 | 247.376 | 244.34 | 7/7 | 8/8 | 22 | 10 | 5246 / 762 | 561850 | cold |
+| 2 | 2026-12-25 18:50:17 | 202.757 | 199.23 | 7/7 | 8/8 | 22 | 10 | 5249 / 746 | 560782 | warm |
+| 3 | 2026-12-25 18:53:40 | 177.929 | 174.49 | 7/7 | 8/8 | 22 | 10 | 5256 / 758 | 562644 | warm |
+
+Per-task results over the three suites (elapsed is real seconds; sample standard
+deviation uses n=3; `tokens/s` uses generation time only; prompt is the sum of
+all model prompts in that case and generated is the sum of output tokens):
+
+| Task | Passes | Elapsed s (runs 1 / 2 / 3) | Mean ± SD s | Tokens/s range | Prompt / generated range | Calls | Tests | Approvals |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| generate | 3/3 | 28.27 / 19.80 / 18.22 | 22.10 ± 5.40 | 6.86–8.51 | 464 / 65–88 | 1/1 | 1 | 3 |
+| multi | 3/3 | 47.75 / 44.14 / 37.77 | 43.22 ± 5.05 | 7.14–8.12 | 1110–1112 / 180 | 2/2 | 2 | 4 |
+| fix | 3/3 | 38.70 / 28.27 / 24.20 | 30.39 ± 7.48 | 5.04–8.07 | 742–744 / 76–82 | 1/1 | 1 | 3 |
+| feature | 3/3 | 38.30 / 30.80 / 27.19 | 32.10 ± 5.67 | 5.49–7.95 | 794–796 / 89–95 | 1/1 | 2 | 3 |
+| tests | 3/3 | 28.52 / 25.34 / 23.72 | 25.86 ± 2.44 | 7.38–8.27 | 543 / 131–151 | 1/1 | 2 | 3 |
+| repair | 3/3 | 33.44 / 26.83 / 23.72 | 28.00 ± 4.96 | 6.99–7.95 | 836–843 / 85–98 | 1/1 | 1 | 3 |
+| refactor | 3/3 | 29.36 / 24.05 / 19.67 | 24.36 ± 4.85 | 7.22–9.73 | 751–756 / 89 | 1/1 | 1 | 3 |
+
+Across all 21 case runs, elapsed was 18.22–47.75 s (mean 29.43, median 28.27)
+and generation rate was 5.04–9.73 tokens/s (mean 7.46). This was slower than
+the Phase 12 recorded final run (10.61–18.88 tokens/s) on the same host, model
+and settings; the reason for the host-level speed difference was not isolated,
+and run 1 remained slower throughout rather than only during model load. No
+case failed, so there were no failure transcripts to diagnose and no
+engineering defect was identified. No source, fixture or prompt changes were
+made in Phase 13.
+
+**Scripted rerun (Phase 13):** 7/7 cases, 10 test passes, 8/8 schema-valid
+calls, 22 simulated approvals; elapsed 1.42, 0.89, 0.83, 0.81, 0.84, 0.81 and
+0.83 s in case order (slower than the earlier 0.50–1.00 s scripted run, again
+showing local host timing variation).
+
+**Metadata and interpretation:** wrapper logs, per-case JSON records and
+runner metadata are retained outside the repository; no local paths or logs
+are tracked. The external runner's metadata showed a null `exit_code` because
+PowerShell `Start-Process` did not populate the property after exit; each
+transcript ends with `suite_complete` `passed=true`, each case record is
+`ok=true`, both captured stdout and stderr were clean, and the unmodified
+harness exits 0 only when every case passes. Combined with the Phase 12 final
+run, revision `959aa0c` now has four consecutive full-suite passes (7/7 each),
+after two earlier Phase 12 reruns scored 6/7 at the reviewed-AST gate. This
+strengthens stability evidence for the small fixed suite but does not remove
+sampling variance or establish general coding ability.
+
 ## Earlier attempts and limitations
 
 The first seven-case live run passed generate, fix, tests and refactor.

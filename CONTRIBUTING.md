@@ -4,10 +4,12 @@ ForgeAI is an experimental, local-first terminal coding agent. Contributions
 should keep it small, inspectable and useful without paid services, API keys,
 hosted inference or automatic downloads.
 
-The project has no public repository or finalized license yet. MIT is proposed
-for original code pending owner confirmation; a `LICENSE` file will be added
-only after that decision. Do not submit proprietary or unauthorized code, and
-confirm licensing before any external contribution is merged.
+The official repository is
+`https://github.com/vijayaragavan-dev/ForgeAI`; it is currently public but
+empty, and the license is not finalized. MIT is proposed for original code
+pending owner confirmation; a `LICENSE` file will be added only after that
+decision. Do not submit proprietary or unauthorized code, and confirm
+licensing before any external contribution is merged.
 
 ## Set up a checkout
 
@@ -71,6 +73,6 @@ version-verified locked dependencies from the current environment.
   risk in the pull request or change note.
 - Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md),
   not in a public issue with exploit details or secrets.
-- CI (when a public repository is authorized) runs offline checks on Windows,
-  Linux and macOS with pinned actions and read-only permissions. Hosted CI has
-  not yet run for this local candidate.
+- CI (once authorized content is pushed to the verified public repository) runs
+  offline checks on Windows, Linux and macOS with pinned actions and read-only
+  permissions. Hosted CI has not yet run for this local candidate.

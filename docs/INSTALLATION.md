@@ -1,8 +1,9 @@
 # Install and run ForgeAI 0.1.0 locally
 
 Experimental, tested on Windows 11 x64 with Python 3.12. Linux and macOS are
-CI targets; hosted results are pending. This is a local build. No package
-index or repository name has been reserved by this project.
+CI targets; hosted results are pending. The official public GitHub repository
+`vijayaragavan-dev/ForgeAI` exists but is empty, and no package has been
+published or reserved on PyPI by this project.
 
 ## Use a wheel
 

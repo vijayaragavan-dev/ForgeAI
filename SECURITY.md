@@ -14,12 +14,14 @@ local history databases, private source or logs.
 
 ## Reporting a vulnerability
 
-No public repository or private reporting address is verified yet. Use the
-private channel already established with the project owner; do not open a
+The official public repository is
+`https://github.com/vijayaragavan-dev/ForgeAI`. It is currently empty: no
+commits or releases have been pushed and a private reporting channel has not
+been verified yet. Until publication and a private channel are confirmed, use
+the private channel already established with the project owner; do not open a
 public issue containing exploit details, tokens or private data. After an
-authorized public repository exists, use its private vulnerability reporting
-feature (GitHub Security Advisories) unless the published security policy
-names another private channel.
+authorized push, use GitHub private vulnerability reporting unless the
+published security policy names another private channel.
 
 Include the ForgeAI version, operating system and Python version, affected
 command or tool, a minimal reproduction using synthetic data, and the impact

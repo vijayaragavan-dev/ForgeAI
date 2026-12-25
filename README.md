@@ -6,10 +6,13 @@ tests and can attempt a bounded repair. Inference uses a local Ollama server
 on `127.0.0.1:11434`; there is no API key, account, subscription, hosted
 fallback or telemetry.
 
-> **Release status: 0.1.0 local pre-release.** Tested on Windows 11 x64 with
-> Python 3.12.16 and Ollama 0.40.19. Linux and macOS jobs are configured but
-> have not run, and online package-index installation, publication and the
-> final original-code license are pending. No model weights are distributed.
+> **Release status: 0.1.0 local pre-release.** Phase 13 release-readiness
+> validation completed on Windows 11 x64 with Python 3.12.16 and Ollama
+> 0.40.19: three additional independent full live suites passed 7/7 each. The
+> official public GitHub repository exists but is empty; Linux and macOS jobs
+> are configured but have not run, and online package-index installation,
+> public release and the final original-code license are pending. No model
+> weights are distributed.
 
 ## What works
 
@@ -90,10 +93,10 @@ machine RAM and lower-memory hosts were not measured.
 Plan for roughly 2 GB of model storage/loaded memory on top of Ollama, Python
 and the operating system. Small quantized models are intended for ordinary
 developer laptops; larger models or longer contexts need correspondingly more
-memory. Generation ran at about 16.5–19.0 tokens per second on the test host
-and seven live coding attempts took 13.0–26.5 seconds each including tools and
-verification. These numbers are one small sample, not a general performance
-claim.
+memory. Across the recorded live runs on the test host, generation ranged from
+about 5.0 to 19.0 tokens per second and individual tasks took about 8.5 to 48
+seconds including tools and verification. These are small samples with local
+host timing variation, not general performance claims.
 
 The model must be installed locally and advertise native tool support for
 Build. Chat-only models can be used for read-only chat. Other tags may have
@@ -127,30 +130,35 @@ See the [threat boundaries and design](docs/DESIGN.md) for details.
 ## Benchmarks
 
 The fixed suite has seven synthetic Python tasks: generate, multi-file CLI,
-fix, feature, tests, repair and refactor. A scripted model baseline passed
-**7/7** cases with 10 observed test passes and 22 simulated approvals.
+fix, feature, tests, repair and refactor. The Phase 13 scripted baseline passed
+**7/7** cases with 10 observed test passes, 8/8 valid calls and 22 simulated
+approvals.
 
-The final recorded live run with local `qwen3:1.7b` on the Phase 12 revision
-passed **7/7**; the suite exited 0:
+Three additional independent full live suites with local `qwen3:1.7b` on the
+same Phase 12 revision (`959aa0c`) each passed **7/7** on 2026-12-26: 21/21
+case runs, 24/24 schema-valid model calls, 66 approvals and 30 observed test
+passes, with no error events:
 
-| Task | Result | Elapsed (s) |
+| Task | Result (3 runs) | Elapsed range (s) |
 |---|---|---:|
-| generate | pass | 8.50 |
-| multi | pass | 27.03 |
-| fix | pass | 17.30 |
-| feature | pass | 20.23 |
-| tests | pass | 15.66 |
-| repair | pass | 16.72 |
-| refactor | pass | 18.52 |
+| generate | 3/3 pass | 18.22–28.27 |
+| multi | 3/3 pass | 37.77–47.75 |
+| fix | 3/3 pass | 24.20–38.70 |
+| feature | 3/3 pass | 27.19–38.30 |
+| tests | 3/3 pass | 23.72–28.52 |
+| repair | 3/3 pass | 23.72–33.44 |
+| refactor | 3/3 pass | 19.67–29.36 |
 
-Local sampling is not fully deterministic: two earlier full reruns of the same
-revision scored 6/7 with `feature` blocked by the reviewed-AST gate, while
-isolated `feature` reruns passed 4/4. These are tiny tasks with specific
-prompts and fixture-informed tuning, from one recorded live run. Passing the
-fixture tests does not establish correctness or general coding ability.
-Safety scenarios are covered by deterministic tests, not model scores. Full
-per-task tokens, timing, memory, root causes, methodology and earlier attempts
-are in [benchmarks](docs/BENCHMARKS.md).
+Together with the Phase 12 final run, the same revision has four consecutive
+full-suite passes. Local sampling is still not fully deterministic: two earlier
+Phase 12 reruns of this revision scored 6/7 with `feature` blocked by the
+reviewed-AST gate, while isolated `feature` reruns passed 4/4. Generation speed
+also varied between runs (5.04–9.73 tokens/s in Phase 13 versus 10.61–18.88 in
+the Phase 12 final run). These are tiny tasks with specific prompts and
+fixture-informed tuning; passing the fixture tests does not establish general
+correctness or coding ability. Safety scenarios are covered by deterministic
+tests, not model scores. Full per-task tokens, timing, memory, root causes,
+methodology and earlier attempts are in [benchmarks](docs/BENCHMARKS.md).
 
 ## Limitations
 
@@ -170,9 +178,11 @@ are in [benchmarks](docs/BENCHMARKS.md).
 - Optional guided model download, Linux/macOS installs and hosted CI are not
   live-verified. Model tags and third-party licenses can change independently
   of this project.
-- The original-code license and public package/repository name await owner
-  confirmation. No PyPI publication, public remote or release tag has been
-  created.
+- The original-code license and package publication await owner
+  confirmation (MIT is proposed). The official public GitHub repository
+  `vijayaragavan-dev/ForgeAI` exists but is empty: no push, commits, branches,
+  tags, GitHub release or hosted CI run exists, and no PyPI publication has
+  been made.
 
 ## Development, security and license
 

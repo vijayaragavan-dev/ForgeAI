@@ -3,15 +3,20 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current:** Phase 12 local release-candidate stabilization complete (0.1.0,
-Windows verified). Focused controller prompts, per-target task clauses, repair
-state retention and bounded empty-reply retries fixed the diagnosed live
-failures without relaxing reviewed-AST or approval gates. Final recorded live
-benchmark passed 7/7; two earlier full reruns of the same revision scored 6/7
-with `feature` blocked at the reviewed-AST gate (local sampling variance).
-Hosted CI, other operating systems, final name/license and publication await
-owner authorization; no remote, tag or package publication. Prior gate:
-`3555d96`.
+**Current:** Phase 13 final release-readiness validation complete for the local
+0.1.0 candidate (Windows 11 x64 verified; recommendation **CONDITIONAL**).
+Three additional independent full live suites passed 7/7 each (21/21 cases,
+24/24 valid calls, 66 approvals, 30 test passes; no error events; 5.04–9.73
+tokens/s and 177.9–247.4 s wall per suite). Scripted benchmark passed 7/7, the
+offline suite passed 91 tests with 87.78% coverage, Ruff checks passed, final
+wheel/sdist were built, `verify_release.py --live` passed, and an isolated
+`uv tool install`/CLI/setup/doctor/non-TTY/uninstall test passed in temporary
+directories. No source defects required changes. The official public GitHub
+repository `vijayaragavan-dev/ForgeAI` is verified empty (no commits, branches,
+tags, releases, workflows or runs); a local `origin` is configured but nothing
+was pushed, tagged or published. Remaining blockers: owner license/package-name
+and publication decision, hosted CI, and real Linux/macOS verification. Prior
+gate: `959aa0c`.
 
 | Phase | Changes and actual evidence |
 |---|---|
@@ -28,6 +33,7 @@ owner authorization; no remote, tag or package publication. Prior gate:
 | 10 | 0.1.0 metadata/lock; `uv sync --locked`, `uv lock --check`, `uv pip check` (32 compatible); 83 tests passed (86.57%); Ruff lint/format and scripted benchmark 7/7 passed. Added `setup`, private `doctor --json`, install docs and pinned CI workflow (not run). `verify_release.py --live` checked artifact hashes/contents, offline isolated wheel target with locked deps, console launcher, non-TTY denial and live Ollama setup/doctor on Windows. |
 | 11 | Completed README (features, hardware, privacy, benchmark evidence, limitations), MIT-pending license status, CHANGELOG, CONTRIBUTING, SECURITY, release checklist/notes and issue templates. Final docs staged before rebuild; `verify_release.py --live` passed and a tracked/archive review found no private paths, credentials or private files. Pending: owner name/license confirmation, hosted Windows/Linux/macOS CI, online install, optional live download and publication authorization. |
 | 12 | Diagnosed all live benchmark failures as model-output errors (not gate bugs) and an empty-reply retry that dropped the focused request. Controller request moved into the budgeted user message after task/untrusted context; per-target clauses and focused create/edit prompts added; repair guidance preserved after reads; empty plan/action retries bounded and request-preserving. No approval, containment, command or AST gate weakened. `uv sync --locked`, `uv lock --check`, `uv pip check` (32 compatible), 91 tests passed (87.78% coverage), Ruff lint/format and scripted benchmark 7/7 passed. Final recorded live `qwen3:1.7b` benchmark 7/7 exit 0 (two earlier same-revision reruns 6/7, `feature` AST gate; isolated feature 4/4: local sampling variance documented). Wheel/sdist rebuilt and `verify_release.py --live` passed. |
+| 13 | Final release-readiness validation on revision `959aa0c`; no source changes required. Three additional independent full live suites (sequential, fixed logging wrapper around unmodified `scripts/benchmark.py`, no fixture/prompt/sampling changes) each passed 7/7: 21/21 case runs, 24/24 schema-valid calls, 66 approvals, 30 observed test passes, no error events, every non-read dispatch preceded by an approved approval; 5.04–9.73 tokens/s, wall 177.9–247.4 s per suite. Scripted benchmark 7/7; locked sync/lock/pip check (32 compatible), 91 tests at 87.78% coverage, Ruff lint/format passed. Final wheel/sdist built; `verify_release.py --live` passed; isolated `uv tool install` (fresh temporary cache/tool/bin dirs) CLI/setup/doctor/non-TTY/uninstall passed without touching default tool dirs. Supply-chain/privacy audit and protected inventory check passed (inventory unchanged; ignored/untracked private files excluded). Official `vijayaragavan-dev/ForgeAI` repository verified public and empty; local `origin` configured (read-only `ls-remote` empty), no push/tag/release/CI/publication. Recommendation: **CONDITIONAL** pending owner license/name/publication authorization, hosted CI and Linux/macOS verification. |
 
 Local milestone commits (0–10): `21a75fd`, `d67345e`, `4f50ac0`, `2aca872`,
 `6e49262`, `ef49382`, `b3a8f54`, `464390b`, `0b9b193`, `680ff7a`, `49e2b7c`.
@@ -50,15 +56,24 @@ Local milestone commits (0–10): `21a75fd`, `d67345e`, `4f50ac0`, `2aca872`,
 
 - Initial Qwen3 1.7B Apache-2.0, Coder 3B research-only and DeepSeek v1.0
   licenses checked against exact manifests/installed license layers. No weights distributed.
-- PyPI `forgeai` JSON returned 404 (not reservation or trademark clearance);
-  `forgeai-local` exists. GitHub has many matches and `gh repo view ForgeAI`
-  resolves for the signed-in account. Never overwrite it. Confirm final name,
-  original-code license and publication with owner. No LICENSE file, remote,
-  tag or published package exists. MIT is proposed only; see
+- Phase 13 confirmed the official public repository
+  `https://github.com/vijayaragavan-dev/ForgeAI` (`vijayaragavan-dev/ForgeAI`,
+  `main` intended): it is public and empty, with no commits, branches, tags,
+  releases, workflows or workflow runs. Local `origin` points to
+  `https://github.com/vijayaragavan-dev/ForgeAI.git`; read-only `git ls-remote`
+  returned no refs. Do not push, rename or overwrite. PyPI `forgeai` JSON
+  previously returned 404 (not reservation or trademark clearance);
+  `forgeai-local` exists. Confirm final package name, original-code license
+  (MIT proposed), private reporting channel and publication with owner. No
+  `LICENSE`, tag, release or published package exists; see
   [release checklist](RELEASING.md).
 - Windows only verified; Linux/macOS jobs are configured but hosted CI has not
-  run. Private master and inventory excluded from distribution.
+  run because the repository is empty. Private master and inventory are
+  excluded from distribution.
 - Offline release smoke installs the wheel alone (`--no-deps`) into a clean
   external target and supplies the 31 locked dependency versions verified in
-  the existing dev environment. Online `uv tool install` resolution and the
-  optional guided model download (mock-tested only) are not live-verified.
+  the existing dev environment. Phase 13 also verified an isolated
+  `uv tool install` from the final local wheel with fresh temporary
+  tool/bin/cache directories on Windows. Installation from a published package
+  index, `pipx`, and the optional guided model download (mock-tested only) are
+  not live-verified.

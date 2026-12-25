@@ -4,10 +4,11 @@ All notable changes to this local ForgeAI project are recorded here. The
 project follows semantic versioning once releases are published; while
 unpublished, version numbers identify local release candidates only.
 
-## 0.1.0 - 2026-12-25 (local pre-release)
+## 0.1.0 - 2026-12-26 (local pre-release)
 
 Experimental first local candidate. Windows 11 x64 / Python 3.12 is the only
-locally verified platform; publication, hosted CI and the final license are
+locally verified platform; the official public GitHub repository exists but is
+empty, and hosted CI, package-index publication and the final license are
 pending.
 
 ### Added
@@ -44,6 +45,18 @@ pending.
 
 ### Verification
 
+- Phase 13 release-readiness validation (2026-12-26): three additional
+  independent full live suites on revision `959aa0c` passed 7/7 each (21/21
+  case runs, 24/24 schema-valid calls, 66 approvals, 30 observed test passes;
+  no error events; 5.04–9.73 tokens/s and 177.9–247.4 s wall per suite).
+  Scripted benchmark passed 7/7. Offline suite: 91 passed, 87.78% coverage
+  against the 80% gate; Ruff lint and format checks passed. Final wheel and
+  sdist were built; `verify_release.py --live` passed content/hash inspection,
+  clean offline wheel target, isolated imports, console launcher, help, config,
+  non-TTY denial and live setup/doctor. An isolated `uv tool install` from the
+  final local wheel in temporary tool/bin/cache directories passed dependency
+  resolution, CLI, setup, doctor, non-TTY denial and uninstall without touching
+  the default tool directory.
 - `uv sync --locked`, `uv lock --check` and `uv pip check`: 32 packages
   compatible.
 - Offline suite: 91 passed, 87.78% coverage against the 80% gate; Ruff lint and
@@ -63,18 +76,20 @@ pending.
 
 ### Known limitations and pending work
 
-- Linux and macOS hosted CI and installs are unverified.
-- Online package-index resolution (`uv tool install` without a local wheel
-  cache), the optional guided model download and `pipx` installation were not
-  live-tested.
-- Live model evidence is one small, fixture-informed sample; larger multi-file
-  tasks and unattended repair are unsupported.
+- Linux and macOS hosted CI and installs are unverified; the official public
+  GitHub repository is empty, so no workflow has run.
+- Installation from a published package index (`uv tool install forgeai`) and
+  `pipx` were not live-tested; the optional guided model download was
+  mock-tested only. Isolated `uv tool install` from the final local wheel with a
+  fresh cache passed on Windows.
+- Live model evidence remains a small, fixture-informed sample; larger
+  multi-file tasks and unattended repair are unsupported.
 - Approved commands and tests run with user privileges without an OS or
   network sandbox. Local history is unencrypted and screening is heuristic.
 - MIT is proposed for original code pending owner confirmation; no `LICENSE`
-  file exists yet. The final package and repository name, public remote, tag,
-  GitHub release and any PyPI publication are pending explicit owner
-  authorization.
+  file exists yet. The final package name and publication remain pending
+  explicit owner authorization: no push, branch, tag, GitHub release, hosted CI
+  run or PyPI upload exists.
 
 ## Unreleased
 
