@@ -1,0 +1,342 @@
+"""Workspace boundary shared by discovery, context, changes and recovery."""
+
+import ast
+import fnmatch
+import hashlib
+import os
+import re
+from pathlib import Path, PureWindowsPath
+
+from pathspec import GitIgnoreSpec
+
+from .config import SECRET, Blocked, Failure, clean, linked
+
+CAP = 128 * 1024
+EXCLUDE = {
+    ".git",
+    ".hg",
+    ".svn",
+    ".forgeai-local",
+    ".forgeai",
+    ".forgeai.toml",
+    ".ssh",
+    ".aws",
+    ".kube",
+    ".gnupg",
+    ".docker",
+    ".config",
+    ".netrc",
+    ".npmrc",
+    ".pypirc",
+    ".git-credentials",
+    ".gitconfig",
+    ".gitmodules",
+    ".gitattributes",
+    ".venv",
+    "venv",
+    ".tox",
+    ".cache",
+    "__pycache__",
+    ".ruff_cache",
+    ".pytest_cache",
+    ".mypy_cache",
+    "dist",
+    "build",
+    "node_modules",
+    ".ollama",
+    "weights",
+    ".secrets",
+    "forgeai_master_development.md",
+    "id_rsa",
+    "id_ed25519",
+    "id_ecdsa",
+    "id_dsa",
+    "config.json",
+}
+SUFFIXES = (
+    ".pem",
+    ".key",
+    ".pfx",
+    ".p12",
+    ".jks",
+    ".kdbx",
+    ".der",
+    ".db",
+    ".sqlite",
+    ".sqlite3",
+    ".bin",
+    ".gguf",
+    ".safetensors",
+    ".exe",
+    ".dll",
+    ".so",
+    ".pyc",
+    ".log",
+    ".local",
+    ".pt",
+    ".onnx",
+)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest() if data is not None else None
+
+
+def sensitive(part):
+    name = part.casefold()
+    return (
+        name in EXCLUDE
+        or name.endswith(SUFFIXES)
+        or (name.startswith(".env") and name != ".env.example")
+        or any(
+            k in name
+            for k in (
+                "credential",
+                "secret",
+                "password",
+                "token",
+                "api_key",
+                "apikey",
+                "private_key",
+                ".local.",
+            )
+        )
+    )
+
+
+def text(data):
+    try:
+        value = data.decode("utf-8-sig")
+    except UnicodeError:
+        raise Blocked("Only UTF-8 text is supported.") from None
+    if any(ord(c) < 32 and c not in "\n\r\t" for c in value) or SECRET.search(value):
+        raise Blocked("Binary or potentially sensitive content.")
+    return value
+
+
+class Workspace:
+    def __init__(self, root):
+        root = Path(root).absolute()
+        if not root.is_dir() or linked(root):
+            raise Blocked("Choose an ordinary workspace directory.")
+        self.root = root.resolve(strict=True)
+        self.ignores = {}
+        self.cache = {}
+        self.truncated = False
+
+    def _ignore(self, parent):
+        file = parent / ".gitignore"
+        if not os.path.lexists(file):
+            return None
+        stat = file.lstat()
+        if (
+            linked(file)
+            or not file.is_file()
+            or stat.st_nlink != 1
+            or stat.st_size > CAP
+        ):
+            raise Blocked("Unsafe ignore file.")
+        key = (file, stat.st_mtime_ns, stat.st_size)
+        if key not in self.ignores:
+            try:
+                self.ignores[key] = GitIgnoreSpec.from_lines(
+                    file.read_text("utf-8-sig").splitlines()
+                )
+            except (ValueError, UnicodeError, re.error):
+                raise Blocked("Invalid ignore rules.") from None
+        return self.ignores[key]
+
+    def path(self, name, *, directory=False, missing=False):
+        if name == "." and directory:
+            return self.root
+        if (
+            not name
+            or len(name) > 512
+            or "\\" in name
+            or ":" in name
+            or name.startswith("/")
+            or clean(name) != name
+        ):
+            raise Blocked("Use ordinary relative paths with / separators.")
+        current = self.root
+        parts = name.split("/")
+        if len(parts) > 32:
+            raise Blocked("Path too deep.")
+        ignores = []
+        for i, part in enumerate(parts):
+            if (
+                not part
+                or part in (".", "..")
+                or part[-1] in " ."
+                or not part.isprintable()
+                or any(c in part for c in '<>"|?*~')
+                or PureWindowsPath(part).is_reserved()
+                or sensitive(part)
+            ):
+                raise Blocked("Protected or invalid path.")
+            spec = self._ignore(current)
+            if spec:
+                ignores.append((current, spec))
+            current = current / part
+            is_dir = directory or i < len(parts) - 1
+            for base, rules in ignores:
+                rel = current.relative_to(base).as_posix() + ("/" if is_dir else "")
+                if rules.match_file(rel) or (
+                    os.name == "nt" and rules.match_file(rel.lower())
+                ):
+                    raise Blocked("Ignored path.")
+            if not os.path.lexists(current):
+                if missing and not is_dir:
+                    break
+                raise Failure("Path not found; parent directories must exist.")
+            if linked(current) or not current.resolve().is_relative_to(self.root):
+                raise Blocked("Symlink, junction or escape.")
+            if is_dir:
+                if not current.is_dir():
+                    raise Blocked("Not a directory.")
+            elif not current.is_file() or current.stat().st_nlink != 1:
+                raise Blocked("Special or multiply linked file.")
+        return current
+
+    def read(self, name):
+        file = self.path(name)
+        with file.open("rb") as stream:
+            data = stream.read(CAP + 1)
+        if len(data) > CAP:
+            raise Failure("File exceeds 128 KiB; use line paging.")
+        text(data)
+        return data
+
+    def page(self, name, start=1, count=80):
+        path = self.path(name)
+        if path.stat().st_size <= CAP:
+            data = self.read(name)
+            lines = text(data).splitlines()[start - 1 : start - 1 + count]
+            header = f"{name} sha256={digest(data)}"
+        else:
+            header = f"{name} (large file, read only)"
+            lines = []
+            with path.open("rb") as stream:
+                consumed = 0
+                for i in range(1, start + count):
+                    line = stream.readline(CAP + 1)
+                    if not line:
+                        break
+                    if len(line) > CAP or stream.tell() > 2**21:
+                        raise Failure("Page scan limit exceeded.")
+                    if i >= start:
+                        consumed += len(line)
+                        if consumed > CAP:
+                            break
+                        lines.append(text(line).rstrip())
+        return (
+            header + "\n" + "\n".join(f"{i}: {s}" for i, s in enumerate(lines, start))
+        )
+
+    def files(self, folder=".", limit=1500):
+        pending = [self.path(folder, directory=True)]
+        seen = 0
+        self.truncated = False
+        while pending:
+            directory = pending.pop()
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    seen += 1
+                    if seen > 3000 or not limit:
+                        self.truncated = True
+                        return
+                    rel = Path(entry.path).relative_to(self.root).as_posix()
+                    try:
+                        is_dir = entry.is_dir(follow_symlinks=False)
+                        child = self.path(rel, directory=is_dir)
+                        if is_dir:
+                            pending.append(child)
+                        elif child.stat().st_size <= CAP:
+                            limit -= 1
+                            yield rel
+                    except (Failure, OSError):
+                        continue
+
+    def search(self, query, glob="*", limit=30):
+        hits = []
+        budget = 4 * 1024 * 1024
+        for name in self.files():
+            if not fnmatch.fnmatchcase(name, glob):
+                continue
+            try:
+                data = self.read(name)
+            except (Failure, OSError):
+                continue
+            budget -= len(data)
+            if budget < 0:
+                self.truncated = True
+                break
+            for i, line in enumerate(text(data).splitlines(), 1):
+                if query in line:
+                    hits.append(f"{name}:{i}: {line[:240]}")
+                    if len(hits) >= limit:
+                        return hits
+        return hits
+
+    def snippets(self, task, recent=()):
+        """Rank names before opening files. Never load the entire tree into context."""
+        words = set(re.findall(r"[\w-]{3,}", task.casefold()))
+
+        def score(name):
+            return (
+                name.casefold() in task.casefold(),
+                name in recent,
+                len(words.intersection(re.findall(r"[\w-]+", name.casefold()))),
+                name.endswith(".py"),
+            )
+
+        names = sorted(self.files(), key=score, reverse=True)
+        yield "Visible paths: " + ", ".join(names[:20])[:500]
+        guidance = {"AGENTS.md"}
+        for name in names[:4]:
+            parent = Path(name).parent
+            guidance.update(
+                (p / "AGENTS.md").as_posix() for p in (parent, *parent.parents)
+            )
+        for name in [*sorted(guidance), *names[:6]]:
+            try:
+                file = self.path(name)
+                stat = file.stat()
+                key = (name, stat.st_mtime_ns, stat.st_size)
+                if key not in self.cache:
+                    source = text(self.read(name))
+                    symbols = ""
+                    if name.endswith(".py"):
+                        try:
+                            symbols = ", ".join(
+                                f"{n.name}:{n.lineno}"
+                                for n in ast.parse(source).body
+                                if isinstance(
+                                    n,
+                                    (
+                                        ast.ClassDef,
+                                        ast.FunctionDef,
+                                        ast.AsyncFunctionDef,
+                                    ),
+                                )
+                            )
+                        except (SyntaxError, ValueError, RecursionError):
+                            pass
+                    self.cache[key] = (source.splitlines(), symbols[:200])
+                lines, symbols = self.cache[key]
+                if not lines:
+                    continue
+                index = max(
+                    range(len(lines)),
+                    key=lambda i: len(
+                        words.intersection(re.findall(r"[\w-]+", lines[i].lower()))
+                    ),
+                )
+                start = max(index - 3, 0) if name not in guidance else 0
+                end = min(start + 14, len(lines))
+                yield (
+                    f"{name}:{start + 1}-{end} {symbols}\n"
+                    + "\n".join(lines[start:end])[:700]
+                )
+            except (OSError, Failure):
+                continue

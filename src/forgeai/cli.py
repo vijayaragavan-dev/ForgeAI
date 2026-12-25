@@ -8,7 +8,9 @@ from pathlib import Path
 import typer
 
 from .config import Failure, clean, load
+from .context import build
 from .model import LocalModel
+from .workspace import Workspace
 
 app = typer.Typer(
     add_completion=False, pretty_exceptions_enable=False, rich_markup_mode=None
@@ -56,9 +58,10 @@ def config():
 @app.command()
 def run(task: str, model: str | None = None, workspace: Path = Path(".")):
     """Ask the local model."""
-    settings = load(workspace.resolve(strict=True), model=model)
+    repo = Workspace(workspace)
+    settings = load(repo.root, model=model)
     LocalModel(settings).chat(
-        [{"role": "user", "content": task}],
+        build(task, settings, repo.snippets(task)),
         emit=lambda s: typer.echo(clean(s), nl=False),
     )
     typer.echo()
