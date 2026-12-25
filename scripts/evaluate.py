@@ -1120,7 +1120,7 @@ def finish_record(
 
 def evaluate_interrupted(name, live, model_name, folder):
     task, files, held = CASES[name][1], CASES[name][2], CASES[name][3]
-    project = folder / "project"
+    project = (Path(folder) / "project").resolve()
     project.mkdir()
     prepare(project, files | held)
     cfg = Settings(model=model_name if live else "scripted")
@@ -1287,7 +1287,7 @@ def evaluate(name, live=False, model_name=None, folder=None):
     mode, task, files, held, script, checker = CASES[name]
     own_dir = folder is None
     tmp = tempfile.TemporaryDirectory(prefix="forgeai-eval-") if own_dir else None
-    base = Path(tmp.name) if tmp else folder
+    base = (Path(tmp.name) if tmp else Path(folder)).resolve()
     try:
         project = base / "project"
         project.mkdir()

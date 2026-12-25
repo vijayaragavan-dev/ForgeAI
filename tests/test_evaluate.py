@@ -77,3 +77,13 @@ def test_interrupted_evaluation_handles_missing_checkpoint(monkeypatch):
     assert any(
         "prepare preserves applied checkpoint" in item for item in record["failures"]
     )
+
+
+def test_interrupted_evaluation_resolves_workspace_path(tmp_path):
+    module = load_evaluate()
+    nested = tmp_path / "nested"
+    nested.mkdir()
+    alias = nested / ".."
+    record = module.evaluate("interrupted_recovery", live=False, folder=alias)
+    assert record["ok"] is True, record["failures"]
+    assert record["failures"] == []
