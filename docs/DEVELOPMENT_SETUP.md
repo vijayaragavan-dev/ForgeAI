@@ -10,10 +10,11 @@ internet access and disk space.
 
 Use a 64-bit terminal, Git, stable uv, 64-bit CPython 3.12 and a stable Ollama
 release with local-only mode. Windows 11 x64 has local live verification; the
-hosted CI workflow runs offline checks on Windows, Linux and macOS (check
-Actions for current results), while Linux/macOS live Ollama setup has not been
-verified. The Python layout is portable. OpenCode is the development
-interface. GitHub CLI is optional.
+hosted CI workflow runs offline checks, builds and isolated tool installation on
+Windows, Ubuntu and macOS (passed for revision `46ac677`; check Actions for
+current results), while Linux/macOS live Ollama setup has not been verified.
+The Python layout is portable. OpenCode is the development interface. GitHub
+CLI is optional.
 
 Reuse compatible installations. Check `git --version`, `uv --version`,
 `uv python list --only-installed`, `ollama --version` and your OpenCode
@@ -120,10 +121,12 @@ Unit tests are offline. `uv build` produces a source archive and wheel in `dist/
 The release verifier uses a temporary installation target outside the checkout
 and the existing interpreter, without creating a second development environment.
 It installs the wheel offline with `--no-deps` and supplies version-matched
-locked runtime dependencies from the current environment; it does not validate
-online package-index resolution or a fresh dependency download. Its `--live`
-flag requires a ready Ollama service. See [benchmarks](BENCHMARKS.md) for
-synthetic coding tasks and [releasing](RELEASING.md) for the local checklist.
+locked runtime dependencies from the current environment (31 packages on
+Windows; 30 on POSIX because `colorama` is locked only for `win32`); it does
+not validate online package-index resolution or a fresh dependency download.
+Its `--live` flag requires a ready Ollama service. See
+[benchmarks](BENCHMARKS.md) for synthetic coding tasks and
+[releasing](RELEASING.md) for the local checklist.
 
 For an **opt-in** live smoke test, wait until `ollama ps` is empty and run:
 

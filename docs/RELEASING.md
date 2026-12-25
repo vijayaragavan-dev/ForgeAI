@@ -6,12 +6,13 @@ authorized publishing the verified ForgeAI source to the official repository,
 licensing. It did **not** authorize release tags, a GitHub release, PyPI
 publication or paid services.
 
-## Current status (2026-12-26, Phase 14 source publication)
+## Current status (2026-12-26, Phase 14 source publication and hosted CI)
 
-**Status: experimental source preview published; public package release
-pending.** The verified `main` branch was pushed to the official public
-repository after local checks. There is no tag, GitHub release or PyPI
-package.
+**Status: experimental source preview published; hosted CI passed; public
+package release pending.** The verified `main` branch was pushed to the
+official public repository after local checks, and hosted CI passed on Windows,
+Ubuntu and macOS for source revision `46ac677`. There is no tag, GitHub release
+or PyPI package.
 
 Completed:
 
@@ -35,19 +36,35 @@ Completed:
       12 reruns scored 6/7 at the reviewed-AST gate. Phase 14 did not change
       application source and did not repeat expensive live benchmarks.
 - [x] `scripts/verify_release.py --live` verified artifact contents and hashes,
-      31 locked dependency versions, clean offline wheel target, isolated CLI,
-      non-TTY denial and live local setup/doctor.
+      31 locked dependency versions on Windows (30 applicable packages on
+      POSIX where `colorama` is Windows-only), clean offline wheel target,
+      isolated CLI, non-TTY denial and live local setup/doctor.
+- [x] Hosted GitHub Actions CI passed on Windows, Ubuntu and macOS for source
+      revision `46ac677` (run `51836818927`): locked sync and dependency checks,
+      Ruff lint/format, 91 tests with 87.78% coverage on Windows and 90 passed
+      plus 1 Windows-only ignore test skipped with 87.72% coverage on each of
+      Ubuntu and macOS, scripted benchmark 7/7, wheel/sdist build, exact
+      archive/release checks and isolated `uv tool install`/uninstall. The
+      initial run `51835947568` on `2eadf8a` passed Windows but failed POSIX
+      release verification because `verify_release.py` required Windows-only
+      `colorama`; `46ac677` made locked-dependency verification platform-aware.
+      The macOS job was cancelled while queued on the first attempt and passed
+      in 37 seconds on rerun; the workflow job timeout was raised from 15 to 30
+      minutes to tolerate hosted macOS runner queue delays.
 - [x] Isolated clean `uv tool install` of the final local wheel in temporary
       tool/bin/cache directories verified dependency resolution, CLI help,
       version, config, non-TTY Build denial and `uv tool uninstall`; the default
       user tool directory was untouched.
-- [x] Publication security audit of tracked files and reachable Git history
-      (14 commits) found no credentials, API tokens, private keys, machine
-      paths, private inventory, private planning documents, databases,
-      environments or model weights. Locked `.gitignore` protections remain;
-      private local files remain ignored and untracked. Commit metadata uses the
-      owner's public GitHub identity (`vijayaragavan-dev` and public profile
-      email).
+- [x] Publication security audit: the pre-publication scan of 44 tracked files and
+      14 reachable commits, and the final scan of the 45-file published tree and
+      all reachable commits including this results follow-up, found no
+      credentials, API tokens, private keys, machine paths, private inventory,
+      private planning documents, databases, environments or model weights.
+      Only expected synthetic test markers, scanner/ignore patterns and
+      documentation references were present. Locked `.gitignore` protections
+      remain; private local files remain ignored and untracked. Commit metadata
+      uses the owner's public GitHub identity (`vijayaragavan-dev` and public
+      profile email).
 - [x] Package-name check without publishing to PyPI: exact `forgeai` returned
       404 on PyPI (not a reservation); `forge-ai` exists as another AI coding
       agent project; `forgeai-local` exists as an unrelated ML package;
@@ -59,13 +76,9 @@ Completed:
 
 Pending:
 
-- [ ] Hosted GitHub Actions CI for Windows, Linux and macOS. The workflow is
-      defined in `.github/workflows/ci.yml` with pinned actions and read-only
-      permissions, and includes a clean `uv tool install` smoke test. Check the
-      Actions tab for current run results.
-- [ ] Linux and macOS live Ollama inference and local installation on real
-      hosts. Hosted CI exercises offline tests, builds and tool installation,
-      not live model inference.
+- [ ] Linux and macOS live Ollama inference, interactive terminal use and
+      guided local setup on real hosts. Hosted CI passed offline tests, builds,
+      release checks and isolated tool installation, not live model inference.
 - [ ] Installation from a published package index (`uv tool install forgeai`)
       and `pipx`. The local wheel was verified offline and with an isolated
       `uv tool install`; nothing has been published to PyPI.
@@ -93,8 +106,10 @@ uv run python scripts/verify_release.py --live
 ```
 
 Add `--tool-install` to `verify_release.py` to test an isolated online
-`uv tool install` in temporary directories; CI uses that option. On this host,
-set `UV_PROJECT_ENVIRONMENT` to the existing per-checkout environment as
+`uv tool install` in temporary directories; CI uses that option. The verifier
+checks the 31 locked registry packages on Windows and the 30 applicable to
+POSIX, where `colorama` is locked only for `sys_platform == 'win32'`. On this
+host, set `UV_PROJECT_ENVIRONMENT` to the existing per-checkout environment as
 described in [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md), and replace `.venv`
 in the `uv pip check` command with that path. Rebuild and rerun the verifier
 after any documentation or packaging edit so archive bytes match the final
@@ -113,18 +128,19 @@ release tag and GitHub release are separately authorized:
 > tests passed; scripted benchmark 7/7; three additional independent full live
 > suites passed 7/7 each (21/21 case runs), following the Phase 12 final 7/7
 > while two earlier Phase 12 reruns scored 6/7 at the reviewed-AST gate (local
-> sampling variance). Hosted CI covers offline checks on Windows, Linux and
-> macOS; live inference on Linux/macOS remains unverified. Build is interactive
-> and unsandboxed. No package-index publication exists yet. No model weights or
-> paid service required. Read the documented limitations before installing.
+> sampling variance). Hosted CI passed offline checks on Windows, Linux and
+> macOS for source revision `46ac677`; live inference on Linux/macOS remains
+> unverified. Build is interactive and unsandboxed. No package-index publication
+> exists yet. No model weights or paid service required. Read the documented
+> limitations before installing.
 
 ## Tag, release and package-publication steps (not authorized yet)
 
-Source publication is complete. Do not create a tag, GitHub release or PyPI
-publication without new explicit owner authorization. Confirm package naming
-(see the `forge-ai`/`forgeai-local` conflicts above), final model/tag license
-claims and private reporting channel first. Do not place tokens or credentials
-in the repository or shell history.
+Source publication and hosted CI verification are complete. Do not create a tag,
+GitHub release or PyPI publication without new explicit owner authorization.
+Confirm package naming (see the `forge-ai`/`forgeai-local` conflicts above),
+final model/tag license claims and private reporting channel first. Do not place
+tokens or credentials in the repository or shell history.
 
 After authorization and a clean passing tree:
 

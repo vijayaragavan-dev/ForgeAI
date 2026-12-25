@@ -24,10 +24,15 @@ validation on Windows 11 x64 with Python 3.12.16 and Ollama 0.40.19 includes:
   license metadata, clean offline wheel installation and isolated CLI startup.
 - An isolated clean `uv tool install` and uninstall of the local wheel.
 
-A hosted GitHub Actions workflow runs offline checks and a clean tool-install
-smoke test on Windows, Linux and macOS. Actual results are in the repository's
-Actions tab; live Ollama inference has been verified only on Windows so far.
-See [benchmarks](docs/BENCHMARKS.md) for results, variance and limits.
+Hosted CI passed on Windows, Ubuntu and macOS for source revision `46ac677`
+(run `51836818927`): locked sync and dependency checks, Ruff, offline tests,
+scripted benchmark 7/7, wheel/sdist build, exact archive checks and isolated
+clean `uv tool install`/uninstall all succeeded. Windows ran 91 tests with
+87.78% measured coverage and 31 locked dependencies; Ubuntu and macOS each ran
+90 tests with 1 Windows-only ignore test skipped (87.72%, 30 applicable locked
+dependencies). See the Actions tab for current results; live Ollama inference
+has been verified only on Windows so far. See
+[benchmarks](docs/BENCHMARKS.md) for results, variance and limits.
 
 ## Features
 
@@ -248,9 +253,10 @@ methodology and earlier attempts are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)
 - Experimental scope is small Python projects and text files. Larger
   multi-file changes and unattended repair are unsupported; passing fixture
   tests is not a general accuracy claim.
-- Windows 11 x64 / Python 3.12 is the only locally verified platform for live
-  inference. Hosted CI verifies offline tests and builds on Windows, Linux and
-  macOS; live Ollama inference on Linux and macOS remains unverified.
+- Windows 11 x64 / Python 3.12 is the only platform with live verification.
+  Hosted CI passed offline tests, builds, release checks and isolated tool
+  installation on Windows, Linux and macOS for revision `46ac677`; live Ollama
+  inference on Linux and macOS remains unverified.
 - No code-execution, filesystem or network sandbox. Approved commands can
   have side effects beyond checkpoints; rollback covers only previewed file
   edits.

@@ -1,16 +1,17 @@
 # Changelog
 
-All notable changes to this local ForgeAI project are recorded here. The
-project follows semantic versioning once releases are published; while
-unpublished, version numbers identify local release candidates only.
+All notable changes are recorded here. The project follows semantic versioning
+once releases are published; while unreleased, version numbers identify
+candidate snapshots only.
 
 ## 0.1.0 - 2026-12-26 (experimental source preview)
 
 Experimental first candidate. Windows 11 x64 / Python 3.12 is the only locally
-verified platform. Original code is MIT licensed; the verified source is
+live-verified platform. Original code is MIT licensed; the verified source is
 published on GitHub at `vijayaragavan-dev/ForgeAI` with no release tag, GitHub
-release or PyPI package. Hosted CI covers offline checks on Windows, Linux and
-macOS; live inference on Linux/macOS is not verified.
+release or PyPI package. Hosted CI passed offline checks, builds, exact release
+verification and isolated tool-install smoke tests on Windows, Ubuntu and macOS
+for source revision `46ac677`; live inference on Linux/macOS is not verified.
 
 ### Added
 
@@ -58,8 +59,19 @@ macOS; live inference on Linux/macOS is not verified.
   PyPI (404) while `forge-ai` and `forgeai-local` are existing unrelated
   projects. `verify_release.py --live` passed and the isolated clean
   `uv tool install` path is enabled as a CI smoke check. Source was published
-  to the official public repository `vijayaragavan-dev/ForgeAI` on `main`;
-  no tag, GitHub release or PyPI package was created.
+  to the official public repository `vijayaragavan-dev/ForgeAI` on `main`
+  (publication commit `2eadf8a`); no tag, GitHub release or PyPI package was
+  created.
+  Hosted CI run `51835947568` on `2eadf8a` passed on Windows but exposed that
+  `verify_release.py` demanded the Windows-only locked `colorama` package on
+  Ubuntu and macOS. Commit `46ac677` made locked-dependency verification
+  platform-aware; run `51836818927` then passed on Windows (91 tests, 87.78%,
+  31 locked dependencies), Ubuntu (90 passed, 1 skipped, 87.72%, 30 applicable
+  packages) and macOS (same POSIX counts), including Ruff, scripted benchmark
+  7/7, build, exact archive/release checks and isolated `uv tool install` and
+  uninstall. The macOS job was cancelled while queued on the first attempt and
+  passed on rerun; the workflow job timeout was raised to 30 minutes for hosted
+  runner queue delays.
 - Phase 13 release-readiness validation (2026-12-26): three additional
   independent full live suites on revision `959aa0c` passed 7/7 each (21/21
   case runs, 24/24 schema-valid calls, 66 approvals, 30 observed test passes;
@@ -86,19 +98,23 @@ macOS; live inference on Linux/macOS is not verified.
   [benchmarks](docs/BENCHMARKS.md).
 - `scripts/verify_release.py --live` inspected artifact hashes and exact
   contents, installed the wheel offline with `--no-deps` into a clean external
-  target using 31 version-verified locked dependencies, ran isolated CLI,
-  console launcher and non-TTY checks, and passed live setup/doctor checks.
+  target using 31 version-verified locked dependencies on Windows (30 applicable
+  packages on POSIX in hosted CI), ran isolated CLI, console launcher and
+  non-TTY checks, and passed live setup/doctor checks.
 
 ### Known limitations and pending work
 
-- Live inference and local installation are verified only on Windows 11 x64.
-  Hosted CI exercises offline tests, builds and tool installation on Windows,
-  Linux and macOS; live Ollama inference on Linux/macOS remains unverified.
+- Live Ollama inference, interactive terminal use and guided local setup have
+  been exercised only on Windows 11 x64. Hosted CI passed offline tests, builds,
+  release checks and isolated `uv tool install`/uninstall on Windows, Ubuntu and
+  macOS for revision `46ac677`; live inference on Linux/macOS remains
+  unverified, and one Windows-only ignore test is skipped on POSIX (90 passed,
+  1 skipped there versus 91 passed on Windows).
 - No release tag, GitHub release or PyPI package exists. Installation from a
   published package index (`uv tool install forgeai`) and `pipx` were not
   live-tested; the optional guided model download was mock-tested only.
-  Isolated `uv tool install` from the final local wheel with a fresh cache
-  passed on Windows and is part of the CI smoke check.
+  Isolated `uv tool install` from a freshly built wheel with a fresh cache passed
+  locally on Windows and in hosted CI on Windows, Ubuntu and macOS.
 - Live model evidence remains a small, fixture-informed sample; larger
   multi-file tasks and unattended repair are unsupported.
 - Approved commands and tests run with user privileges without an OS or

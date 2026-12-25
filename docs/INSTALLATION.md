@@ -1,17 +1,18 @@
 # Install and run ForgeAI 0.1.0 locally
 
-Experimental, tested on Windows 11 x64 with Python 3.12. Hosted CI runs
-offline checks on Windows, Linux and macOS; live Ollama inference is verified
-only on Windows. The source is published at
+Experimental, live-tested on Windows 11 x64 with Python 3.12. Hosted CI passed
+offline checks, builds, release verification and isolated tool installation on
+Windows, Ubuntu and macOS for revision `46ac677`; live Ollama inference is
+verified only on Windows. The source is published at
 [`vijayaragavan-dev/ForgeAI`](https://github.com/vijayaragavan-dev/ForgeAI);
-there is no tagged release or PyPI package yet. See the
-[installation guide](INSTALLATION.md) for verified local wheel and source
-checkout steps.
+there is no tagged release or PyPI package yet. The steps below cover the
+verified local wheel and source-checkout installation.
 
 ## From a source checkout
 
-Clone the official repository and build the local wheel (verified on Windows;
-hosted CI builds and smoke-tests it on Windows, Linux and macOS):
+Clone the official repository and build the local wheel (live-tested on
+Windows; hosted CI passed build and isolated tool-install smoke tests on
+Windows, Ubuntu and macOS for revision `46ac677`):
 
 ```sh
 git clone https://github.com/vijayaragavan-dev/ForgeAI.git

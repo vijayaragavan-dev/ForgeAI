@@ -25,9 +25,11 @@ again after any dependency or version change.
 | packaging | Apache-2.0 OR BSD-2-Clause |
 
 The table groups the 31 packages in the verified lockfile by the license
-reported by their installed metadata or license files. Refer to `uv.lock` for
-exact releases and distribution hashes. The development toolchain (Python, uv,
-Hatchling and Git), Ollama server, and model weights are installed separately.
+reported by their installed metadata or license files. `colorama` is required
+only on Windows (`sys_platform == 'win32'`), so POSIX environments install the
+other 30. Refer to `uv.lock` for exact releases and distribution hashes. The
+development toolchain (Python, uv, Hatchling and Git), Ollama server, and model
+weights are installed separately.
 ForgeAI does not ship a runtime, model weights or a model license. See the
 [model evaluation](docs/PHASE_0_REPORT.md) for the tested identifiers.
 

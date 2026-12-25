@@ -4,11 +4,11 @@
   orchestration and local Ollama inference. Require zero software/service fees,
   API keys, external inference APIs or cloud infrastructure.
 - Read `docs/PROGRESS.md`, inspect Git status and use `docs/DESIGN.md` for the
-  portable design contract. Phases 1–13 are complete. Phase 14 authorized MIT
-  licensing of original code, publishing source to the official GitHub
-  repository and running hosted CI. Test, review, update progress and commit
-  at each verified milestone. Stop before release tags, GitHub releases, PyPI
-  publication, paid services or public announcements without new explicit
+  portable design contract. Phases 1–14 are complete. Phase 14 applied MIT
+  licensing to original code, published the verified source to the official
+  GitHub repository and verified hosted CI. Test, review, update progress and
+  commit at each verified milestone. Stop before release tags, GitHub releases,
+  PyPI publication, paid services or public announcements without new explicit
   authorization; never force-push.
 - Use a terminal and Git. Develop on 64-bit Python 3.12 with uv and Hatchling.
   Keep `pyproject.toml` and `uv.lock` in sync. Never install project packages
