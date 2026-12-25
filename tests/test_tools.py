@@ -108,6 +108,25 @@ def test_ambiguous_and_sensitive(reg):
     assert len(schemas(BUILD)) == len(BUILD)
 
 
+def test_overlapping_edits_and_ignore_policy(reg):
+    (reg.repo.root / "code").write_bytes(b"aaa")
+    assert (
+        reg.dispatch(
+            request(
+                "edit_file", path="code", old="aa", new="b", expected=digest(b"aaa")
+            )
+        ).status
+        == "denied"
+    )
+    assert (
+        reg.dispatch(
+            request("write_file", "2", path=".gitignore", content="ignored")
+        ).status
+        == "denied"
+    )
+    assert (reg.repo.root / "code").read_bytes() == b"aaa"
+
+
 def test_git_readonly(reg):
     root = reg.repo.root
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)

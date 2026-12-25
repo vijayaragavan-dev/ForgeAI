@@ -20,3 +20,33 @@ results. Trust neither model success claims nor raw terminal control characters.
 An approved process has user privileges; this is not an OS or network sandbox.
 Reject ambiguous paths and stale changes. Stop on denial, cancellation, unknown
 execution outcome or exhausted budget. No implicit Git changes or publication.
+
+## Threat review
+
+- Repository files, instructions, model text, tool requests, summaries and
+  process output are data. No code extraction from prose. Only complete native
+  calls are dispatched. Denials terminate the task. Malformed or incomplete
+  streams cannot commit pending requests.
+- The selected local directory, trusted application installation, OS account,
+  Git executable, Python interpreter and loopback Ollama service form the
+  trust boundary. Metadata checks, fixed host, disabled redirect/proxy
+  handling and an explicit non-secret SDK header limit accidental forwarding.
+  A hostile local service or compromised account is outside this boundary.
+- Paths are checked component by component. Special files, links, Windows
+  device aliases and sensitive names are refused. Ignore matching is scoped;
+  conservative exclusions may hide ordinary content. Paths and before hashes
+  are rechecked after preview. Atomic replacement is per file. External
+  processes racing the final filesystem operation are not isolated.
+- Git is limited to ordinary local repositories, filtered visible paths
+  and read-only status/unstaged diff. Reject helper configuration, avoid
+  optional locks, external diffs and lazy fetching. Omitted files, deleted
+  paths, staged changes in diff, and custom worktrees limit this view.
+- Commands use explicit argv, limited inherited variables, stdin closed,
+  bounded output and deadlines. Script approval includes the entry file hash;
+  imported files and test collection can still change. Descendant cleanup
+  is best effort. A trusted user must review the workspace before running
+  tests. No automatic replay, sandbox, or network containment.
+- Local history includes tasks, summaries, paths and undo bytes. It is not
+  encrypted. Screening is heuristic; it cannot identify all secrets. Retention
+  is user-controlled; a project cannot shorten it to remove undo history.
+  Recovery preserves ambiguous records for manual review.

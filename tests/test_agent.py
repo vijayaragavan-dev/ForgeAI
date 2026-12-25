@@ -22,6 +22,8 @@ class Fake:
             raise next_response
         if isinstance(next_response, str):
             return Reply(text=next_response)
+        if isinstance(next_response, Reply):
+            return next_response
         return Reply(calls=[next_response])
 
 
@@ -111,3 +113,49 @@ def test_no_tests_not_success(fresh):
     )
     report = Agent(fake, fresh).run("create hello")
     assert report.code == 1 and "no successful tests" in report.reason
+
+
+def test_ordered_creation_requires_separate_approvals(fresh):
+    calls = [
+        request("write_file", str(i), path=path, content="answer=4")
+        for i, path in enumerate(("first.py", "other.py"))
+    ]
+    result = Agent(Fake(PLAN, Reply(calls=calls)), fresh).run(
+        "Create first.py and second.py"
+    )
+    assert result.code == 4 and not list(fresh.repo.root.iterdir())
+    fresh.plan = []
+    approved = []
+
+    def decide(proposal):
+        approved.append(proposal)
+        return len(approved) < 3
+
+    fresh.approve = decide
+    result = Agent(Fake(PLAN, Reply(calls=calls)), fresh).run(
+        "Create first.py and other.py"
+    )
+    assert result.code == 4 and len(approved) == 3
+    assert (fresh.repo.root / "first.py").exists() and not (
+        fresh.repo.root / "other.py"
+    ).exists()
+
+
+def test_no_redirection_or_replay(fresh):
+    create = request("write_file", path="wrong.py", content="x=4")
+    outcome = Agent(Fake(PLAN, "", create), fresh).run("Create requested.py")
+    assert outcome.code == 4 and not list(fresh.repo.root.iterdir())
+
+
+def test_protect_failing_tests(fresh):
+    (fresh.repo.root / "test_bad.py").write_text(
+        "import unittest\nclass Bad(unittest.TestCase):\n def test_fail(self): self.fail()"
+    )
+    fake = Fake(
+        PLAN,
+        request("run_tests"),
+        request("write_file", "2", path="test_new.py", content="x=4"),
+    )
+    outcome = Agent(fake, fresh).run("resolve the failure")
+    assert outcome.code == 4 and "separate task" in outcome.reason
+    assert not (fresh.repo.root / "test_new.py").exists()

@@ -92,3 +92,22 @@ def test_link_and_size(tmp_path):
     finally:
         if (tmp_path / "sym").is_junction():
             (tmp_path / "sym").rmdir()
+
+
+def test_paging_checks_prefix_and_controls(repo):
+    (repo.root / "large").write_bytes(
+        b"-----BEGIN PRIVATE KEY-----\nmaterial\n" + b"x" * CAP
+    )
+    with pytest.raises(Failure):
+        repo.page("large", 2, 1)
+    (repo.root / "visual").write_text("hidden\u202echange", encoding="utf8")
+    with pytest.raises(Failure):
+        repo.read("visual")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows ignore matching")
+def test_ignore_case(repo):
+    (repo.root / ".gitignore").write_text("PrivateData.txt")
+    (repo.root / "privatedata.txt").write_text("excluded")
+    with pytest.raises(Failure):
+        repo.read("PRIVATEDATA.TXT")

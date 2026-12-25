@@ -3,8 +3,8 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current:** Phase 8 complete; next run benchmarks and harden observed failures.
-Pending: 9–11. Prior gate: `464390b`.
+**Current:** Phase 9 complete for experimental small tasks. Next: Phase 10
+installation and Phase 11 local release preparation. Prior gate: `0b9b193`.
 
 | Phase | Changes and actual evidence |
 |---|---|
@@ -17,6 +17,24 @@ Pending: 9–11. Prior gate: `464390b`.
 | 6 | Agent/tools: detect unittest or pytest, propose verification, feed failure evidence back and check final file hashes. 60 tests passed including real failing pytest → scripted edit → passing pytest → rollback. Live coding evaluated separately in Phase 9. |
 | 7 | storage/agent/cli plus test_storage: 63 tests passed. Outside-repo schema v1, single-writer lock, transactional events, interrupted reconciliation, retention, confirmed deletion, resume into fresh Ask without replay. |
 | 8 | cli/test_cli interactive modes, model selection, session review, undo, no-color, interrupt paths. 66 tests passed (86% coverage); installed CLI denied non-TTY Build with exit 4. |
+| 9 | `uv run pytest -q --cov=forgeai --cov-fail-under=80`: 80 passed (86.70%). Ruff lint/format passed. `uv run python scripts/benchmark.py` passed 7/7 scripted cases; `--live` exited 1, Qwen3 passed 4/7. Two syntax-gated programs not run, one empty reply. [Benchmarks](BENCHMARKS.md). |
+
+Local milestone commits (0–8): `21a75fd`, `d67345e`, `4f50ac0`, `2aca872`,
+`6e49262`, `ef49382`, `b3a8f54`, `464390b`, `0b9b193`.
+
+## Decisions
+
+- Use native calls only. Limit tool offerings for explicit filenames, validate
+  all requested paths and require approval for each creation. Only retry an
+  empty response when there were no calls. A test repair cannot edit common
+  test files. Refresh the Python bytecode search prefix to prevent stale tests.
+- Reviewed [threat boundaries](DESIGN.md) and [dependency notices](../THIRD_PARTY_NOTICES.md).
+  Tightened Git, script-hash and test-argument checks, Windows ignores, paging
+  and split-token redaction. User-only retention prevents project-directed
+  deletion of local undo data.
+- On 2026-12-25, PyPI version JSON for the 31 locked third-party packages and
+  Hatchling 1.33.0 reported no non-withdrawn advisories or yanked releases.
+  A point-in-time metadata check cannot establish absence of vulnerabilities.
 
 ## Open decisions and limits
 

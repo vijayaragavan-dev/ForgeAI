@@ -16,6 +16,10 @@ from conftest import request
         ["python", "../x.py"],
         ["python", "a.py", ".env"],
         ["ruff", "check", "--fix"],
+        ["python", "-m", "pytest", "--basetemp=../cache"],
+        ["pytest", "--collect-only"],
+        ["pytest", "--junitxml=out.xml"],
+        ["ruff", "check", "--extend-exclude=../tests"],
     ],
 )
 def test_block(reg, argv):
@@ -62,3 +66,19 @@ def test_timeout_cancel(reg):
     with pytest.raises(KeyboardInterrupt):
         reg.dispatch(request("run_command", "2", argv=["python", "pause.py"]))
     assert time.monotonic() - start < 5
+
+
+def test_script_swap_during_approval(reg):
+    f = reg.repo.root / "demo.py"
+    f.write_text("print(1)")
+
+    def approve(action):
+        assert "script_sha256" in action
+        f.write_text("print(2)")
+        return True
+
+    reg.approve = approve
+    assert (
+        reg.dispatch(request("run_command", argv=["python", "demo.py"])).status
+        == "denied"
+    )

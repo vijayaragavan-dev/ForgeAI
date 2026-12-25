@@ -109,7 +109,8 @@ def text(data):
         value = data.decode("utf-8-sig")
     except UnicodeError:
         raise Blocked("Only UTF-8 text is supported.") from None
-    if any(ord(c) < 32 and c not in "\n\r\t" for c in value) or SECRET.search(value):
+    normalized = value.replace("\r\n", "\n")
+    if clean(normalized) != normalized or SECRET.search(value):
         raise Blocked("Binary or potentially sensitive content.")
     return value
 
@@ -117,7 +118,7 @@ def text(data):
 class Workspace:
     def __init__(self, root):
         root = Path(root).absolute()
-        if not root.is_dir() or linked(root):
+        if str(root).startswith(("\\\\", "//")) or not root.is_dir() or linked(root):
             raise Blocked("Choose an ordinary workspace directory.")
         self.root = root.resolve(strict=True)
         self.identity = self.root.stat()
@@ -137,12 +138,13 @@ class Workspace:
             or stat.st_size > CAP
         ):
             raise Blocked("Unsafe ignore file.")
-        key = (file, stat.st_mtime_ns, stat.st_size)
+        key = (file, stat.st_ino, stat.st_mtime_ns, stat.st_size)
         if key not in self.ignores:
             try:
-                self.ignores[key] = GitIgnoreSpec.from_lines(
-                    file.read_text("utf-8-sig").splitlines()
-                )
+                patterns = file.read_text("utf-8-sig")
+                if os.name == "nt":
+                    patterns = patterns.casefold()
+                self.ignores[key] = GitIgnoreSpec.from_lines(patterns.splitlines())
             except (ValueError, UnicodeError, re.error):
                 raise Blocked("Invalid ignore rules.") from None
         return self.ignores[key]
@@ -184,9 +186,7 @@ class Workspace:
             is_dir = directory or i < len(parts) - 1
             for base, rules in ignores:
                 rel = current.relative_to(base).as_posix() + ("/" if is_dir else "")
-                if rules.match_file(rel) or (
-                    os.name == "nt" and rules.match_file(rel.lower())
-                ):
+                if rules.match_file(rel.casefold() if os.name == "nt" else rel):
                     raise Blocked("Ignored path.")
             if not os.path.lexists(current):
                 if missing and not is_dir:
@@ -227,11 +227,12 @@ class Workspace:
                         break
                     if len(line) > CAP or stream.tell() > 2**21:
                         raise Failure("Page scan limit exceeded.")
+                    decoded = text(line)
                     if i >= start:
                         consumed += len(line)
                         if consumed > CAP:
                             break
-                        lines.append(text(line).rstrip())
+                        lines.append(decoded.rstrip())
         return (
             header + "\n" + "\n".join(f"{i}: {s}" for i, s in enumerate(lines, start))
         )
@@ -241,7 +242,9 @@ class Workspace:
         seen = 0
         self.truncated = False
         while pending:
-            directory = pending.pop()
+            directory = self.path(
+                pending.pop().relative_to(self.root).as_posix(), directory=True
+            )
             with os.scandir(directory) as entries:
                 for entry in entries:
                     seen += 1

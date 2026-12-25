@@ -7,7 +7,7 @@ import stat
 import tempfile
 from pathlib import Path
 
-from .config import Blocked
+from .config import Blocked, linked
 from .workspace import CAP, digest, text
 
 
@@ -65,7 +65,12 @@ def replace(repo, name, before, after):
             temp.unlink(missing_ok=True)
             raise
     try:
-        if current(repo, name) != before or temp.read_bytes() != after:
+        if (
+            current(repo, name) != before
+            or linked(temp)
+            or temp.stat().st_nlink != 1
+            or temp.read_bytes() != after
+        ):
             raise Blocked("File changed during write.")
         if before is None:
             os.link(temp, target)  # never replace an unexpected creation
@@ -77,15 +82,23 @@ def replace(repo, name, before, after):
 
 
 def change(repo, store, name, expected, content, approve, old=None):
+    if Path(name).name.casefold() == ".gitignore":
+        raise Blocked("Workspace ignore rules must be edited outside the agent.")
     before = current(repo, name)
     if digest(before) != expected:
         raise Blocked("Stale or missing file hash. Read the file again.")
     if old is not None:
-        if before is None or text(before).count(old) != 1:
+        original = text(before).replace("\r\n", "\n") if before is not None else ""
+        old = old.replace("\r\n", "\n")
+        if (
+            not old
+            or original.find(old) < 0
+            or original.find(old) != original.rfind(old)
+        ):
             raise Blocked("Edit must match exactly once.")
-        content = text(before).replace(old, content, 1)
+        content = original.replace(old, content, 1)
     after = encoded(before, content)
-    if len(after) > CAP or before == after:
+    if len(after) > CAP or before == after or (before and not after):
         raise Blocked("Oversize or unchanged write.")
     proposal = preview(name, before, after)
     if not approve(proposal):

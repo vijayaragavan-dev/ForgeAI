@@ -1,9 +1,15 @@
 import pytest
 
+from forgeai import config
 from forgeai.config import Settings
 from forgeai.storage import Store
 from forgeai.tools import Registry
 from forgeai.workspace import Workspace
+
+
+@pytest.fixture(autouse=True)
+def isolated_config(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "USER_CONFIG", tmp_path / "user.toml")
 
 
 @pytest.fixture

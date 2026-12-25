@@ -1,6 +1,7 @@
 """A bounded, sequential controller. The model has no execution authority."""
 
 import json
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from uuid import uuid4
@@ -8,7 +9,7 @@ from uuid import uuid4
 from pydantic import Field, ValidationError
 
 from .changes import current
-from .config import Blocked, Failure, clean
+from .config import Blocked, Failure, SafeStream, clean
 from .context import build, cost
 from .model import Reply
 from .tools import BUILD, READ, Result, Strict, schemas
@@ -38,12 +39,17 @@ class Outcome:
     code: int = 0
     reason: str = ""
     plan: list[str] = field(default_factory=list)
+    progress: list[str] = field(default_factory=list)
     results: list[Result] = field(default_factory=list)
     usage: list[dict] = field(default_factory=list)
     text: str = ""
 
     def evidence(self):
-        lines = []
+        lines = [
+            f"Plan {i}: {status} (reported)"
+            for i, status in enumerate(self.progress, 1)
+            if status != "pending"
+        ]
         for r in self.results:
             if r.exit_code is not None:
                 lines.append(f"{r.name}: {r.status}, exit {r.exit_code}")
@@ -83,6 +89,7 @@ class Agent:
         self.report.state = state
         self.report.reason = reason
         self.report.code = code
+        self.report.progress = list(self.tools.plan)
         if self.store:
             self.store.event(
                 "state", {"state": state, "reason": clean(reason)}, status=state
@@ -106,13 +113,15 @@ class Agent:
             instruction,
             "Earlier observations: " + history if history else "",
         )
+        stream = SafeStream(self.emit)
         response = self.model.chat(
             messages,
             tools=definitions,
-            emit=self.emit if not schema else lambda s: None,
+            emit=stream.write if not schema else lambda s: None,
             cancelled=self.tools.cancelled,
             schema=schema,
         )
+        stream.finish()
         self.report.usage.append(
             response.usage | {"estimated_tokens": cost(messages) + cost(definitions)}
         )
@@ -124,6 +133,8 @@ class Agent:
         try:
             if not task.strip() or clean(task) != task:
                 raise Blocked("Remove credentials or control characters from the task.")
+            if cost(task) > self.cfg.context - 640:
+                raise Failure("Task exceeds the context budget.")
             self.task = task
             if self.store:
                 self.store.event("task", {"text": task})
@@ -147,6 +158,8 @@ class Agent:
                     raise Failure("Invalid plan response; simplify the task.") from None
                 self.report.plan = steps
                 if self.tools.mode == "plan":
+                    if self.store:
+                        self.store.event("plan", steps)
                     self.notify("\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1)))
                     return self.transition(
                         "COMPLETED", "Proposed plan only. No changes."
@@ -171,8 +184,40 @@ class Agent:
                 "BLOCKED" if exc.code == 4 else "FAILED", str(exc), exc.code
             )
 
+    def controller_call(self, name, **args):
+        """Controller-selected reads and verification still pass through policy."""
+        call = {"id": uuid4().hex, "name": name, "args": args}
+        self.batch(Reply(calls=[call]), [name])
+        return self.report.results[-1]
+
     def loop(self, caps):
         writing = self.tools.mode == "build"
+        # Reduce schema load for explicit targets and ordered creations. Never
+        # infer a path from repository text or from the model's plan.
+        targets = list(
+            dict.fromkeys(
+                re.findall(
+                    r"(?<![\w./\\:-])[\w/-]+\.(?:py|txt|md|toml|json)\b", self.task
+                )
+            )
+        )
+        creating = (
+            writing
+            and 1 < len(targets) <= 4
+            and re.match(r"(?i)^\s*create\b", self.task)
+            and all(
+                not self.tools.repo.path(path, missing=True).exists()
+                for path in targets
+            )
+        )
+        target = next(iter(targets)) if writing and len(targets) == 1 else None
+        if creating:
+            target = targets[0]
+        focused = target and re.search(
+            r"\b(create|write|edit|fix|refactor|change|update|implement)\b",
+            self.task,
+            re.IGNORECASE,
+        )
         names = list(READ) if "tools" in caps else []
         instruction = "Read only. Answer based on observed files."
         if writing:
@@ -195,8 +240,70 @@ class Agent:
                 if repair
                 else ""
             )
-            reply = self.request(instruction + extra, names)
+            offered = names
+            next_file = bool(
+                creating
+                and previous
+                and previous.path == target
+                and target != targets[-1]
+            )
+            if next_file:
+                target = targets[targets.index(target) + 1]
+            if (
+                focused
+                and (previous is None or next_file)
+                and not self.tools.repo.path(target, missing=True).exists()
+            ):
+                offered = ["write_file"]
+                reply = self.request(
+                    f"Create {target} now using write_file. Supply path and complete content, no Markdown. Approved plan: "
+                    + json.dumps(self.report.plan),
+                    offered,
+                )
+            elif focused and (
+                previous is None or (repair and previous.exit_code is not None)
+            ):
+                self.controller_call("read_file", path=target)
+                continue
+            elif focused and previous.name == "read_file" and previous.status == "ok":
+                offered = ["edit_file"]
+                hint = (
+                    " For an append, match the final nonempty line including indentation. Copy that line verbatim into new, then add a newline and the new definition. Keep all existing functions."
+                    if re.search(r"\b(append|add a|extend)\b", self.task, re.IGNORECASE)
+                    else ""
+                )
+                reply = self.request(
+                    f"Use edit_file on {target}. Supply path, exact old text and new replacement only. No line numbers.{hint} Approved plan: "
+                    + json.dumps(self.report.plan),
+                    offered,
+                )
+            elif focused and previous.path == target:
+                self.notify(
+                    "Controller: verify the requested file with discovered tests."
+                )
+                if self.controller_call("run_tests").status == "ok":
+                    break
+                continue
+            else:
+                reply = self.request(instruction + extra, names)
             self.report.text = reply.text
+            if not reply.calls and (
+                not reply.text.strip()
+                and self.cfg.retries
+                and self.failures["empty"] == 0
+            ):
+                # No calls were returned; no side effect can be replayed here.
+                self.failures["empty"] += 1
+                self.notify(
+                    "Empty model response. Retrying once with a shorter prompt."
+                )
+                reply = self.request(
+                    f"Call {offered[0]} for {target} now. Make the smallest code correction that satisfies the request."
+                    if focused and len(offered) == 1
+                    else instruction,
+                    offered,
+                )
+                self.report.text = reply.text
             if not reply.calls:
                 last_change = max(
                     (i for i, r in enumerate(self.report.results) if r.path), default=-1
@@ -212,24 +319,34 @@ class Agent:
                     self.notify(
                         "Controller: propose discovered tests before finishing."
                     )
-                    self.batch(
-                        Reply(
-                            calls=[{"id": uuid4().hex, "name": "run_tests", "args": {}}]
-                        ),
-                        names,
-                    )
-                    if self.report.results[-1].status == "error":
+                    if self.controller_call("run_tests").status == "error":
                         continue
                     break
                 if not reply.text.strip():
                     raise Failure("Empty response.")
                 break
-            self.batch(reply, names)
+            if focused and len(offered) == 1:
+                paths = [
+                    self.tools.validate(raw)[0].args.get("path") for raw in reply.calls
+                ]
+                index = targets.index(target)
+                if paths != targets[index : index + len(paths)]:
+                    raise Blocked("Tool path differs from the requested file.")
+                target = paths[-1]
+            self.batch(
+                reply,
+                offered,
+                ordered_creates=bool(creating and offered == ["write_file"]),
+            )
         else:
             raise Failure("Step budget exhausted; inspect recorded effects.")
+        if creating and set(targets) - {
+            r.path for r in self.report.results if r.checkpoint
+        }:
+            raise Failure("Partial: some requested files were not created.")
         return self.verify(writing)
 
-    def batch(self, reply, names):
+    def batch(self, reply, names, *, ordered_creates=False):
         if (
             len(reply.calls) > 4
             or len(self.report.results) + len(reply.calls) > self.cfg.steps
@@ -240,7 +357,11 @@ class Agent:
             c.name not in names for c in checked
         ):
             raise Blocked("Duplicate or unavailable call.")
-        if len(checked) > 1 and any(c.name in BUILD for c in checked):
+        if (
+            len(checked) > 1
+            and any(c.name in BUILD for c in checked)
+            and not ordered_creates
+        ):
             raise Blocked("Submit side effects individually.")
         turn = [
             {
@@ -253,6 +374,13 @@ class Agent:
             }
         ]
         for call in checked:
+            if self.failures["run_tests"] and call.name in ("edit_file", "write_file"):
+                path = call.args["path"].casefold()
+                if re.search(
+                    r"(?:^|/)(?:tests?/|test[^/]*\.py$|[^/]*_test\.py$|conftest\.py$|pytest\.ini$|pyproject\.toml$)",
+                    path,
+                ):
+                    raise Blocked("Test changes during repair require a separate task.")
             signature = json.dumps([call.name, call.args], sort_keys=True)
             self.repeats[signature] += 1
             if self.repeats[signature] > self.cfg.retries + 1:
@@ -268,6 +396,10 @@ class Agent:
             if r.status == "timeout":
                 raise Failure("Process timed out; inspect workspace before retry.")
             if r.status == "error":
+                if ordered_creates:
+                    raise Failure(
+                        "Creation failed; review earlier changes before continuing."
+                    )
                 self.failures[r.name] += 1
                 if self.failures[r.name] > self.cfg.retries:
                     raise Failure("Failed action retry limit reached.")

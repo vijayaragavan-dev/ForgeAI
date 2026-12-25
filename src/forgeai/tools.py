@@ -4,6 +4,7 @@ import json
 import re
 import time
 from dataclasses import dataclass
+from importlib.util import find_spec
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -142,16 +143,18 @@ def discover(repo, cwd):
             else []
         )
         return ["python", "-m", "unittest", "discover", *subdir]
+    if find_spec("pytest") is None:
+        return ["pytest", "-q"]
     return ["python", "-m", "pytest", "-q"]
 
 
 def passed_count(output):
-    matches = re.findall(r"\b(\d+) passed\b", output)
+    matches = re.findall(r"\b(\d{1,8}) passed\b", output)
     if matches:
         return int(matches[-1])
-    ran = re.search(r"Ran (\d+) tests? in ", output)
+    ran = re.search(r"Ran (\d{1,8}) tests? in ", output)
     if ran and re.search(r"^OK\b", output, re.MULTILINE):
-        skipped = re.search(r"skipped=(\d+)", output)
+        skipped = re.search(r"skipped=(\d{1,8})", output)
         return max(0, int(ran[1]) - (int(skipped[1]) if skipped else 0))
     return 0
 
@@ -227,7 +230,7 @@ class Registry:
             result.status, result.output = "error", str(exc)
         except OSError:
             result.status, result.output = (
-                "error",
+                "denied" if call.name in BUILD else "error",
                 "Filesystem or process error. Check workspace permissions.",
             )
         result.duration = round(time.monotonic() - start, 3)
@@ -274,7 +277,8 @@ class Registry:
             if a.step > len(self.plan):
                 raise Blocked("Unknown step.")
             self.plan[a.step - 1] = a.status
-            r.output = "Step status recorded, not verification."
+            self.store.event("step", a.model_dump())
+            r.output = f"Step {a.step}: {a.status} (reported, not verification)."
         elif isinstance(a, Command):
             argv = a.argv or discover(repo, a.cwd)
             timeout = a.timeout or self.settings.command_timeout
@@ -282,16 +286,21 @@ class Registry:
                 isinstance(a, Tests) and not is_test(argv)
             ):
                 raise Blocked("Invalid test runner or timeout.")
-            vector, directory = terminal.validate(repo, argv, a.cwd)
+            vector, directory, script_hash = terminal.validate(repo, argv, a.cwd)
             proposal = json.dumps(
-                {"argv": vector, "cwd": str(directory), "timeout": timeout}
+                {
+                    "argv": vector,
+                    "cwd": str(directory),
+                    "timeout": timeout,
+                    "script_sha256": script_hash,
+                }
             )
             if not self.confirm(
                 "Runs with your privileges; may access outside files and network.\n"
                 + proposal
             ):
                 raise Blocked("Command declined.")
-            if (vector, directory) != terminal.validate(repo, argv, a.cwd):
+            if (vector, directory, script_hash) != terminal.validate(repo, argv, a.cwd):
                 raise Blocked("Command changed.")
             p = terminal.execute(vector, directory, timeout, self.cancelled)
             r.status, r.exit_code, r.output = p.status, p.exit_code, p.output

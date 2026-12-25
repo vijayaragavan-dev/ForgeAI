@@ -55,13 +55,17 @@ class LocalModel:
         if not isinstance(cloud, dict) or cloud.get("disabled") is not True:
             raise Unavailable("Set OLLAMA_NO_CLOUD=1 and restart Ollama.")
         names = []
-        for m in metadata("tags").get("models") or []:
+        models = metadata("tags").get("models")
+        if not isinstance(models, list):
+            raise Unavailable("Invalid Ollama model list.")
+        for m in models:
             if not isinstance(m, dict) or m.get("remote_model") or m.get("remote_host"):
                 continue
             name = m.get("name")
             if (
                 isinstance(name, str)
-                and m.get("size")
+                and type(m.get("size")) is int
+                and m["size"] > 0
                 and not name.lower().endswith(("-cloud", ":cloud"))
             ):
                 names.append(name)
@@ -76,9 +80,14 @@ class LocalModel:
         info = metadata("show", {"model": name})
         if info.get("remote_host") or info.get("remote_model"):
             raise Unavailable("Remote model refused.")
-        self.capabilities = set(info.get("capabilities") or [])
-        if "completion" not in self.capabilities:
+        capabilities = info.get("capabilities")
+        if (
+            not isinstance(capabilities, list)
+            or not all(isinstance(c, str) for c in capabilities)
+            or "completion" not in capabilities
+        ):
             raise Unavailable("Selected model lacks chat completion.")
+        self.capabilities = set(capabilities)
         return self.capabilities
 
     def chat(
@@ -90,8 +99,8 @@ class LocalModel:
         schema=None,
     ):
         cfg = self.settings
-        if not self.capabilities:
-            self.check()
+        # A command or a long approval pause may have changed the local service.
+        self.check()
         if tools and "tools" not in self.capabilities:
             raise Unavailable("Selected model lacks native tools. Use Ask.")
         start = time.monotonic()
@@ -127,8 +136,6 @@ class LocalModel:
                         raise Failure("Model deadline exceeded.")
                     piece = part.message.content or ""
                     result.text += piece
-                    if piece:
-                        emit(piece)
                     for call in part.message.tool_calls or []:
                         result.calls.append(
                             {
@@ -139,6 +146,8 @@ class LocalModel:
                         )
                     if len(result.calls) > 4 or len(result.text) > 65536:
                         raise Failure("Excessive model response.")
+                    if piece:
+                        emit(piece)
                     if part.done:
                         if part.done_reason not in ("stop", None, ""):
                             raise Failure(

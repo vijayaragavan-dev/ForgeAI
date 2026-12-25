@@ -74,13 +74,14 @@ def load(root: Path, **flags) -> Settings:
                 values = tomllib.loads(raw.decode("utf-8-sig"))
             new = Settings.model_validate(settings.model_dump() | values)
             if path == root / ".forgeai.toml":
+                if new.retention_days != settings.retention_days:
+                    raise Blocked("History retention is a user-only setting.")
                 for key in (
                     "context",
                     "steps",
                     "retries",
                     "command_timeout",
                     "model_timeout",
-                    "retention_days",
                 ):
                     if getattr(new, key) > getattr(settings, key):
                         raise Blocked(f"Project cannot increase {key}")
@@ -108,6 +109,34 @@ SECRET = re.compile(
 def clean(text: str) -> str:
     """Remove terminal controls and redact probable credential-bearing lines."""
     text = "".join(c for c in text if c.isprintable() or c in "\n\t")
+    if "PRIVATE KEY-----" in text.upper():
+        return "[redacted]"
     return "\n".join(
         "[redacted]" if SECRET.search(line) else line for line in text.split("\n")
     )
+
+
+class SafeStream:
+    """Screen whole lines so tokens split across model chunks stay private."""
+
+    def __init__(self, emit):
+        self.emit = emit
+        self.pending = ""
+        self.private = False
+
+    def write(self, chunk):
+        self.pending += chunk
+        while "\n" in self.pending:
+            line, self.pending = self.pending.split("\n", 1)
+            self.line(line, "\n")
+
+    def line(self, value, end):
+        if "PRIVATE KEY-----" in value.upper():
+            self.private = True
+        self.emit(("[redacted]" if self.private else clean(value)) + end)
+
+    def finish(self):
+        if self.pending:
+            self.line(self.pending, "")
+        self.pending = ""
+        self.private = False

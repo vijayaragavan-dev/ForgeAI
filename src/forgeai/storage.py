@@ -33,13 +33,19 @@ def now():
 
 class Store:
     def __init__(self, root, folder=DATA):
-        if folder.resolve().is_relative_to(root):
+        if folder.resolve().is_relative_to(root) or root.is_relative_to(
+            folder.resolve()
+        ):
             raise Blocked("Private state must be outside the workspace.")
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         file = folder / "history.sqlite3"
-        if linked(folder) or (
-            os.path.lexists(file)
-            and (linked(file) or not file.is_file() or file.stat().st_nlink != 1)
+        if linked(folder) or any(
+            os.path.lexists(item)
+            and (linked(item) or not item.is_file() or item.stat().st_nlink != 1)
+            for item in (
+                file,
+                *(folder / (file.name + ext) for ext in ("-journal", "-wal", "-shm")),
+            )
         ):
             raise Blocked("Unsafe history location.")
         if os.name != "nt":
@@ -146,7 +152,7 @@ class Store:
         try:
             for event in self.db.execute(
                 """SELECT kind,payload_json FROM events WHERE session_id=?
-              AND kind IN ('task','answer','plan','result') ORDER BY sequence LIMIT 40""",
+              AND kind IN ('task','answer','plan','step','result') ORDER BY sequence LIMIT 40""",
                 (sid,),
             ):
                 payload = json.loads(event["payload_json"])
