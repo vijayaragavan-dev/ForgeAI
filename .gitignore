@@ -1,4 +1,6 @@
 # Environments, machine-specific files and credentials
+/ForgeAI_MASTER_DEVELOPMENT.md
+/.forgeai.toml
 .venv/
 venv/
 .forgeai-local/

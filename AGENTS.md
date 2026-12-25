@@ -3,8 +3,11 @@
 - Build an independent, open-source terminal coding agent with custom Python
   orchestration and local Ollama inference. Require zero software/service fees,
   API keys, external inference APIs or cloud infrastructure.
-- Work only on the approved phase. Phase 0 covers setup and verification.
-  Wait for explicit approval before starting agent features or a new phase.
+- Read `docs/PROGRESS.md`, inspect Git status and resume the first incomplete
+  gate in `ForgeAI_MASTER_DEVELOPMENT.md` (private; see `docs/DESIGN.md`
+  for the portable contract). Phases 1–11 are authorized sequentially.
+  Test, review, update progress and commit locally at each verified milestone.
+  No routine phase approval is needed. Stop before publishing or pushing.
 - Use a terminal and Git. Develop on 64-bit Python 3.12 with uv and Hatchling.
   Keep `pyproject.toml` and `uv.lock` in sync. Never install project packages
   globally or create a second environment.
@@ -25,6 +28,7 @@
 - Use `uv sync --locked`, `uv run pytest`, `uv run ruff check .`,
   `uv run ruff format --check .` and `uv build` for baseline verification.
   Keep unit tests offline. Run `uv run python scripts/verify_environment.py`
-  for live readiness. Run inference only when requested.
+  for live readiness. Approved evaluations use synthetic inputs and installed
+  local models only. Do not download models or change licenses without consent.
 - Keep changes small and portable. Review Git status and diffs, update relevant
   docs, and report real results, failures and skipped checks without fabrication.
