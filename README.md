@@ -16,7 +16,7 @@ hosted fallback or telemetry.
 ForgeAI is an experimental preview, not production-ready software. Local
 validation on Windows 11 x64 with Python 3.12.16 and Ollama 0.40.19 includes:
 
-- 134 passing offline tests with 91.89% measured coverage (80% gate), plus Ruff
+- 135 passing offline tests with 91.89% measured coverage (80% gate), plus Ruff
   lint and format checks.
 - A scripted seven-task benchmark passing 7/7 (10 observed test passes, 8/8
   schema-valid calls, 22 approvals) and a scripted 11-task independent
@@ -41,14 +41,18 @@ validation on Windows 11 x64 with Python 3.12.16 and Ollama 0.40.19 includes:
 - Isolated clean `uv tool install`, documented `--force` reinstall/upgrade and
   uninstall validation of the local wheel.
 
-Hosted CI passed on Windows, Ubuntu and macOS for the previous published source
-revision `46ac677` (run `51836818927`): locked sync and dependency checks, Ruff,
-offline tests, scripted benchmark 7/7, wheel/sdist build, exact archive checks
-and isolated clean `uv tool install`/uninstall all succeeded. Windows ran 91
-tests with 87.78% measured coverage and 31 locked dependencies; Ubuntu and macOS
-each ran 90 tests with 1 Windows-only ignore test skipped (87.72%, 30 applicable
-locked dependencies). See the Actions tab for results on the current revision;
-live Ollama inference has been verified only on Windows so far. See
+Hosted CI passed on Windows, Ubuntu and macOS for source revision `04a9a51`
+(run `51865744964`): locked sync and dependency checks, Ruff, offline tests,
+scripted benchmark 7/7, scripted independent evaluation 11/11, wheel/sdist
+build, exact archive checks and isolated clean `uv tool install`,
+`--force` reinstall/upgrade and uninstall all succeeded. Windows ran 135 tests
+with 91.89% measured coverage and 31 locked dependencies; Ubuntu and macOS each
+ran 134 tests with 1 Windows-only ignore test skipped (91.98%, 30 applicable
+locked dependencies). An earlier CI run on `48b271f` exposed that the new
+evaluation harness did not resolve temp-directory paths before the store's
+workspace check; `04a9a51` normalized those paths and added a regression test.
+See the Actions tab for results on the current revision; live Ollama inference
+has been verified only on Windows so far. See
 [benchmarks](docs/BENCHMARKS.md) for results, variance and limits.
 
 ## Features
@@ -275,9 +279,10 @@ the current workspace only.
   session and its undo data. The prompt input history is a separate file at
   `prompt_history` in the same per-user data directory: lines are sanitized and
   redacted before saving, the file is bounded to about 1 MB, POSIX permissions
-  are private where supported, and unsafe symlinks, hardlinks or oversized files
-  fall back to memory-only history. Delete that file after exiting ForgeAI to
-  remove stored prompt text; it keeps prompts after `/clear` or `/forget`.
+  are private where supported (Windows relies on the per-user data directory
+  ACL), and unsafe symlinks, hardlinks or oversized files fall back to
+  memory-only history. Delete that file after exiting ForgeAI to remove stored
+  prompt text; it keeps prompts after `/clear` or `/forget`.
 - **No telemetry.** ForgeAI does not send analytics or source to a hosted
   service. The separate Ollama server, Git, Python and approved commands are
   outside ForgeAI's trust boundary; see [SECURITY.md](SECURITY.md) and

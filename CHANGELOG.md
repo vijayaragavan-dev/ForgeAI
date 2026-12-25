@@ -10,9 +10,10 @@ Experimental first candidate. Windows 11 x64 / Python 3.12 is the only locally
 live-verified platform. Original code is MIT licensed; the verified source is
 published on GitHub at `vijayaragavan-dev/ForgeAI` with no release tag, GitHub
 release or PyPI package. Hosted CI passed offline checks, builds, exact release
-verification and isolated tool-install smoke tests on Windows, Ubuntu and macOS
-for the published baseline `46ac677`; Phase 15/16 changes and validation are
-recorded below. Live inference on Linux/macOS is not verified.
+verification and isolated tool-install smoke tests (including forced
+reinstall/upgrade) on Windows, Ubuntu and macOS for source revision `04a9a51`
+(run `51865744964`); Phase 15/16 changes and validation are recorded below.
+Live inference on Linux/macOS is not verified.
 
 ### Added
 
@@ -68,7 +69,7 @@ recorded below. Live inference on Linux/macOS is not verified.
 ### Verification
 
 - Phase 15/16 validation (2026-12-26): `uv sync --locked`, `uv lock --check`,
-  `uv pip check` (32 packages compatible), 134 offline tests with 91.89%
+  `uv pip check` (32 packages compatible), 135 offline tests with 91.89%
   coverage (80% gate), Ruff lint/format, scripted benchmark 7/7 (10 test passes,
   8/8 valid calls, 22 approvals) and scripted independent evaluation 11/11
   (90/90 assertions, 15/15 valid calls, 28 approvals) passed. A genuine Windows
@@ -90,6 +91,17 @@ recorded below. Live inference on Linux/macOS is not verified.
   7.24–9.56 tokens/s). The initial `qwen2.5-coder` run exposed a harness `None`
   checkpoint-row bug in `evaluate_interrupted`; it was fixed with a regression
   test and the full 11-case run was repeated from fresh projects.
+  Hosted CI run `51865744964` on `04a9a51` passed on all three operating
+  systems: Windows ran 135 tests at 91.89% coverage and verified 31 locked
+  dependencies; Ubuntu and macOS each ran 134 tests with 1 Windows-only ignore
+  test skipped at 91.98% coverage and verified 30 applicable locked
+  dependencies. All passed Ruff, scripted benchmark 7/7, scripted evaluation
+  11/11, build, exact archive checks and isolated clean install, forced
+  reinstall/upgrade and uninstall. The earlier run `51865382831` on `48b271f`
+  failed Windows and macOS because the interrupted-evaluation helper compared
+  an unresolved temporary path with the store's resolved workspace (symlinked
+  temp on macOS; runner short path on Windows); `04a9a51` resolves disposable
+  paths in both evaluation paths and adds a regression test.
 - Phase 14 publication preparation (2026-12-26): applied the MIT license for
   original code (Copyright (c) 2026 Vijayaragavan), added SPDX `MIT` and
   `LICENSE` metadata to the wheel and source archive, rechecked 31 locked
@@ -147,10 +159,11 @@ recorded below. Live inference on Linux/macOS is not verified.
 
 - Live Ollama inference, interactive terminal use and guided local setup have
   been exercised only on Windows 11 x64. Hosted CI passed offline tests, builds,
-  release checks and isolated `uv tool install`/uninstall on Windows, Ubuntu and
-  macOS for revision `46ac677`; live inference on Linux/macOS remains
-  unverified, and one Windows-only ignore test is skipped on POSIX (90 passed,
-  1 skipped there versus 91 passed on Windows).
+  release checks and isolated `uv tool install`/forced reinstall/uninstall on
+  Windows, Ubuntu and macOS for source revision `04a9a51` (run `51865744964`);
+  live inference on Linux/macOS remains unverified, and one Windows-only ignore
+  test is skipped on POSIX (134 passed, 1 skipped there at 91.98% coverage
+  versus 135 passed at 91.89% on Windows).
 - No release tag, GitHub release or PyPI package exists. Installation from a
   published package index (`uv tool install forgeai`) and `pipx` were not
   live-tested; the optional guided model download was mock-tested only.

@@ -75,9 +75,9 @@ version-verified locked dependencies from the current environment.
   risk in the pull request or change note.
 - Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md),
   not in a public issue with exploit details or secrets.
-- Hosted CI runs offline checks, builds and a clean tool-install smoke test on
-  Windows, Linux and macOS with pinned actions and read-only permissions; it
-  passed for source revision `46ac677`. One Windows-only ignore test is skipped
-  on POSIX (90 passed, 1 skipped there versus 91 on Windows). Check the Actions
-  tab for the latest results; live Ollama inference is verified only on
-  Windows.
+- Hosted CI runs offline checks, scripted evaluation, builds and an isolated
+  tool-install smoke test (including forced reinstall/upgrade) on Windows, Linux
+  and macOS with pinned actions and read-only permissions; it passed for source
+  revision `04a9a51` (run `51865744964`: Windows 135 tests at 91.89% coverage;
+  Ubuntu and macOS 134 passed, 1 skipped at 91.98%). Check the Actions tab for
+  the latest results; live Ollama inference is verified only on Windows.

@@ -220,7 +220,11 @@ diagnose_failing_test 0.81, interrupted_recovery 0.56, unsafe_rejection 0.09,
 non_python 0.83 s). It recorded 15/15 schema-valid native calls and 28
 auto-accepted plan/action proposals through the real filesystem and unittest
 checks. `unsafe_rejection` was blocked and `interrupted_recovery` cancelled,
-reconciled, resumed read-only and reported 14 assertions.
+reconciled, resumed read-only and reported 14 assertions. A later harness-only
+fix normalized disposable temp paths before the store workspace check
+(`04a9a51`, after hosted CI `51865382831` failed on macOS/Windows runners); it
+changes no evaluation semantics, and the scripted suite passed in hosted CI on
+Windows, Linux and macOS in run `51865744964`.
 
 ### qwen3:1.7b live run
 

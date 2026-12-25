@@ -2,9 +2,9 @@
 
 Experimental, live-tested on Windows 11 x64 with Python 3.12. Hosted CI passed
 offline checks, builds, release verification and isolated tool installation on
-Windows, Ubuntu and macOS for the published baseline `46ac677`; see Actions
-for the latest revision. Live Ollama inference is verified only on Windows. The
-source is published at
+Windows, Ubuntu and macOS for source revision `04a9a51`; see Actions for the
+latest revision. Live Ollama inference is verified only on Windows. The source
+is published at
 [`vijayaragavan-dev/ForgeAI`](https://github.com/vijayaragavan-dev/ForgeAI);
 there is no tagged release or PyPI package yet. The steps below cover the
 verified local wheel and source-checkout installation.
@@ -13,8 +13,8 @@ verified local wheel and source-checkout installation.
 
 Clone the official repository and build the local wheel (live-tested on
 Windows; hosted CI passed build and isolated tool-install smoke tests on
-Windows, Ubuntu and macOS for the published baseline `46ac677`; see Actions for
-the latest revision):
+Windows, Ubuntu and macOS for source revision `04a9a51`; see Actions for the
+latest revision):
 
 ```sh
 git clone https://github.com/vijayaragavan-dev/ForgeAI.git
@@ -114,9 +114,9 @@ snapshots. `/clear` only clears prompt context.
 
 `prompt_history` is the separate Up/Down input history shared across
 workspaces for the current user. It stores sanitized prompt and slash-command
-lines in a human-readable plain text file, is capped at 1,000,000 bytes, and is
-written with private permissions where the OS supports them (best-effort on
-Windows). It is not encrypted and is not removed by `/clear` or `/forget`.
+lines in a human-readable plain text file, is capped at 1,000,000 bytes, and
+gets private permissions on POSIX; Windows relies on the per-user data
+directory ACL. It is not encrypted and is not removed by `/clear` or `/forget`.
 Delete the file after exiting ForgeAI to erase it; if it is a symlink, hardlink
 or too large, ForgeAI keeps history in memory for that session only. Set
 `NO_COLOR=1` or pass `--no-color` for plain rendering, or pipe stdin/stdout for

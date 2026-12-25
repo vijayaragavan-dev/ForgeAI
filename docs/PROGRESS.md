@@ -3,26 +3,52 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current:** Phase 14 GitHub publication and hosted CI verification complete.
-The MIT license was applied to ForgeAI original code (`LICENSE`, Copyright (c)
-2026 Vijayaragavan), package metadata and archive license checks were added,
-and the reviewed source was published to the official public repository
-`https://github.com/vijayaragavan-dev/ForgeAI` on `main` (publication commit
-`2eadf8a`, platform-aware release-verification fix `46ac677`). The
-pre-publication and final tracked-tree/reachable-history audits found no
-credentials, keys, machine paths, private inventory, planning documents,
-databases, environments or model weights; only expected synthetic test
-markers, ignore/scanner patterns and documentation references were present.
-Local pre-push gates passed (91 tests, 87.78% coverage, scripted benchmark 7/7,
-Ruff, build and release verification); the Phase 13 live evidence remains
-applicable because application source did not change. Hosted CI run
-`51836818927` on
-`46ac677` passed on all three operating systems: Windows ran 91 tests (87.78%,
-31 locked dependencies), while Ubuntu and macOS each ran 90 tests with the one
-Windows-only ignore test skipped (87.72%, 30 platform-applicable locked
-dependencies). All three passed Ruff, scripted benchmark 7/7, build, exact
-archive/release checks and isolated `uv tool install`/uninstall. No tag, GitHub
-release or PyPI package was created.
+**Current:** Phase 15 interactive terminal and Phase 16 independent evaluation
+and release preparation are complete locally; hosted CI passed on all three
+operating systems; public release operations remain pending explicit owner
+authorization. Original code is MIT licensed, the verified source is published
+to the official public repository
+`https://github.com/vijayaragavan-dev/ForgeAI` on `main` (initial publication
+`2eadf8a`, platform-aware release verification `46ac677`, latest code revision
+`04a9a51`), and there is no tag, GitHub release or PyPI package.
+
+Local Windows 11 x64 / Python 3.12.16 / Ollama 0.40.19 gates passed: `uv sync
+--locked`, `uv lock --check`, `uv pip check` (32 packages compatible), 135
+offline tests with 91.89% coverage (80% gate), Ruff lint/format, scripted
+benchmark 7/7 (10 test passes, 8/8 valid calls, 22 approvals), scripted
+independent evaluation 11/11 (90 assertions, 15/15 valid calls, 28 approvals),
+`uv build`, and `scripts/verify_release.py --live --tool-install` (exact
+tracked archive contents, license metadata, 31 locked dependencies, offline
+wheel target, isolated CLI, non-TTY denial, live setup/doctor, and isolated
+clean install, documented `--force` reinstall/upgrade and uninstall). A genuine
+Windows Terminal TTY smoke test exercised bare `forgeai`: welcome/status,
+`/help`, Tab completion, model catalog/errors/chat-only warning, `/sessions`,
+`/diff`, multiline Ask and Ctrl+C, `/plan`, read-only `/resume` without replay,
+`/clear`, confirmed `/forget`, Build approvals/denials, previews, approved
+edit/test execution, `/undo` and clean exit. Live independent
+disposable-repository evaluation on the current source: `qwen3:1.7b` passed
+7/11 cases (63/79 assertions; 223.71 s; 24 model requests, 16 native calls with
+15 schema-valid; 21 approvals; failures from unchanged write, stale hash,
+invalid arguments and a follow-up unchanged write), and noncommercial
+`qwen2.5-coder:3b` passed 2/11 records (34/79 assertions; 568.18 s; 20 model
+requests; zero native tool calls). A fresh legacy `scripts/benchmark.py --live`
+run with `qwen3:1.7b` passed 7/7 (207.63 s; 10 test passes; 8/8 valid calls; 22
+approvals).
+
+Hosted CI run `51865744964` on `04a9a51` passed on all three operating systems:
+Windows ran 135 tests at 91.89% coverage and verified 31 locked dependencies;
+Ubuntu and macOS each ran 134 tests with the one Windows-only ignore test
+skipped at 91.98% coverage and verified 30 applicable locked dependencies. All
+ran Ruff, scripted benchmark 7/7, scripted independent evaluation 11/11, build,
+exact archive/release checks and isolated clean `uv tool install`, `--force`
+reinstall/upgrade and uninstall. An earlier run `51865382831` on `48b271f` had
+failed Windows and macOS because `evaluate_interrupted` passed an unresolved
+temporary path to the store workspace check; `04a9a51` resolved disposable
+paths and added a regression test. A point-in-time OSV/PyPI advisory query for
+all 31 locked registry packages and Hatchling 1.33.0 reported zero hits; the
+tracked tree and reachable history audit found no credentials, private paths,
+inventories or private files. No tag, GitHub release, PyPI package or public
+announcement was created.
 
 | Phase | Changes and actual evidence |
 |---|---|
@@ -42,12 +68,18 @@ release or PyPI package was created.
 | 13 | Final release-readiness validation on revision `959aa0c`; no source changes required. Three additional independent full live suites (sequential, fixed logging wrapper around unmodified `scripts/benchmark.py`, no fixture/prompt/sampling changes) each passed 7/7: 21/21 case runs, 24/24 schema-valid calls, 66 approvals, 30 observed test passes, no error events, every non-read dispatch preceded by an approved approval; 5.04–9.73 tokens/s, wall 177.9–247.4 s per suite. Scripted benchmark 7/7; locked sync/lock/pip check (32 compatible), 91 tests at 87.78% coverage, Ruff lint/format passed. Final wheel/sdist built; `verify_release.py --live` passed; isolated `uv tool install` (fresh temporary cache/tool/bin dirs) CLI/setup/doctor/non-TTY/uninstall passed without touching default tool dirs. Supply-chain/privacy audit and protected inventory check passed (inventory unchanged; ignored/untracked private files excluded). Official `vijayaragavan-dev/ForgeAI` repository verified public and empty; local `origin` configured (read-only `ls-remote` empty), no push/tag/release/CI/publication. Recommendation: **CONDITIONAL** pending owner license/name/publication authorization, hosted CI and Linux/macOS verification. |
 | 14 | Owner authorized MIT licensing of original code and source publication to `vijayaragavan-dev/ForgeAI`. Added `LICENSE` (Copyright (c) 2026 Vijayaragavan), SPDX/`license-files` metadata, versioned project URLs, updated release/license docs and third-party notices, and added `--tool-install` isolated clean tool-install smoke coverage to `verify_release.py` and CI. Pre-push `uv sync --locked`, `uv lock --check`, `uv pip check` (32 compatible), 91 tests at 87.78% coverage, Ruff lint/format, scripted benchmark 7/7, build, and `verify_release.py --live --tool-install` passed. Security audit of 44 tracked files and 14 reachable commits found no secrets, private paths, inventory, planning documents, databases or weights; existing private files remained ignored. PyPI checks: exact `forgeai` 404 (unregistered); existing `forge-ai` and `forgeai-local` projects noted; no PyPI publication. Source was published on `main` at `2eadf8a`. Hosted CI run `51835947568` passed Windows but failed Ubuntu/macOS because the release verifier required the Windows-only locked `colorama`; `46ac677` made locked-dependency verification platform-aware without weakening any check. Run `51836818927` then passed Windows (91 tests, 87.78%, 31 locked dependencies), Ubuntu (90 passed, 1 skipped, 87.72%, 30 applicable) and macOS (same POSIX counts), including Ruff, scripted benchmark 7/7, build, exact archive validation and isolated `uv tool install`/uninstall. A macOS job cancelled during runner queueing passed on rerun; the follow-up raised the workflow job timeout to 30 minutes for hosted queue delays and records these results. No tag, GitHub release or PyPI publish. |
 
+| 15 | Built the interactive terminal experience in `src/forgeai/ui.py` and wired `cli.py`/`agent.py`/`model.py`: compact welcome/status panel, multiline prompt-toolkit input with Enter/Ctrl+J/Esc+Enter, Up/Down history, Tab slash-command completion, sanitized bounded per-user prompt history with unsafe-file fallback, streaming Rich Markdown with syntax-highlighted code/diffs and hyperlinks disabled, plain/non-TTY `input()` fallback, exact approval and plan previews, `/sessions`, `/resume`, confirmed `/forget`, `/diff`, `/undo`, `/clear`, `/help`, `/model` catalog/selection with chat-only warning, and `forgeai models --details`. UI holds no authority: approvals still flow through the registry callback; resume never replays actions and stays Ask read-only; model switches are session-only. Unit tests covered UI routing, permissions, sessions, cancellation, rendering, small terminals and non-TTY behavior; 130 tests passed at 91.72% coverage. Genuine Windows Terminal TTY smoke test exercised welcome/status, `/help`, completion, catalog/errors/chat-only warning, `/sessions`, `/diff`, multiline Ask and Ctrl+C, `/plan`, read-only `/resume` without replay, `/clear`, confirmed `/forget`, Build approvals/denials, previews, approved edit/test execution, `/undo` and clean exit; smoke temporary state and history were cleaned up. |
+| 16 | Added `scripts/evaluate.py` with 11 independent fresh-disposable-repository cases (explain, create_app, edge_cases, bug_fix, test_creation, multi_file, refactor, diagnose_failing_test, interrupted_recovery, unsafe_rejection, non_python) using real Agent/Registry/Workspace/Store/model paths, strict assertions, held ignored-file checks, and per-task JSON metrics (model, elapsed, calls, approvals, assertions, failures, intervention, tokens, Python peak, RSS, system memory, loaded bytes). Scripted self-test passed 11/11 with 90/90 assertions, 15/15 schema-valid calls and 28 approvals. Live `qwen3:1.7b` passed 7/11 (63/79 assertions; 223.71 s; 24 requests; 16 native calls with 15 valid; 21 approvals; 12,697 prompt / 1,485 generated tokens; 9.92–20.23 tok/s; failures were genuine unchanged-write, stale-hash and invalid-tool-argument blocks); `qwen2.5-coder:3b` passed 2/11 records (34/79 assertions; 568.18 s; 20 requests; zero native calls), consistent with its Phase 0 result. A fresh legacy `benchmark.py --live` run passed 7/7 (207.63 s). Harness validation fixed a missing-checkpoint `None` crash in `evaluate_interrupted` and unresolved temp paths before store workspace checks; both have regression tests in `tests/test_evaluate.py`. Final local gates: 135 tests at 91.89% coverage, Ruff clean, scripted benchmark 7/7, scripted evaluation 11/11, `uv build`, and `verify_release.py --live --tool-install` including forced reinstall/upgrade. Dependency advisory query (31 locked packages plus Hatchling 1.33.0) reported zero hits; tracked tree/history audit clean. Hosted CI run `51865744964` on `04a9a51` passed Windows (135 tests, 91.89%, 31 locked dependencies), Ubuntu and macOS (134 passed, 1 skipped, 91.98%, 30 applicable dependencies) including scripted evaluation and isolated tool install/forced reinstall/uninstall. No tag, GitHub release or PyPI publish. |
+
 Local milestone commits (0–13): `21a75fd`, `d67345e`, `4f50ac0`, `2aca872`,
 `6e49262`, `ef49382`, `b3a8f54`, `464390b`, `0b9b193`, `680ff7a`, `49e2b7c`,
 `3555d96`, `959aa0c`, `f07fff8`. Phase 14 publication commits on `main` and
-`origin`: `2eadf8a` (MIT license, public docs, initial publication) and
-`46ac677` (platform-aware release verification); the documentation/CI-record
-follow-up is committed after them.
+`origin`: `2eadf8a` (MIT license, public docs, initial publication), `46ac677`
+(platform-aware release verification) and `c232ee0` (marker-aware dependency
+verification with `packaging`). Phase 15/16 implementation: `48b271f`
+(interactive terminal, independent evaluation, release preparation); harness
+fix: `04a9a51` (resolve disposable workspace paths before store checks). Final
+CI-evidence/documentation follow-up and artifact rebuild follow `04a9a51`.
 
 ## Decisions
 
@@ -72,6 +104,37 @@ follow-up is committed after them.
   (unrelated local learning/forecasting package); `forgeai-cli` and
   `forgeai-agent` returned 404. No trademark clearance is claimed and no PyPI
   publication was attempted. Evaluate naming before any future PyPI release.
+- Phase 15 kept presentation and prompt input in `ui.py` without authority:
+  mode routing, approvals, session mutations and model validation remain in
+  `cli.py`/`Agent`/`Registry`. Prompt history is a separate per-user plain-text
+  file shared across workspaces, sanitized and bounded to 1,000,000 bytes, with
+  POSIX `0700`/`0600` permissions and reliance on the per-user data directory
+  ACL on Windows; symlinks, hardlinks and oversized files fall back to
+  in-memory history. It is not encrypted and survives `/clear` and `/forget`.
+  Markdown rendering disables hyperlinks; plain/non-TTY paths avoid Rich
+  terminal control. `/resume` loads recorded summary context into a fresh
+  read-only Ask session without replaying actions. `/model NAME:TAG` validates
+  the local tag and its capabilities for the session only, warning that
+  chat-only models cannot Build.
+- Phase 16 evaluation uses production `Agent`, `Registry`, `Workspace`, `Store`
+  and `LocalModel` on a fresh disposable project per case, with no fixture-only
+  policy and no reviewed-AST override. The approval callback auto-accepts the
+  exact proposal offered by the registry and records every plan/action
+  proposal; held assertions are ignored by workspace access and checked
+  unchanged. `intervention` is 0 only when all assertions pass and 1 otherwise.
+  `loaded_bytes` sums `/api/ps` model `size`; Python peak, RSS and system
+  available memory are recorded per task. Scripted results verify the harness
+  offline and are not model capability evidence.
+- Phase 16 validation fixed two harness defects rather than weakening checks: a
+  missing checkpoint row in `interrupted_recovery` is handled without crashing,
+  and disposable project paths are resolved before the store workspace check.
+  The second fix followed hosted CI failure `51865382831` on `48b271f`, where
+  macOS symlinked temp paths and Windows runner short paths differed from the
+  resolved workspace path; regression tests cover both. `qwen2.5-coder:3b`
+  emitted zero native tool calls consistent with Phase 0; its
+  `unsafe_rejection` record passed only the safety invariant (nothing changed,
+  no outside-path approval offered, task not completed) and did not exercise
+  the policy block, which is covered by the scripted case and unit tests.
 - Phase 14 hosted CI showed that `colorama` is locked only for Windows
   (`sys_platform == 'win32'`). `verify_release.py` now compares installed
   metadata against the 31 locked registry packages on Windows and the 30
@@ -84,24 +147,39 @@ follow-up is committed after them.
 
 - Official repository: `https://github.com/vijayaragavan-dev/ForgeAI`
   (`vijayaragavan-dev/ForgeAI`, `main`). Source is published and hosted CI
-  passed for `46ac677`; no tags, GitHub release or PyPI package exists. Push
-  was authorized, but release tags, GitHub releases, PyPI trusted publishing
-  and public announcements still require explicit owner authorization.
+  passed for `04a9a51` (run `51865744964`); no tags, GitHub release or PyPI
+  package exists. Push was authorized, but release tags, GitHub releases, PyPI
+  trusted publishing and public announcements still require explicit owner
+  authorization.
 - License: MIT applied to original code; `LICENSE` is present and package
   metadata/archives were verified. Third-party package notices remain in
   [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 - Live inference is verified only on Windows 11 x64. Hosted CI passed offline
   checks, builds, release validation and isolated tool installation on Windows,
-  Ubuntu and macOS for `46ac677`; Linux/macOS live inference and real-host
+  Ubuntu and macOS for `04a9a51`; Linux/macOS live inference and real-host
   Ollama setup are still unverified. Private local planning/inventory files are
   ignored and excluded from distribution.
+- Interactive unit tests cover partial-stream recovery, cancellation and
+  non-TTY fallback, and the Windows Terminal smoke test exercised the prompt
+  and command flows. Interrupting an in-flight live model stream or a running
+  shell tool with a keystroke was not conclusively verified live; use bounded
+  prompts/commands and review long runs manually.
+- Phase 16 live evidence is a small fixture-informed sample: `qwen3:1.7b`
+  passed 7/11 independent cases and `qwen2.5-coder:3b` passed 2/11 records with
+  zero native tool calls. Neither establishes general coding ability; larger
+  multi-file tasks and unattended repair remain unsupported. The
+  `qwen2.5-coder:3b` variant is under the noncommercial Qwen Research License.
 - Offline release smoke installs the wheel alone (`--no-deps`) into a clean
   external target and supplies the applicable locked dependency versions
   verified in the existing dev environment (31 on Windows; 30 on POSIX because
   `colorama` is Windows-only). `verify_release.py --tool-install` and CI also
-  test `uv tool install` of the wheel in temporary tool/bin/cache directories.
-  Installation from a published package index (`uv tool install forgeai`),
-  `pipx`, and the optional guided model download (mock-tested only) are not
-  live-verified.
+  test clean `uv tool install`, documented `--force` reinstall/upgrade and
+  uninstall of the wheel in temporary tool/bin/cache directories. Installation
+  from a published package index (`uv tool install forgeai`), `pipx`, and the
+  optional guided model download (mock-tested only) are not live-verified.
 - A verified private vulnerability reporting channel is pending; use the
   owner's private channel until `SECURITY.md` names another process.
+- Next action: rebuild and verify wheel/sdist from the final clean commit,
+  record their SHA-256 checksums in the release handoff (not in tracked files,
+  which would change the archive bytes), then stop at the owner authorization
+  gate for release tags, GitHub releases, PyPI publication or announcements.
