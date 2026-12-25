@@ -4,6 +4,7 @@
 .venv/
 venv/
 .forgeai-local/
+.serena/
 .env
 .env.*
 *.local

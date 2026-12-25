@@ -16,6 +16,8 @@ import tomllib
 import zipfile
 from pathlib import Path
 
+from packaging.requirements import Requirement
+
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text("utf8"))["project"][
     "version"
@@ -166,6 +168,42 @@ entry.load()()
 """
 
 
+def verification_pins():
+    """Use uv's project + dev dependency closure, then evaluate PEP 508 markers."""
+    exported, _ = run(
+        [
+            "uv",
+            "export",
+            "--locked",
+            "--offline",
+            "--no-default-groups",
+            "--group",
+            "dev",
+            "--no-emit-project",
+            "--no-hashes",
+            "--no-annotate",
+            "--no-header",
+        ],
+        ROOT,
+    )
+    locked = {}
+    for line in exported.splitlines():
+        req = Requirement(line)
+        if req.marker and not req.marker.evaluate():
+            continue
+        pins = list(req.specifier)
+        check(
+            len(pins) == 1
+            and pins[0].operator == "=="
+            and "*" not in pins[0].version
+            and req.name not in locked,
+            f"expected one exact registry pin for {req.name}",
+        )
+        locked[req.name] = pins[0].version
+    check(locked, "no applicable locked dependencies")
+    return locked
+
+
 def smoke(wheel, live):
     with tempfile.TemporaryDirectory(prefix="forgeai-install-") as tmp:
         work = Path(tmp).resolve()
@@ -173,15 +211,7 @@ def smoke(wheel, live):
             not work.is_relative_to(ROOT), "temporary install must be outside checkout"
         )
         target = work / "packages"
-        lock = tomllib.loads((ROOT / "uv.lock").read_text("utf8"))
-        locked = {
-            p["name"]: p["version"]
-            for p in lock["package"]
-            if "registry" in p["source"]
-        }
-        # uv.lock declares colorama only for sys_platform == 'win32' (pytest/typer).
-        if sys.platform != "win32":
-            locked.pop("colorama", None)
+        locked = verification_pins()
         for name, version in locked.items():
             try:
                 installed = importlib.metadata.version(name)
