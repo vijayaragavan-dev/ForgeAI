@@ -116,3 +116,24 @@ def test_remote_and_invalid_metadata(monkeypatch):
         monkeypatch.setattr(model, "metadata", lambda *args, data=info: data)
         with pytest.raises(model.Unavailable):
             local.check()
+
+
+def test_guided_download_requires_space_and_exact_consent(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_MODELS", str(tmp_path))
+    monkeypatch.setattr(model.LocalModel, "models", staticmethod(list))
+    request = Mock(return_value={"status": "success"})
+    monkeypatch.setattr(model, "metadata", request)
+    disk = SimpleNamespace(free=0)
+    monkeypatch.setattr(model.shutil, "disk_usage", lambda p: disk)
+    with pytest.raises(Blocked, match="free"):
+        model.download_default(lambda action: True)
+    disk.free = 3 * 1024**3
+    with pytest.raises(Blocked, match="declined"):
+        model.download_default(lambda action: False)
+    request.assert_not_called()
+    model.download_default(
+        lambda action: "qwen3:1.7b" in action and "Apache-2.0" in action
+    )
+    request.assert_called_once_with(
+        "pull", {"model": "qwen3:1.7b", "stream": False}, timeout=600
+    )

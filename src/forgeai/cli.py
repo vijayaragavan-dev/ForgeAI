@@ -12,8 +12,8 @@ import typer
 
 from .agent import Agent
 from .changes import undo as restore
-from .config import Blocked, Failure, clean, load
-from .model import LocalModel
+from .config import DEFAULT_MODEL, Blocked, Failure, clean, load, save_model
+from .model import LocalModel, Unavailable, download_default
 from .storage import Store
 from .terminal import git
 from .tools import Registry
@@ -42,16 +42,73 @@ def root(
 
 
 @app.command()
+def setup(model: str | None = None, save: bool = False, download: bool = False):
+    """Check an installed model. --save and --download require confirmation."""
+    if (save or download) and not terminal():
+        raise Blocked(
+            "Saving settings or downloading requires an interactive terminal."
+        )
+    if download and model not in (None, DEFAULT_MODEL):
+        raise Blocked(f"Only {DEFAULT_MODEL} is available for guided download.")
+    settings = load(Path.cwd(), model=DEFAULT_MODEL if download else model)
+    typer.echo("ForgeAI setup | Ollama on 127.0.0.1:11434 | cloud must be disabled")
+    try:
+        if download:
+            download_default(approve)
+        installed = LocalModel.models()
+        if installed:
+            typer.echo("Installed: " + clean(", ".join(installed)))
+        if not model and not download and terminal() and installed:
+            choice = input(f"Installed name:tag (Enter for {settings.model}): ").strip()
+            if choice:
+                settings = load(Path.cwd(), model=choice)
+        if settings.model not in installed:
+            raise Unavailable(
+                f"Select an installed model with --model, or use forgeai setup --download for {DEFAULT_MODEL} (about 1.36 GB, tested variant Apache-2.0)."
+            )
+        caps = LocalModel(settings).check()
+    except Unavailable:
+        typer.echo(
+            "Install or start Ollama: https://ollama.com/download. Set OLLAMA_NO_CLOUD=1 before starting it.",
+            err=True,
+        )
+        raise
+    if save:
+        save_model(settings, approve)
+        typer.echo(
+            "Created the user configuration. Project settings can override this model."
+        )
+    typer.echo(
+        f"Ready: {settings.model} | "
+        + ("native tools advertised" if "tools" in caps else "chat only")
+    )
+    typer.echo(f'Next: forgeai run "Explain this project" --model {settings.model}')
+
+
+@app.command()
 def doctor(as_json: bool = typer.Option(False, "--json")):
     """Check the local runtime without generating text."""
     try:
-        caps = LocalModel(load(Path.cwd())).check()
-        report = {"ok": True, "local_only": True, "native_tools": "tools" in caps}
+        settings = load(Path.cwd())
+        caps = LocalModel(settings).check()
+        report = {
+            "ok": True,
+            "local_only": True,
+            "native_tools": "tools" in caps,
+            "python": f"{sys.version_info.major}.{sys.version_info.minor}",
+            "version": version("forgeai"),
+        }
     except Failure as exc:
         report = {"ok": False, "error": str(exc), "code": exc.code}
-    typer.echo(
-        json.dumps(report) if as_json else report.get("error", "Local model ready.")
-    )
+    if as_json:
+        typer.echo(json.dumps(report))
+    elif report["ok"]:
+        typer.echo(
+            f"Local model ready: {settings.model}. "
+            + ("Native tools advertised." if report["native_tools"] else "Chat only.")
+        )
+    else:
+        typer.echo(report["error"])
     if not report["ok"]:
         raise typer.Exit(report["code"])
 

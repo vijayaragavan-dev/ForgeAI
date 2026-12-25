@@ -1,1 +1,1 @@
-"""ForgeAI: development foundation for a local-first terminal coding agent."""
+"""ForgeAI: a permissioned terminal coding agent for local models."""

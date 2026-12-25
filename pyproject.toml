@@ -4,10 +4,17 @@ build-backend = "hatchling.build"
 
 [project]
 name = "forgeai"
-version = "0.0.1"
+version = "0.1.0"
 description = "A local-first, permissioned terminal coding agent"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
+keywords = ["cli", "coding", "ollama", "local-inference"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development",
+]
 dependencies = [
     "ollama>=0.6.5",
     "pathspec>=1.1.1",
@@ -31,8 +38,16 @@ dev = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/forgeai"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"THIRD_PARTY_NOTICES.md" = "forgeai/THIRD_PARTY_NOTICES.md"
+
 [tool.hatch.build.targets.sdist]
-include = ["src/forgeai", "tests", "scripts", "README.md", "pyproject.toml", "uv.lock", ".python-version"]
+include = [
+    "src/forgeai/*.py", "tests/*.py", "scripts/*.py",
+    "README.md", "THIRD_PARTY_NOTICES.md", "docs/*.md",
+    "SECURITY.md", "CHANGELOG.md", "CONTRIBUTING.md",
+    "pyproject.toml", "uv.lock", ".python-version",
+]
 
 [tool.forgeai]
 ollama-url = "http://127.0.0.1:11434"

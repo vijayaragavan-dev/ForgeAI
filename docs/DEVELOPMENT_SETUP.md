@@ -1,7 +1,7 @@
 # ForgeAI development setup
 
-ForgeAI is in Phase 0. This setup builds the Python skeleton and verifies a
-local inference environment. It does not install an end-user coding agent.
+This guide builds the experimental terminal agent and verifies local inference.
+For wheel installation see [installation](INSTALLATION.md).
 The required tools and local evaluation need **no paid software, API key,
 subscription or hosted inference**. Initial package and model downloads need
 internet access and disk space.
@@ -74,9 +74,10 @@ or configure the existing service. Confirm `cloud.disabled` is true. Use only
 the loopback endpoint pinned in `pyproject.toml`; never expose the listener.
 
 Run `ollama list` and `ollama ps`. Reuse a suitable installed local model.
-For the Phase 0 tool-call check, the smallest model tested successfully was
+The initial model that passed the native tool-call smoke check was
 [`qwen3:1.7b`](https://ollama.com/library/qwen3:1.7b) (about 1.36 GB,
-Apache-2.0). If needed:
+Apache-2.0 for the tested variant). Check space and its terms first; only
+run the pull command if you choose to download it:
 
 ```sh
 ollama pull qwen3:1.7b
@@ -96,20 +97,28 @@ or assume that their licenses match the proposed application license.
 
 ```sh
 uv lock --check
+uv pip check --python .venv
 uv run python scripts/verify_environment.py
 uv run python scripts/verify_environment.py --json
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 uv build
+uv run python scripts/verify_release.py --live
 ```
 
-The verifier checks tools, imports, the virtual environment, a temporary file
+For an external environment, substitute its directory for `.venv` in the
+pip check. On PowerShell use `uv pip check --python $env:UV_PROJECT_ENVIRONMENT`.
+The environment verifier checks tools, imports, a temporary file
 write, SQLite in memory, and local API metadata. A required failure exits 1.
 Missing optional GitHub CLI is a skip. The verifier never installs or pulls
 anything. To avoid uv synchronizing first, run the environment's Python
 directly or use `uv run --no-sync python scripts/verify_environment.py`.
 Unit tests are offline. `uv build` produces a source archive and wheel in `dist/`.
+The release verifier uses a temporary installation target outside the checkout
+and the existing interpreter, without creating a second development environment.
+Its `--live` flag requires a ready Ollama service. See [benchmarks](BENCHMARKS.md)
+for synthetic coding tasks.
 
 For an **opt-in** live smoke test, wait until `ollama ps` is empty and run:
 

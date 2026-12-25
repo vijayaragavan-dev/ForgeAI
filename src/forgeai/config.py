@@ -9,6 +9,7 @@ from platformdirs import user_config_path, user_data_path
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 HOST = "http://127.0.0.1:11434"
+DEFAULT_MODEL = "qwen3:1.7b"
 DATA = user_data_path("ForgeAI", appauthor=False) / "state"
 USER_CONFIG = user_config_path("ForgeAI", appauthor=False) / "config.toml"
 
@@ -27,7 +28,7 @@ class Blocked(Failure):
 class Settings(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
     model: str = Field(
-        default="qwen3:1.7b",
+        default=DEFAULT_MODEL,
         pattern=r"^[\w.-]+(?:/[\w.-]+)?(?::[\w.-]+)?$",
         max_length=120,
     )
@@ -54,6 +55,26 @@ def linked(path: Path):
         or path.is_junction()
         or bool(getattr(path.lstat(), "st_file_attributes", 0) & 0x400)
     )
+
+
+def save_model(settings: Settings, approve):
+    """Initialize a user file only. Never copy project settings or overwrite."""
+    path = USER_CONFIG
+    if os.path.lexists(path):
+        raise Blocked(
+            "User configuration already exists. Edit its model field manually."
+        )
+    line = f'model = "{settings.model}"\n'
+    if not approve(f"Create {path} with:\n{line}"):
+        raise Blocked("Configuration creation declined.")
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if linked(path.parent):
+        raise Blocked("Choose an ordinary user configuration directory.")
+    try:
+        with path.open("x", encoding="utf8") as stream:
+            stream.write(line)
+    except FileExistsError:
+        raise Blocked("Configuration changed; nothing overwritten.") from None
 
 
 def load(root: Path, **flags) -> Settings:

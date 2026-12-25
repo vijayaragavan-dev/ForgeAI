@@ -1,15 +1,18 @@
 """Only this module talks to the inference runtime."""
 
 import json
+import os
+import shutil
 import time
 from contextlib import closing
 from dataclasses import dataclass, field
 from http.client import HTTPConnection, HTTPException
+from pathlib import Path
 from uuid import uuid4
 
 import ollama
 
-from .config import HOST, Failure, Settings
+from .config import DEFAULT_MODEL, HOST, Blocked, Failure, Settings
 
 
 class Unavailable(Failure):
@@ -17,9 +20,9 @@ class Unavailable(Failure):
         super().__init__(message, 3)
 
 
-def metadata(route, body=None):
+def metadata(route, body=None, *, timeout=5):
     try:
-        with closing(HTTPConnection("127.0.0.1", 11434, timeout=5)) as conn:
+        with closing(HTTPConnection("127.0.0.1", 11434, timeout=timeout)) as conn:
             conn.request(
                 "POST" if body else "GET",
                 "/api/" + route,
@@ -35,6 +38,35 @@ def metadata(route, body=None):
             return result
     except (TypeError, ValueError, OSError, HTTPException):
         raise Unavailable() from None
+
+
+def download_default(approve):
+    """Setup-only action; never exposed to the agent as a tool."""
+    if DEFAULT_MODEL in LocalModel.models():
+        return
+    location = Path(
+        os.environ.get("OLLAMA_MODELS") or Path.home() / ".ollama" / "models"
+    )
+    if not location.is_absolute() or str(location).startswith(("\\\\", "//")):
+        raise Blocked("Check the local Ollama model directory.")
+    volume = next((d for d in (location, *location.parents) if d.is_dir()), None)
+    if not volume or shutil.disk_usage(volume).free < 2 * 1024**3:
+        raise Blocked("Model download requires at least 2 GiB free.")
+    if not approve(
+        f"Ask local Ollama to download {DEFAULT_MODEL} from its registry? "
+        "About 1.36 GB, tested variant Apache-2.0. "
+        "https://ollama.com/library/qwen3:1.7b\n"
+        f"Confirm the server uses this model directory: {location}"
+    ):
+        raise Blocked("Download declined.")
+    if DEFAULT_MODEL not in LocalModel.models():
+        result = metadata(
+            "pull", {"model": DEFAULT_MODEL, "stream": False}, timeout=600
+        )
+        if result.get("status") != "success":
+            raise Unavailable(
+                "Download incomplete. Check forgeai models before retrying."
+            )
 
 
 @dataclass

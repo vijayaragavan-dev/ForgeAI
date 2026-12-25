@@ -3,8 +3,9 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current:** Phase 9 complete for experimental small tasks. Next: Phase 10
-installation and Phase 11 local release preparation. Prior gate: `0b9b193`.
+**Current:** Phase 10 local packaging and Windows installation checks complete;
+hosted CI and other operating systems pending. Next: Phase 11 local release
+preparation; publication awaits owner authorization. Prior gate: `680ff7a`.
 
 | Phase | Changes and actual evidence |
 |---|---|
@@ -18,6 +19,7 @@ installation and Phase 11 local release preparation. Prior gate: `0b9b193`.
 | 7 | storage/agent/cli plus test_storage: 63 tests passed. Outside-repo schema v1, single-writer lock, transactional events, interrupted reconciliation, retention, confirmed deletion, resume into fresh Ask without replay. |
 | 8 | cli/test_cli interactive modes, model selection, session review, undo, no-color, interrupt paths. 66 tests passed (86% coverage); installed CLI denied non-TTY Build with exit 4. |
 | 9 | `uv run pytest -q --cov=forgeai --cov-fail-under=80`: 80 passed (86.70%). Ruff lint/format passed. `uv run python scripts/benchmark.py` passed 7/7 scripted cases; `--live` exited 1, Qwen3 passed 4/7. Two syntax-gated programs not run, one empty reply. [Benchmarks](BENCHMARKS.md). |
+| 10 | 0.1.0 metadata/lock; `uv sync --locked`, `uv lock --check`, `uv pip check` (32 compatible); 83 tests passed (86.57%); Ruff lint/format and scripted benchmark 7/7 passed. Added `setup`, private `doctor --json`, install docs and pinned CI workflow (not run). `verify_release.py --live` checked artifact hashes/contents, offline isolated wheel target with locked deps, console launcher, non-TTY denial and live Ollama setup/doctor on Windows. |
 
 Local milestone commits (0–8): `21a75fd`, `d67345e`, `4f50ac0`, `2aca872`,
 `6e49262`, `ef49382`, `b3a8f54`, `464390b`, `0b9b193`.
@@ -44,4 +46,9 @@ Local milestone commits (0–8): `21a75fd`, `d67345e`, `4f50ac0`, `2aca872`,
   `forgeai-local` exists. GitHub has many matches and `gh repo view ForgeAI`
   resolves for the signed-in account. Never overwrite it. Confirm final name,
   original-code license and publication with owner. No remote configured.
-- Windows only verified. Private master and inventory excluded from distribution.
+- Windows only verified; Linux/macOS jobs are configured but hosted CI has not
+  run. Private master and inventory excluded from distribution.
+- Offline release smoke installs the wheel alone (`--no-deps`) into a clean
+  external target and supplies the 31 locked dependency versions verified in
+  the existing dev environment. Online `uv tool install` resolution and the
+  optional guided model download (mock-tested only) are not live-verified.
