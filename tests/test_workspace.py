@@ -56,6 +56,29 @@ def test_non_git_and_context(tmp_path):
         build("hello", Settings(), turns=[[{"content": "x" * 20000}]])
 
 
+def test_controller_request_budget_and_placement():
+    messages = build(
+        "Create x.py",
+        Settings(),
+        ["file content"],
+        [{"type": "function"}],
+        (),
+        "Focused instruction",
+        "Earlier summary",
+    )
+    assert "Focused instruction" not in messages[0]["content"]
+    assert "UNTRUSTED CONTEXT:" not in messages[0]["content"]
+    body = messages[1]["content"]
+    assert body.startswith("Create x.py")
+    assert "Earlier summary" in body and "file content" in body
+    assert body.index("UNTRUSTED CONTEXT:") < body.index(
+        "CONTROLLER REQUEST:\nFocused instruction"
+    )
+    assert body.endswith("Focused instruction")
+    with pytest.raises(Failure):
+        build("Create x.py", Settings(), (), (), (), "x" * 20000)
+
+
 def test_link_and_size(tmp_path):
     repo = Workspace(tmp_path)
     f = tmp_path / "a"

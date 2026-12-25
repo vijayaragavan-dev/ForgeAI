@@ -3,17 +3,19 @@
 This document prepares a **local release candidate**. It is not evidence of
 publication. No remote, tag, GitHub release or package-index upload exists.
 
-## Local candidate status (2026-12-25)
+## Local candidate status (2026-12-25, Phase 12 stabilization)
 
 Verified on Windows 11 x64, Python 3.12.16, with the existing environment:
 
 - [x] Package metadata and lock consistent (`uv lock --check`, `uv sync --locked`,
       `uv pip check`: 32 packages compatible).
-- [x] Offline tests and lint: 83 passed, 86.57% coverage (80% gate); Ruff lint
+- [x] Offline tests and lint: 91 passed, 87.78% coverage (80% gate); Ruff lint
       and format checks passed.
-- [x] Scripted benchmark: 7/7 tasks. Live `qwen3:1.7b` benchmark: 4/7, suite
-      exited 1; failures and limitations recorded in
-      [BENCHMARKS.md](BENCHMARKS.md).
+- [x] Scripted benchmark: 7/7 tasks (10 tests, 8/8 valid calls, 22 approvals).
+      Live `qwen3:1.7b` benchmark on the final revision: 7/7, suite exited 0.
+      Two earlier full reruns of the same revision scored 6/7 with `feature`
+      blocked by the reviewed-AST gate; local sampling variance and limitations
+      are recorded in [BENCHMARKS.md](BENCHMARKS.md).
 - [x] `uv build` produced `dist/forgeai-0.1.0-py3-none-any.whl` and
       `dist/forgeai-0.1.0.tar.gz`.
 - [x] `uv run python scripts/verify_release.py --live` passed: source archive
@@ -77,13 +79,13 @@ pre-release, after all pending gates are resolved:
 > **ForgeAI 0.1.0 — experimental local terminal coding agent (pre-release).**
 > Ask, plan and build small Python changes with a local Ollama model and
 > explicit per-action approvals. Verified locally on Windows 11 x64 / Python
-> 3.12.16 with `qwen3:1.7b`: 83 offline tests passed; scripted benchmark 7/7;
-> live benchmark 4/7 (multi and feature blocked by the reviewed-AST gate,
-> tests returned an empty response). Build is interactive and unsandboxed.
-> Linux/macOS support and online package installation remain unverified until
-> CI runs. No model weights or paid service required. Read the documented
-> limitations before installing. License status: pending owner confirmation
-> (MIT proposed).
+> 3.12.16 with `qwen3:1.7b`: 91 offline tests passed; scripted benchmark 7/7;
+> final recorded live benchmark 7/7, though earlier reruns of the same
+> revision scored 6/7 due to local sampling variance at the reviewed-AST gate.
+> Build is interactive and unsandboxed. Linux/macOS support and online package
+> installation remain unverified until CI runs. No model weights or paid
+> service required. Read the documented limitations before installing.
+> License status: pending owner confirmation (MIT proposed).
 
 ## Tag and publication steps (do not run until authorized)
 

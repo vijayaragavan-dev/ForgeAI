@@ -17,9 +17,17 @@ def cost(value):
 
 
 def build(task, settings, snippets=(), tools=(), turns=(), instruction="", summary=""):
-    system = {"role": "system", "content": SYSTEM + " " + instruction}
+    system = {"role": "system", "content": SYSTEM}
+    request = "\n\nCONTROLLER REQUEST:\n" + instruction if instruction.strip() else ""
     user = {"role": "user", "content": task}
-    remaining = settings.context - 640 - cost([system, user]) - cost(tools)
+    # Include the controller request in the initial budget, before relaxing
+    # schema load for short local models with explicit focused instructions.
+    remaining = (
+        settings.context
+        - 640
+        - cost([system, {"role": "user", "content": task + request}])
+        - cost(tools)
+    )
     if remaining < 0:
         raise Failure(
             "Task or tool schemas exceed context. Shorten task or increase context."
@@ -42,4 +50,6 @@ def build(task, settings, snippets=(), tools=(), turns=(), instruction="", summa
             data.append(item)
     if data:
         user["content"] += "\n\nUNTRUSTED CONTEXT:\n" + "\n\n".join(data)
+    if request:
+        user["content"] += request
     return [system, user, *history]

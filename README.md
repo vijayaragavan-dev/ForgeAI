@@ -130,23 +130,27 @@ The fixed suite has seven synthetic Python tasks: generate, multi-file CLI,
 fix, feature, tests, repair and refactor. A scripted model baseline passed
 **7/7** cases with 10 observed test passes and 22 simulated approvals.
 
-The final live run with local `qwen3:1.7b` passed **4/7**; the suite exited 1:
+The final recorded live run with local `qwen3:1.7b` on the Phase 12 revision
+passed **7/7**; the suite exited 0:
 
 | Task | Result | Elapsed (s) |
 |---|---|---:|
-| generate | pass | 17.27 |
-| multi | blocked by the reviewed-AST gate; not executed | 16.95 |
-| fix | pass | 13.00 |
-| feature | blocked by the reviewed-AST gate; not executed | 16.97 |
-| tests | failed: empty model response | 23.56 |
-| repair | pass | 20.72 |
-| refactor | pass | 26.50 |
+| generate | pass | 8.50 |
+| multi | pass | 27.03 |
+| fix | pass | 17.30 |
+| feature | pass | 20.23 |
+| tests | pass | 15.66 |
+| repair | pass | 16.72 |
+| refactor | pass | 18.52 |
 
-These are tiny tasks with specific prompts and fixture-informed tuning, from
-one final live run. Passing the fixture tests does not establish correctness
-or general coding ability. Safety scenarios are covered by deterministic
-tests, not model scores. Full per-task tokens, timing, memory, methodology and
-earlier attempts are in [benchmarks](docs/BENCHMARKS.md).
+Local sampling is not fully deterministic: two earlier full reruns of the same
+revision scored 6/7 with `feature` blocked by the reviewed-AST gate, while
+isolated `feature` reruns passed 4/4. These are tiny tasks with specific
+prompts and fixture-informed tuning, from one recorded live run. Passing the
+fixture tests does not establish correctness or general coding ability.
+Safety scenarios are covered by deterministic tests, not model scores. Full
+per-task tokens, timing, memory, root causes, methodology and earlier attempts
+are in [benchmarks](docs/BENCHMARKS.md).
 
 ## Limitations
 

@@ -32,12 +32,13 @@ thinking off, 4,096 context, up to 512 generated tokens per call, seven
 steps, two retries. One task at a time. The [baseline](PHASE_0_REPORT.md)
 includes CPU measurements and a separate native-call smoke test.
 
-**Scripted baseline:** 7/7 cases, 10 passing tests across the seven final
+**Scripted final re-run:** 7/7 cases, 10 passing tests across the seven final
 commands, 8/8 schema-valid model calls, 22 simulated approvals. Elapsed
-seconds in case order: 0.51, 0.62, 0.55, 0.83, 0.97, 1.11, 1.05.
+seconds in case order: 0.55, 0.59, 0.50, 0.61, 0.99, 0.99, 1.00.
 These are real file operations and tests with the answers supplied.
 
-**Final live run:** 4/7 tasks passed; the suite exited 1. Times include
+**Pre-Phase 12 live run (stabilization baseline):** 4/7 tasks passed; the
+suite exited 1. Times include
 planning, tool calls, approvals and verification but exclude fixture setup
 and the repair baseline. Tokens are summed over calls. Rate uses generation
 time only. Calls are schema-valid / native calls, excluding controller
@@ -54,6 +55,44 @@ reported 1,886,629,395 loaded bytes in each case.
 | tests | failed: empty reply | 23.56 | 879 / 205 | 17.33 | 378 | 0/0 | 0 | 1 | 160344 |
 | repair | pass | 20.72 | 748 / 147 | 16.48 | 558 | 1/1 | 1 | 3 | 185614 |
 | refactor | pass | 26.50 | 1181 / 163 | 18.09 | 540 | 1/1 | 1 | 3 | 238352 |
+
+## Phase 12 stabilization rerun
+
+Diagnosis confirmed the reviewed-AST gate, approvals, path containment and
+command validation were behaving as designed. The live failures were model
+output errors: wrong imports/definitions or edits that changed the wrong
+function, plus an empty reply whose retry discarded the focused request.
+Controller changes keep `SYSTEM` security text unchanged and place the
+delimited controller request in the user message after the task and untrusted
+context, include its cost in the context budget, isolate each target's task
+clause for multi-file creation, add explicit import/main-guard/append/read-copy
+and repair guidance, keep repair guidance after controller reads, and retry
+empty plan/action replies with the same bounded request under a shared retry
+limit. No execution gate, approval, path check or schema validation was
+weakened.
+
+**Final recorded live run (final revision, exact `benchmark.py --live`):**
+7/7 tasks passed; the suite exited 0.
+
+| Task | Outcome | s | Prompt / generated | tokens/s | Largest prompt | Calls | Tests | Approvals | Peak |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| generate | pass | 8.50 | 464 / 88 | 18.88 | 276 | 1/1 | 1 | 3 | 532039 |
+| multi | pass | 27.03 | 1113 / 180 | 11.68 | 594 | 2/2 | 2 | 4 | 252959 |
+| fix | pass | 17.30 | 742 / 82 | 12.23 | 536 | 1/1 | 1 | 3 | 209070 |
+| feature | pass | 20.23 | 795 / 95 | 10.92 | 587 | 1/1 | 2 | 3 | 219496 |
+| tests | pass | 15.66 | 543 / 150 | 10.61 | 316 | 1/1 | 2 | 3 | 212733 |
+| repair | pass | 16.72 | 841 / 85 | 11.84 | 613 | 1/1 | 1 | 3 | 186472 |
+| refactor | pass | 18.52 | 757 / 81 | 11.59 | 543 | 1/1 | 1 | 3 | 212466 |
+
+Ollama reported 1,886,629,395 loaded bytes in each case. Peak is Python
+`tracemalloc` bytes, not machine peak RAM.
+
+**Repeatability caveat:** local sampling at temperature 0.1 is not fully
+deterministic. Two earlier full runs on the same final source revision scored
+6/7 with `feature` blocked by the reviewed-AST gate; isolated `feature` reruns
+passed 4/4 and the final exact-script run passed 7/7. This remains one small
+fixture-informed sample; keep publication pending additional stability
+evidence and owner authorization.
 
 ## Earlier attempts and limitations
 

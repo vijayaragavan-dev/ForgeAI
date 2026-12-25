@@ -33,6 +33,105 @@ def checked_steps(steps):
     return values
 
 
+def clause_for(task, target, targets):
+    """Isolate the part of a multi-file task that names this target."""
+    if len(targets) < 2:
+        return task
+    first = min(task.find(item) for item in targets)
+    start = task.find(target)
+    ends = [
+        position
+        for item in targets
+        if item != target and (position := task.find(item, start + len(target))) >= 0
+    ]
+    end = min(ends) if ends else len(task)
+    if start == first:
+        start = 0
+    region = re.sub(r"[\s,]+(?:and|then)\s*$", "", task[start:end], flags=re.IGNORECASE)
+    return region.strip()
+
+
+def create_prompt(task, target, targets):
+    if len(targets) == 1:
+        return (
+            f"Create {target} with one write_file call. Write complete valid Python "
+            "exactly as requested."
+        )
+    clause = clause_for(task, target, targets)
+    lines = [
+        f"Create only {target} using exactly one write_file call.",
+        f"Only the part of the user's task for {target} belongs in this file: {clause}.",
+    ]
+    if re.search(r"\bimporting?\b|\bimports?\b", clause, re.IGNORECASE):
+        lines.append(
+            "Import the function from the local file that defines it using that file's "
+            "name without `.py`, never the function name."
+        )
+    lines.append(
+        "Write complete plain minimal Python implementing exactly that part, nothing extra."
+    )
+    rules = ""
+    if re.search(r"\bimporting?\b|\bimports?\b", clause, re.IGNORECASE):
+        rules += (
+            " Write an explicit `from <module> import <name>` import for each imported "
+            "function from the local file that defines it; never use bare "
+            "`import <function>`."
+        )
+    if re.search(r"\bguard\b|__main__", clause, re.IGNORECASE):
+        entry = "main" if re.search(r"\bmain\s*\(", clause) else "the entry"
+        fn = f"`def {entry}():`" if entry == "main" else "the named entry function"
+        call = f"`{entry}()`" if entry == "main" else "that function"
+        rules += (
+            f" Define {fn} containing every statement assigned to it, and put only {call} "
+            "inside `if __name__ == '__main__':`. The guard is a top-level block after the "
+            "function definition, not inside main()."
+        )
+    if rules:
+        lines.append(rules.strip() + " Supply path and complete content, no Markdown.")
+    return "\n".join(lines)
+
+
+def edit_prompt(task, target, targets, *, repair, append, fixword):
+    clause = clause_for(task, target, targets)
+    lines = [
+        (
+            f"Use edit_file on {target} with exactly one call. Supply path, exact old text "
+            "and new replacement only; no line numbers."
+        ),
+        f"Apply only this requirement for {target}: {clause}.",
+        "Keep every other existing function, line and behavior unchanged, exactly as shown.",
+    ]
+    if append:
+        lines.append(
+            "For an append, old must be the final nonempty line of the file copied "
+            "exactly as shown (including indentation); new must repeat that old line "
+            "verbatim, then a blank line, then the complete new function definition with "
+            "its exact name and body."
+        )
+        lines.append(
+            "Use the exact function name and parameter name given in the requirement; "
+            "never name the new function after the verb 'append'."
+        )
+    else:
+        lines.append(
+            "Copy old text from the numbered read_file output without line numbers, "
+            "preserving line breaks."
+        )
+    if repair:
+        lines.append(
+            "For a failing test, use the observed failing inputs and expected result to "
+            "derive the corrected function; check that the corrected code returns the "
+            "expected result on those exact inputs before replying. Never change or weaken "
+            "tests."
+        )
+    elif fixword:
+        lines.append(
+            "Correct the implementation as the task specifies; never change or weaken tests."
+        )
+    lines.append("Supply path and complete content, no Markdown.")
+    return "\n".join(lines)
+
+
 @dataclass
 class Outcome:
     state: str = "IDLE"
@@ -148,10 +247,23 @@ class Agent:
                 raise Blocked("Build requires native tool support.")
             if self.tools.mode in ("plan", "build"):
                 self.transition("PLANNING")
-                response = self.request(
-                    'Propose a short plan including verification. Return only JSON {"steps":["..."]}.',
-                    schema=Plan.model_json_schema(),
+                plan_prompt = (
+                    "Propose a short plan to complete the user's exact task with minimal "
+                    "changes. Preserve existing behavior unless the task asks to change it; "
+                    "for a failing test fix the implementation, not tests. Include "
+                    'verification. Return only JSON {"steps":["..."]}.'
                 )
+                response = self.request(plan_prompt, schema=Plan.model_json_schema())
+                attempts = 0
+                while not response.text.strip() and attempts < self.cfg.retries:
+                    attempts += 1
+                    self.failures["empty"] += 1
+                    self.notify("Empty model response. Retrying the plan request.")
+                    response = self.request(
+                        plan_prompt
+                        + " The previous response was empty. Return only the JSON plan.",
+                        schema=Plan.model_json_schema(),
+                    )
                 try:
                     steps = checked_steps(Plan.model_validate_json(response.text).steps)
                 except ValidationError:
@@ -190,6 +302,15 @@ class Agent:
         self.batch(Reply(calls=[call]), [name])
         return self.report.results[-1]
 
+    def tests_failed(self):
+        last_change = max(
+            (i for i, r in enumerate(self.report.results) if r.path), default=-1
+        )
+        tests = [
+            r for r in self.report.results[last_change + 1 :] if r.name == "run_tests"
+        ]
+        return bool(tests and tests[-1].status == "error")
+
     def loop(self, caps):
         writing = self.tools.mode == "build"
         # Reduce schema load for explicit targets and ordered creations. Never
@@ -223,7 +344,8 @@ class Agent:
         if writing:
             names += list(BUILD)
             instruction = (
-                "BUILD. Use native calls, not prose, to implement the approved plan: "
+                "BUILD. Use native calls, not prose, to implement the approved plan and "
+                "the user's exact task: "
                 + json.dumps(self.report.plan)
                 + ". Use write_file(path,content) for new files. "
                 "Before edit_file(path,old,new) call read_file once. Omit expected to use that file hash. "
@@ -232,14 +354,27 @@ class Agent:
         for _ in range(self.cfg.steps):
             self.transition("EXECUTING")
             previous = self.report.results[-1] if self.report.results else None
-            repair = bool(
-                previous and previous.name == "run_tests" and previous.status == "error"
+            repair = self.tests_failed() or bool(
+                writing
+                and re.search(
+                    r"\b(?:fail(?:s|ed|ing|ure)?|assertion)\b",
+                    self.task,
+                    re.IGNORECASE,
+                )
             )
-            extra = (
-                " Diagnose the test failure. Read and repair the implementation, never weaken tests."
-                if repair
-                else ""
+            fixword = bool(
+                writing
+                and re.search(r"\b(fix|correct|repair)\b", self.task, re.IGNORECASE)
             )
+            append = bool(
+                writing
+                and re.search(r"\b(append|add a|extend)\b", self.task, re.IGNORECASE)
+            )
+            correction = ""
+            if repair:
+                correction = " Diagnose the test failure. Read and repair the implementation, never weaken tests."
+            elif fixword:
+                correction = " Correct the implementation to fix the described failure; never weaken tests."
             offered = names
             next_file = bool(
                 creating
@@ -255,11 +390,8 @@ class Agent:
                 and not self.tools.repo.path(target, missing=True).exists()
             ):
                 offered = ["write_file"]
-                reply = self.request(
-                    f"Create {target} now using write_file. Supply path and complete content, no Markdown. Approved plan: "
-                    + json.dumps(self.report.plan),
-                    offered,
-                )
+                prompt = create_prompt(self.task, target, targets)
+                reply = self.request(prompt, offered)
             elif focused and (
                 previous is None or (repair and previous.exit_code is not None)
             ):
@@ -267,16 +399,15 @@ class Agent:
                 continue
             elif focused and previous.name == "read_file" and previous.status == "ok":
                 offered = ["edit_file"]
-                hint = (
-                    " For an append, match the final nonempty line including indentation. Copy that line verbatim into new, then add a newline and the new definition. Keep all existing functions."
-                    if re.search(r"\b(append|add a|extend)\b", self.task, re.IGNORECASE)
-                    else ""
+                prompt = edit_prompt(
+                    self.task,
+                    target,
+                    targets,
+                    repair=repair,
+                    append=append,
+                    fixword=fixword,
                 )
-                reply = self.request(
-                    f"Use edit_file on {target}. Supply path, exact old text and new replacement only. No line numbers.{hint} Approved plan: "
-                    + json.dumps(self.report.plan),
-                    offered,
-                )
+                reply = self.request(prompt, offered)
             elif focused and previous.path == target:
                 self.notify(
                     "Controller: verify the requested file with discovered tests."
@@ -285,22 +416,22 @@ class Agent:
                     break
                 continue
             else:
-                reply = self.request(instruction + extra, names)
+                prompt = instruction + correction
+                reply = self.request(prompt, names)
             self.report.text = reply.text
-            if not reply.calls and (
-                not reply.text.strip()
-                and self.cfg.retries
-                and self.failures["empty"] == 0
+            while (
+                not reply.calls
+                and not reply.text.strip()
+                and self.failures["empty"] < self.cfg.retries
             ):
                 # No calls were returned; no side effect can be replayed here.
                 self.failures["empty"] += 1
                 self.notify(
-                    "Empty model response. Retrying once with a shorter prompt."
+                    "Empty model response. Retrying with the same bounded request."
                 )
                 reply = self.request(
-                    f"Call {offered[0]} for {target} now. Make the smallest code correction that satisfies the request."
-                    if focused and len(offered) == 1
-                    else instruction,
+                    prompt
+                    + " The previous response was empty. Return the native tool call now; do not return blank text.",
                     offered,
                 )
                 self.report.text = reply.text

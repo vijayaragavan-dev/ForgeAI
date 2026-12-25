@@ -25,6 +25,12 @@ pending.
   read-only Git status/diff.
 - Bounded Ask, Plan and Build orchestration, test discovery, failure-fed repair
   and evidence-based final reporting without test modification or replay.
+- Phase 12 stabilization: controller requests travel in the user message with
+  explicit budget accounting, per-target task clauses for multi-file creation,
+  focused import/main-guard/append/read-copy/repair guidance, persisted repair
+  state across verification reads, and bounded retries that preserve the full
+  request for empty plan and action replies. Reviewed-AST and approval gates
+  are unchanged.
 - Workspace-scoped SQLite session history outside the repository, event
   records, undo snapshots, interrupted-session reconciliation, retention and
   explicit per-session removal.
@@ -40,14 +46,16 @@ pending.
 
 - `uv sync --locked`, `uv lock --check` and `uv pip check`: 32 packages
   compatible.
-- Offline suite: 83 passed, 86.57% coverage against the 80% gate; Ruff lint and
+- Offline suite: 91 passed, 87.78% coverage against the 80% gate; Ruff lint and
   format checks passed.
 - Scripted benchmark: 7/7 tasks, 10 test passes, 8/8 valid calls, 22 simulated
   approvals.
 - Live benchmark with local `qwen3:1.7b`, Windows CPU, Ollama 0.40.19:
-  4/7 tasks passed (generate, fix, repair, refactor); suite exited 1 because
-  multi and feature failed the reviewed-AST gate and tests returned an empty
-  response. See [benchmarks](docs/BENCHMARKS.md).
+  final recorded run passed 7/7 (suite exited 0). The pre-Phase 12 baseline
+  passed 4/7; two earlier full reruns of the final revision scored 6/7 with
+  `feature` blocked by the reviewed-AST gate, while isolated `feature` reruns
+  passed 4/4. Local sampling variance is documented in
+  [benchmarks](docs/BENCHMARKS.md).
 - `scripts/verify_release.py --live` inspected artifact hashes and exact
   contents, installed the wheel offline with `--no-deps` into a clean external
   target using 31 version-verified locked dependencies, ran isolated CLI,

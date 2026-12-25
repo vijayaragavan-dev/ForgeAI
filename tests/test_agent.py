@@ -1,7 +1,7 @@
 import pytest
 from conftest import request
 
-from forgeai.agent import Agent
+from forgeai.agent import Agent, clause_for, create_prompt, edit_prompt
 from forgeai.model import Reply
 
 PLAN = '{"steps":["Implement","Test"]}'
@@ -159,3 +159,176 @@ def test_protect_failing_tests(fresh):
     outcome = Agent(fake, fresh).run("resolve the failure")
     assert outcome.code == 4 and "separate task" in outcome.reason
     assert not (fresh.repo.root / "test_new.py").exists()
+
+
+def test_focused_prompts_are_task_authoritative():
+    task = (
+        "Create alpha.py defining f(x) returning x and beta.py importing f, "
+        "with main() printing f(1) and a main guard."
+    )
+    targets = ["alpha.py", "beta.py"]
+    assert clause_for(task, "alpha.py", targets) == (
+        "Create alpha.py defining f(x) returning x"
+    )
+    assert clause_for(task, "beta.py", targets) == (
+        "beta.py importing f, with main() printing f(1) and a main guard."
+    )
+    first = create_prompt(task, "alpha.py", targets)
+    second = create_prompt(task, "beta.py", targets)
+    assert "exactly one write_file call" in first and "main guard" not in first
+    assert "from <module> import <name>" in second and "def main():" in second
+    assert "using that file's name without `.py`, never the function name" in second
+    assert "top-level block after the function definition" in second
+    assert create_prompt("Create only.py.", "only.py", ["only.py"]) == (
+        "Create only.py with one write_file call. Write complete valid Python "
+        "exactly as requested."
+    )
+    edit = edit_prompt(
+        "Update alpha.py: keep f and append g(n) returning n.",
+        "alpha.py",
+        ["alpha.py"],
+        repair=False,
+        append=True,
+        fixword=False,
+    )
+    assert "verb 'append'" in edit and "failing test" not in edit
+    repair = edit_prompt(
+        "Fix the failing test in alpha.py. Observed assertion failure: returned 2.",
+        "alpha.py",
+        ["alpha.py"],
+        repair=True,
+        append=False,
+        fixword=True,
+    )
+    assert "observed failing inputs and expected result" in repair
+    assert "Never change or weaken tests" in repair
+
+
+def test_focused_edit_uses_task_prompt_not_plan(fresh):
+    root = fresh.repo.root
+    (root / "calc.py").write_text("def add(a, b):\n    return a + b\n")
+    (root / "test_basic.py").write_text(
+        "import unittest\nfrom calc import add, double\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_values(self):\n"
+        "        self.assertEqual(add(2, 3), 5)\n"
+        "        self.assertEqual(double(3), 6)\n"
+    )
+    fake = Fake(
+        '{"steps":["Wrong plan: multiply","Test"]}',
+        request(
+            "edit_file",
+            "2",
+            path="calc.py",
+            old="def add(a, b):\n    return a + b",
+            new="def add(a, b):\n    return a + b\n\ndef double(n):\n    return n * 2",
+        ),
+    )
+    result = Agent(fake, fresh).run(
+        "Update calc.py: keep add and append double(n) returning n * 2."
+    )
+    assert result.code == 0
+    prompt = fake.messages[1][1]["content"]
+    assert "Apply only this requirement for calc.py: Update calc.py: keep add" in prompt
+    assert "Wrong plan" not in prompt and '"steps"' not in prompt
+    assert "CONTROLLER REQUEST" not in fake.messages[1][0]["content"]
+    assert prompt.index("UNTRUSTED CONTEXT:") < prompt.index("CONTROLLER REQUEST:")
+
+
+def test_repair_prompt_carries_observed_failure(fresh):
+    root = fresh.repo.root
+    (root / "calc.py").write_text("def add(a, b):\n    return a - b\n")
+    (root / "test_basic.py").write_text(
+        "import unittest\nfrom calc import add\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_sum(self):\n"
+        "        self.assertEqual(add(17, -8), 9)\n"
+    )
+    fake = Fake(
+        PLAN,
+        request(
+            "edit_file", "2", path="calc.py", old="return a - b", new="return a + b"
+        ),
+    )
+    result = Agent(fake, fresh).run(
+        "Fix the failing test in calc.py by correcting add. Do not change tests. "
+        "Observed assertion failure: add(17,-8) returned 25 rather than 9."
+    )
+    assert result.code == 0
+    prompt = fake.messages[1][1]["content"]
+    assert "observed failing inputs and expected result" in prompt
+    assert "add(17,-8) returned 25 rather than 9" in prompt
+    assert "Never change or weaken tests" in prompt
+
+
+def test_failed_tests_keep_repair_guidance_after_read(fresh):
+    root = fresh.repo.root
+    (root / "calc.py").write_text("def add(a, b):\n    return a - b\n")
+    (root / "test_basic.py").write_text(
+        "import unittest\nfrom calc import add\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_sum(self):\n"
+        "        self.assertEqual(add(2, 3), 5)\n"
+    )
+    fake = Fake(
+        PLAN,
+        request(
+            "edit_file",
+            "2",
+            path="calc.py",
+            old="return a - b",
+            new="return a - b + 0",
+        ),
+        request(
+            "edit_file",
+            "3",
+            path="calc.py",
+            old="return a - b + 0",
+            new="return a + b",
+        ),
+    )
+    result = Agent(fake, fresh).run("Change calc.py so tests pass.")
+    assert result.code == 0 and result.results[-1].tests_passed == 1
+    assert any(r.name == "run_tests" and r.status == "error" for r in result.results)
+    repaired = fake.messages[2][1]["content"]
+    assert "For a failing test, use the observed failing inputs" in repaired
+    assert "Never change or weaken tests" in repaired
+
+
+def test_empty_response_retries_same_bounded_request(fresh):
+    root = fresh.repo.root
+    (root / "test_ok.py").write_text(
+        "import unittest\nimport ok\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_answer(self):\n"
+        "        self.assertEqual(ok.answer, 4)\n"
+    )
+    fake = Fake(
+        PLAN,
+        "",
+        request("write_file", "2", path="ok.py", content="answer=4"),
+    )
+    result = Agent(fake, fresh).run("Create ok.py with answer 4.")
+    assert result.code == 0
+    assert len(fake.messages) == 3
+    first = fake.messages[1][1]["content"]
+    second = fake.messages[2][1]["content"]
+    assert "Create ok.py with one write_file call." in first
+    assert second.startswith(first)
+    assert "The previous response was empty. Return the native tool call now" in second
+
+
+def test_empty_response_retry_budget_bounded(fresh):
+    fake = Fake(PLAN, "", "", "")
+    result = Agent(fake, fresh).run("Create ok.py with answer 4.")
+    assert result.code == 1 and result.reason == "Empty response."
+    assert len(fake.messages) == 4
+    assert not list(fresh.repo.root.iterdir())
+
+
+def test_empty_plan_retry_budget_bounded(fresh):
+    fresh.mode = "plan"
+    fake = Fake("", "", "")
+    result = Agent(fake, fresh).run("think")
+    assert result.code == 1 and "Invalid plan response" in result.reason
+    assert len(fake.messages) == 3
