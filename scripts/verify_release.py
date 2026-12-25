@@ -179,6 +179,9 @@ def smoke(wheel, live):
             for p in lock["package"]
             if "registry" in p["source"]
         }
+        # uv.lock declares colorama only for sys_platform == 'win32' (pytest/typer).
+        if sys.platform != "win32":
+            locked.pop("colorama", None)
         for name, version in locked.items():
             try:
                 installed = importlib.metadata.version(name)
