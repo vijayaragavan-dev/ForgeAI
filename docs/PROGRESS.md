@@ -3,8 +3,8 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current:** Phase 7 complete; next finish terminal interactions and approvals.
-Pending: 8–11. Prior gate: `b3a8f54`.
+**Current:** Phase 8 complete; next run benchmarks and harden observed failures.
+Pending: 9–11. Prior gate: `464390b`.
 
 | Phase | Changes and actual evidence |
 |---|---|
@@ -16,6 +16,7 @@ Pending: 8–11. Prior gate: `b3a8f54`.
 | 5 | Added agent, CLI wiring and scripted tests. 58 tests passed; approved fixture wrote code and ran a real unittest. Live Qwen3 Ask read 43 from a synthetic file. |
 | 6 | Agent/tools: detect unittest or pytest, propose verification, feed failure evidence back and check final file hashes. 60 tests passed including real failing pytest → scripted edit → passing pytest → rollback. Live coding evaluated separately in Phase 9. |
 | 7 | storage/agent/cli plus test_storage: 63 tests passed. Outside-repo schema v1, single-writer lock, transactional events, interrupted reconciliation, retention, confirmed deletion, resume into fresh Ask without replay. |
+| 8 | cli/test_cli interactive modes, model selection, session review, undo, no-color, interrupt paths. 66 tests passed (86% coverage); installed CLI denied non-TTY Build with exit 4. |
 
 ## Open decisions and limits
 
