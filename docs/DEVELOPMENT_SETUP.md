@@ -9,9 +9,11 @@ internet access and disk space.
 ## 1. Tools
 
 Use a 64-bit terminal, Git, stable uv, 64-bit CPython 3.12 and a stable Ollama
-release with local-only mode. Windows 11 x64 is verified. The Python layout is
-portable; other operating systems have not yet been tested here.
-OpenCode is the development interface. GitHub CLI is optional.
+release with local-only mode. Windows 11 x64 has local live verification; the
+hosted CI workflow runs offline checks on Windows, Linux and macOS (check
+Actions for current results), while Linux/macOS live Ollama setup has not been
+verified. The Python layout is portable. OpenCode is the development
+interface. GitHub CLI is optional.
 
 Reuse compatible installations. Check `git --version`, `uv --version`,
 `uv python list --only-installed`, `ollama --version` and your OpenCode
@@ -91,7 +93,7 @@ the model IDs in the report because tags can change. The original
 [`qwen2.5-coder:3b`](https://ollama.com/library/qwen2.5-coder:3b) evaluation
 requires the **Qwen Research License**, limited to noncommercial research or
 evaluation. It is not required for general development. Do not bundle models
-or assume that their licenses match the proposed application license.
+or assume that their licenses match ForgeAI's MIT license or each other.
 
 ## 4. Verification
 

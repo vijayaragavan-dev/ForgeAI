@@ -5,11 +5,12 @@ should keep it small, inspectable and useful without paid services, API keys,
 hosted inference or automatic downloads.
 
 The official repository is
-`https://github.com/vijayaragavan-dev/ForgeAI`; it is currently public but
-empty, and the license is not finalized. MIT is proposed for original code
-pending owner confirmation; a `LICENSE` file will be added only after that
-decision. Do not submit proprietary or unauthorized code, and confirm
-licensing before any external contribution is merged.
+`https://github.com/vijayaragavan-dev/ForgeAI`. ForgeAI's original code is
+released under the [MIT License](LICENSE); third-party dependencies retain
+their own licenses (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+There is no tagged release or PyPI package yet. Do not submit proprietary or
+unauthorized code, and keep model weights, private files and secrets out of
+commits and artifacts.
 
 ## Set up a checkout
 
@@ -73,6 +74,7 @@ version-verified locked dependencies from the current environment.
   risk in the pull request or change note.
 - Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md),
   not in a public issue with exploit details or secrets.
-- CI (once authorized content is pushed to the verified public repository) runs
-  offline checks on Windows, Linux and macOS with pinned actions and read-only
-  permissions. Hosted CI has not yet run for this local candidate.
+- CI runs offline checks and a clean tool-install smoke test on Windows, Linux
+  and macOS with pinned actions and read-only permissions. Check the Actions
+  tab for the latest actual results; live Ollama inference is verified only on
+  Windows.

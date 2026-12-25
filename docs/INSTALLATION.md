@@ -1,23 +1,31 @@
 # Install and run ForgeAI 0.1.0 locally
 
-Experimental, tested on Windows 11 x64 with Python 3.12. Linux and macOS are
-CI targets; hosted results are pending. The official public GitHub repository
-`vijayaragavan-dev/ForgeAI` exists but is empty, and no package has been
-published or reserved on PyPI by this project.
+Experimental, tested on Windows 11 x64 with Python 3.12. Hosted CI runs
+offline checks on Windows, Linux and macOS; live Ollama inference is verified
+only on Windows. The source is published at
+[`vijayaragavan-dev/ForgeAI`](https://github.com/vijayaragavan-dev/ForgeAI);
+there is no tagged release or PyPI package yet. See the
+[installation guide](INSTALLATION.md) for verified local wheel and source
+checkout steps.
 
-## Use a wheel
+## From a source checkout
 
-Use a trusted copy of the wheel, [uv](https://docs.astral.sh/uv/getting-started/installation/)
-and a 64-bit Python 3.12 interpreter. A tool installation is for end users.
-In an existing development checkout use `uv run forgeai` instead; see
-[development setup](DEVELOPMENT_SETUP.md). To build a wheel from a trusted
-checkout run `uv build` there first. From the directory containing `dist`:
+Clone the official repository and build the local wheel (verified on Windows;
+hosted CI builds and smoke-tests it on Windows, Linux and macOS):
 
 ```sh
+git clone https://github.com/vijayaragavan-dev/ForgeAI.git
+cd ForgeAI
+uv sync --locked
+uv build
 uv tool install --python 3.12 ./dist/forgeai-0.1.0-py3-none-any.whl
 forgeai --version
 forgeai --help
 ```
+
+For development, use `uv run forgeai --help` instead. To install the wheel
+without cloning first, use a trusted copy of `dist/` and the same commands.
+The rest of this guide assumes the `forgeai` command is on your PATH.
 
 Check that the tool executable directory reported by uv is on your PATH.
 Use `uv tool list` to check for conflicting installations. Installing a wheel
@@ -109,6 +117,15 @@ The last command uninstalls the tool; run it only when removing the tool.
 Review and forget unwanted sessions before uninstall. The command does not
 remove projects, user state, Ollama or shared weights. Do not remove an
 entire application directory that may also hold development or private data.
+
+## License and model terms
+
+ForgeAI's original code is licensed under the [MIT License](../LICENSE),
+Copyright (c) 2026 Vijayaragavan. Third-party Python dependencies retain their
+own licenses; see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). Ollama,
+Python, uv, Git and model weights are separate installations and are not
+distributed with ForgeAI. Inspect the exact model tag and license before
+downloading weights.
 
 ## Troubleshooting
 

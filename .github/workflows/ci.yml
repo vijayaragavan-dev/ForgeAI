@@ -34,4 +34,4 @@ jobs:
       - run: uv run --locked pytest -q --cov=forgeai --cov-fail-under=80
       - run: uv run --locked python scripts/benchmark.py
       - run: uv build
-      - run: uv run --locked python scripts/verify_release.py
+      - run: uv run --locked python scripts/verify_release.py --tool-install

@@ -1,20 +1,35 @@
 # ForgeAI
 
-ForgeAI is an **experimental terminal coding agent for small Python projects**.
-It reads a selected workspace, proposes a plan, previews edits, runs approved
-tests and can attempt a bounded repair. Inference uses a local Ollama server
-on `127.0.0.1:11434`; there is no API key, account, subscription, hosted
-fallback or telemetry.
+> **Experimental preview (0.1.0).** ForgeAI is a local-first, permissioned
+> terminal coding agent for small Python and text projects. Original code is
+> MIT licensed. The source is published on
+> [GitHub](https://github.com/vijayaragavan-dev/ForgeAI); there is no tagged
+> release, GitHub release or PyPI package yet.
 
-> **Release status: 0.1.0 local pre-release.** Phase 13 release-readiness
-> validation completed on Windows 11 x64 with Python 3.12.16 and Ollama
-> 0.40.19: three additional independent full live suites passed 7/7 each. The
-> official public GitHub repository exists but is empty; Linux and macOS jobs
-> are configured but have not run, and online package-index installation,
-> public release and the final original-code license are pending. No model
-> weights are distributed.
+ForgeAI reads a selected workspace, proposes a plan, previews edits, runs
+approved tests and can attempt a bounded repair. Inference uses a local Ollama
+server on `127.0.0.1:11434`; there is no API key, account, subscription,
+hosted fallback or telemetry.
 
-## What works
+## Status
+
+ForgeAI is an experimental preview, not production-ready software. Local
+validation on Windows 11 x64 with Python 3.12.16 and Ollama 0.40.19 includes:
+
+- 91 passing offline tests with 87.78% measured coverage (80% gate), plus Ruff
+  lint and format checks.
+- A scripted seven-task benchmark passing 7/7 and repeated live suites with
+  local `qwen3:1.7b` passing 7/7 each.
+- A built wheel and source archive verified for exact tracked contents,
+  license metadata, clean offline wheel installation and isolated CLI startup.
+- An isolated clean `uv tool install` and uninstall of the local wheel.
+
+A hosted GitHub Actions workflow runs offline checks and a clean tool-install
+smoke test on Windows, Linux and macOS. Actual results are in the repository's
+Actions tab; live Ollama inference has been verified only on Windows so far.
+See [benchmarks](docs/BENCHMARKS.md) for results, variance and limits.
+
+## Features
 
 - **Ask and Plan are read-only.** Ask combines bounded, ignore-aware workspace
   context with optional read tools. Plan proposes steps without editing.
@@ -43,89 +58,157 @@ fallback or telemetry.
   `/exit`. Plain input works with `--no-color` and in non-TTY sessions; modes
   with side effects are denied without a terminal.
 
-## Quick start
+## Architecture
 
-Requirements: 64-bit Python 3.12, [uv](https://docs.astral.sh/uv/getting-started/installation/),
-Git and a local [Ollama](https://ollama.com/download) server. No paid software
-or service is required. Model and dependency downloads need internet access.
+ForgeAI is one Python process using a flat, inspectable package and a separate
+local Ollama process. The model never calls tools directly.
 
-From a trusted checkout, build and install the wheel:
+```text
+CLI / interactive session
+  -> Agent controller (modes, step/retry/context budgets, cancellation)
+     -> bounded workspace context (ignore-aware, relative paths)
+     -> local Ollama adapter (127.0.0.1:11434, native tool calls)
+     -> policy and strict tool registry
+        -> read/list/search, hash-checked atomic edits and checkpoints
+        -> bounded Python, unittest/pytest and Ruff commands
+        -> read-only Git status/diff
+     -> SQLite session history, undo snapshots and evidence report
+```
+
+Key modules in `src/forgeai/`: `cli.py` (terminal entry point), `agent.py`
+(controller and verification), `model.py` (loopback Ollama adapter),
+`workspace.py` and `context.py` (bounded context), `tools.py`, `changes.py` and
+`terminal.py` (validated tools and process limits), and `config.py`/`storage.py`
+(settings, SQLite sessions and checkpoints). The threat boundaries and design
+contract are in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Requirements and models
+
+- 64-bit Python 3.12, [uv](https://docs.astral.sh/uv/getting-started/installation/)
+  and Git. The Python layout is portable; toolchains are installed separately.
+- A local [Ollama](https://ollama.com/download) server bound to
+  `http://127.0.0.1:11434` with cloud access disabled. ForgeAI requires the
+  server's `/api/status` to report `cloud.disabled=true`.
+- A compatible local model. The tested model is
+  [`qwen3:1.7b`](https://ollama.com/library/qwen3:1.7b) Q4_K_M (about 1.36 GB
+  download and 1.89 GB loaded bytes on the test host). The tested variant was
+  Apache-2.0; verify the exact installed tag and license. Model weights are not
+  included in this repository or its distributions.
+- Build requires a model that advertises native tool support. Chat-only models
+  can be used for read-only chat; other native-capable tags are not validated.
+
+The benchmark host was Windows 11 x64 with an Intel Core i7-1265U, 32 GiB RAM
+and CPU inference only. Plan for roughly 2 GB of model storage and loaded
+memory on top of Ollama, Python and the operating system. GPU inference,
+lower-memory hosts and other operating systems were not measured for live
+inference. No paid software, service, account or API key is required; initial
+package and model downloads need internet access and disk space.
+
+## Installation
+
+No package has been published on PyPI. Do not expect `pip install forgeai` or
+`uv tool install forgeai` to work yet. See
+[installation](docs/INSTALLATION.md) for full setup, upgrade, uninstall and
+troubleshooting instructions.
+
+From a trusted source checkout on Windows (verified locally):
 
 ```sh
+git clone https://github.com/vijayaragavan-dev/ForgeAI.git
+cd ForgeAI
+uv sync --locked
 uv build
 uv tool install --python 3.12 ./dist/forgeai-0.1.0-py3-none-any.whl
 forgeai --version
+```
+
+For an existing checkout used for development, run `uv run forgeai --help`
+instead of installing globally. The isolated `uv tool install` path resolves
+runtime dependencies from the package index; the CI workflow also exercises a
+clean tool install in temporary directories.
+
+Start Ollama locally with cloud disabled and the tested model already
+installed. For a dedicated PowerShell terminal:
+
+```powershell
+$env:OLLAMA_NO_CLOUD = '1'
+$env:OLLAMA_HOST = '127.0.0.1:11434'
+ollama serve
+```
+
+In a second terminal, check readiness:
+
+```sh
+forgeai models
 forgeai setup
 forgeai doctor --json
 ```
 
-Start Ollama locally with cloud disabled and a compatible model already
-installed. `qwen3:1.7b` is the tested model (about 1.36 GB, Apache-2.0 for the
-tested variant; check the current tag and license). An optional guided
-download, **only** `qwen3:1.7b`, is offered by `forgeai setup --download` after
-a size/license confirmation; it was mock-tested, not run live here.
+An optional guided download (`forgeai setup --download`) offers only
+`qwen3:1.7b`, after explaining size and license and asking for confirmation.
+That download path was mock-tested only, not run live in validation. Check
+[installation](docs/INSTALLATION.md) before using another model tag.
 
-Change to a small project and try:
+## Usage
+
+Modes are explicit and never retroactive:
+
+| Mode | Access | Approval behaviour |
+|---|---|---|
+| **Ask** | Workspace context and read-only tools | Never writes files or runs shell commands |
+| **Plan** | Read-only inspection and an editable plan | Plan approval grants no edit or command permission |
+| **Build** | Approved plan plus validated edit/command tools | Requires a real terminal and approval for each exact action |
+
+Examples:
 
 ```sh
 forgeai run "Explain how the tests exercise the calculator"
 forgeai run "Plan a fix for subtraction in add" --mode plan
 forgeai
+forgeai sessions
+forgeai resume SESSION_ID
+forgeai undo CHECKPOINT_ID
+forgeai forget SESSION_ID
+forgeai config
 ```
 
 In the interactive prompt, use `/build Fix calculation.py: replace a - b with
 a + b`. Review the plan and each diff or command, and type `yes` only for the
-action you intend. Plan approval grants no write or command permission.
-
-Detailed setup, configuration, upgrade, uninstall and troubleshooting steps
-are in [installation](docs/INSTALLATION.md) and
-[development setup](docs/DEVELOPMENT_SETUP.md).
-
-## Hardware and models
-
-The benchmark host was a 64-bit Windows 11 machine with an Intel Core i7-1265U
-and 32 GiB RAM, using CPU inference only, Python 3.12.16, Ollama 0.40.19,
-`qwen3:1.7b` Q4_K_M, temperature 0.1, a 4,096-token context and one request at
-a time. Ollama reported about 1.89 GB of loaded model bytes; Python peak
-tracking is in the benchmark report. No GPU was required or tested, and peak
-machine RAM and lower-memory hosts were not measured.
-
-Plan for roughly 2 GB of model storage/loaded memory on top of Ollama, Python
-and the operating system. Small quantized models are intended for ordinary
-developer laptops; larger models or longer contexts need correspondingly more
-memory. Across the recorded live runs on the test host, generation ranged from
-about 5.0 to 19.0 tokens per second and individual tasks took about 8.5 to 48
-seconds including tools and verification. These are small samples with local
-host timing variation, not general performance claims.
-
-The model must be installed locally and advertise native tool support for
-Build. Chat-only models can be used for read-only chat. Other tags may have
-different licenses and behaviour; nothing is downloaded automatically.
+action you intend. Non-TTY Build requests are denied with exit code 4. Exit
+codes: `0` completed, `1` task incomplete or execution/history failure, `2`
+invalid arguments/configuration, `3` unavailable dependency or local server,
+`4` blocked/denied, `130` interrupted.
 
 ## Permissions, safety and privacy
 
-- Inference is pinned to `http://127.0.0.1:11434`. Before starting an
-  interactive session, setup/use requires the local server to report its
-  cloud feature disabled; set `OLLAMA_NO_CLOUD=1` in the server's environment.
-  No source, prompt or secret is sent to a hosted service by ForgeAI.
-- Ask and Plan do not expose write or command tools. Build uses exact,
-  hash-bound approvals for each action; project configuration cannot grant
-  permissions, redirect inference or weaken limits.
-- **Approved commands run with your user privileges and are not sandboxed.**
-  Tests and generated code can read, modify or transmit anything your account
-  can reach. Review the workspace, command and test output before approving;
-  do not run untrusted code or secrets on the same account without isolation.
-- Path, link, Windows device-name, size and secret checks are defensive but
-  heuristic. They do not isolate external processes racing a file operation,
-  and cannot recognise every secret format. Keep credentials out of prompts
-  and workspace files.
-- Local history contains prompts, source excerpts, model text, paths and undo
-  data in unencrypted SQLite. It is retained in the user data directory, with
-  user-controlled retention (default 30 days for settled sessions) and
-  explicit `forget`. `/clear` only clears in-memory prompt context. Network
-  access for approved commands is not blocked.
-
-See the [threat boundaries and design](docs/DESIGN.md) for details.
+- **Local inference only.** The Ollama endpoint is pinned to
+  `http://127.0.0.1:11434`; cloud status must be disabled. Project settings
+  cannot redirect inference, grant permissions or relax security limits.
+- **Exact approvals.** Ask and Plan cannot write or execute commands. Build
+  requires an approved plan and an explicit approval bound to each exact path,
+  diff or command. Changing an action requires new approval.
+- **Files stay bounded.** Path containment, link checks, Windows device-name
+  checks, ignore rules, secret/binary exclusions, size limits and content
+  hashes are enforced before reads and edits. Approved commands are limited to
+  reviewed Python, unittest/pytest and Ruff invocations with bounded output,
+  timeouts and temporary files. Git status/diff are read-only.
+- **No sandbox.** Approved commands and tests run with your user privileges
+  and can access anything your account can reach, including files outside the
+  workspace and the network. Review the workspace, command and output before
+  approving; do not run untrusted code or secrets on the same account without
+  isolation.
+- **Heuristic screening.** Path and secret checks are defensive but cannot
+  recognise every secret format or stop external processes racing an operation.
+  Keep credentials out of prompts, workspace files and logs.
+- **Local history is not encrypted.** SQLite sessions and undo snapshots live
+  in the per-user data directory and can contain prompts, source excerpts,
+  model text and paths. Retention is user-controlled (default 30 days for
+  settled sessions); `/clear` clears only in-memory prompt context. Use
+  `forgeai forget SESSION_ID` to remove one session and its undo data.
+- **No telemetry.** ForgeAI does not send analytics or source to a hosted
+  service. The separate Ollama server, Git, Python and approved commands are
+  outside ForgeAI's trust boundary; see [SECURITY.md](SECURITY.md) and
+  [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Benchmarks
 
@@ -134,10 +217,10 @@ fix, feature, tests, repair and refactor. The Phase 13 scripted baseline passed
 **7/7** cases with 10 observed test passes, 8/8 valid calls and 22 simulated
 approvals.
 
-Three additional independent full live suites with local `qwen3:1.7b` on the
-same Phase 12 revision (`959aa0c`) each passed **7/7** on 2026-12-26: 21/21
-case runs, 24/24 schema-valid model calls, 66 approvals and 30 observed test
-passes, with no error events:
+Three additional independent full live suites with local `qwen3:1.7b` on
+revision `959aa0c` each passed **7/7** on 2026-12-26: 21/21 case runs, 24/24
+schema-valid model calls, 66 approvals and 30 observed test passes, with no
+error events:
 
 | Task | Result (3 runs) | Elapsed range (s) |
 |---|---|---:|
@@ -149,50 +232,50 @@ passes, with no error events:
 | repair | 3/3 pass | 23.72–33.44 |
 | refactor | 3/3 pass | 19.67–29.36 |
 
-Together with the Phase 12 final run, the same revision has four consecutive
+Together with the Phase 12 final run, revision `959aa0c` has four consecutive
 full-suite passes. Local sampling is still not fully deterministic: two earlier
-Phase 12 reruns of this revision scored 6/7 with `feature` blocked by the
+Phase 12 reruns of that revision scored 6/7 with `feature` blocked by the
 reviewed-AST gate, while isolated `feature` reruns passed 4/4. Generation speed
 also varied between runs (5.04–9.73 tokens/s in Phase 13 versus 10.61–18.88 in
-the Phase 12 final run). These are tiny tasks with specific prompts and
-fixture-informed tuning; passing the fixture tests does not establish general
-correctness or coding ability. Safety scenarios are covered by deterministic
-tests, not model scores. Full per-task tokens, timing, memory, root causes,
-methodology and earlier attempts are in [benchmarks](docs/BENCHMARKS.md).
+the Phase 12 final run). Application source has not changed since `959aa0c`;
+Phase 14 changed packaging, licensing, CI and documentation only and did not
+rerun live benchmarks. This is a tiny, fixture-informed sample and does not
+establish general coding ability. Full per-task tokens, timing, memory,
+methodology and earlier attempts are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 ## Limitations
 
-- Experimental support is limited to small Python and text projects. Treat
-  larger multi-file changes and unattended repair as unsupported.
-- Windows 11 x64 / Python 3.12 is the only locally verified platform. Linux
-  and macOS CI jobs are defined but unexecuted. The offline release verifier
-  installs the wheel with `--no-deps` into a clean external target and supplies
-  version-matched locked dependencies from the existing environment; an
-  online `uv tool install` resolution was not exercised.
-- No code-execution, filesystem or network sandbox. No built-in rollback for
-  arbitrary command side effects, only previewed file checkpoints.
-- No automatic dependency installation, Git commit/push, deployment, plugin
-  system, model training, hosted inference or multi-agent orchestration.
-- History is local and unencrypted; secret screening is heuristic. Git diff
-  support is deliberately read-only and limited to ordinary repositories.
-- Optional guided model download, Linux/macOS installs and hosted CI are not
-  live-verified. Model tags and third-party licenses can change independently
-  of this project.
-- The original-code license and package publication await owner
-  confirmation (MIT is proposed). The official public GitHub repository
-  `vijayaragavan-dev/ForgeAI` exists but is empty: no push, commits, branches,
-  tags, GitHub release or hosted CI run exists, and no PyPI publication has
-  been made.
+- Experimental scope is small Python projects and text files. Larger
+  multi-file changes and unattended repair are unsupported; passing fixture
+  tests is not a general accuracy claim.
+- Windows 11 x64 / Python 3.12 is the only locally verified platform for live
+  inference. Hosted CI verifies offline tests and builds on Windows, Linux and
+  macOS; live Ollama inference on Linux and macOS remains unverified.
+- No code-execution, filesystem or network sandbox. Approved commands can
+  have side effects beyond checkpoints; rollback covers only previewed file
+  edits.
+- No automatic dependency installation, automatic Git commit/push, deployment,
+  plugin system, model training, hosted inference or multi-agent orchestration.
+- Local history is unencrypted and secret screening is heuristic.
+- No GitHub release, release tag or PyPI package exists yet; published
+  package-index installation (`uv tool install forgeai`, `pipx`) and the
+  optional guided model download remain untested live.
+- Third-party dependencies, Ollama, and model weights have their own licenses
+  and are not bundled. Check [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+  and the exact model tag before use.
 
-## Development, security and license
+## Contributing
 
-See [contributing](CONTRIBUTING.md) for the offline test, lint, build and
-release-verification workflow, [security](SECURITY.md) for private reporting
-and scope, [installation](docs/INSTALLATION.md) for users,
-[design](docs/DESIGN.md) and [benchmarks](docs/BENCHMARKS.md). Changes are
-recorded in the [changelog](CHANGELOG.md).
+Contributions should stay small, offline-testable and within the local-first,
+permissioned scope. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, test
+commands, security rules and pull-request expectations. Report security issues
+privately as described in [SECURITY.md](SECURITY.md), never in a public issue
+with exploit details or secrets.
 
-MIT is proposed for ForgeAI's original code and requires owner confirmation
-before a `LICENSE` file is added. Third-party dependencies retain their own
-licenses; see [third-party notices](THIRD_PARTY_NOTICES.md). Ollama, Python,
-uv and model weights are installed separately and are not bundled.
+## License
+
+ForgeAI's original code is released under the [MIT License](LICENSE),
+Copyright (c) 2026 Vijayaragavan. Third-party dependencies retain their own
+licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Ollama, Python,
+uv, Git and model weights are installed separately and are not distributed
+with ForgeAI.

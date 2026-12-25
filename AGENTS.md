@@ -3,15 +3,17 @@
 - Build an independent, open-source terminal coding agent with custom Python
   orchestration and local Ollama inference. Require zero software/service fees,
   API keys, external inference APIs or cloud infrastructure.
-- Read `docs/PROGRESS.md`, inspect Git status and resume the first incomplete
-  gate in `ForgeAI_MASTER_DEVELOPMENT.md` (private; see `docs/DESIGN.md`
-  for the portable contract). Phases 1–11 are authorized sequentially.
-  Test, review, update progress and commit locally at each verified milestone.
-  No routine phase approval is needed. Stop before publishing or pushing.
+- Read `docs/PROGRESS.md`, inspect Git status and use `docs/DESIGN.md` for the
+  portable design contract. Phases 1–13 are complete. Phase 14 authorized MIT
+  licensing of original code, publishing source to the official GitHub
+  repository and running hosted CI. Test, review, update progress and commit
+  at each verified milestone. Stop before release tags, GitHub releases, PyPI
+  publication, paid services or public announcements without new explicit
+  authorization; never force-push.
 - Use a terminal and Git. Develop on 64-bit Python 3.12 with uv and Hatchling.
   Keep `pyproject.toml` and `uv.lock` in sync. Never install project packages
   globally or create a second environment.
-- In this OneDrive checkout, before **each PowerShell session** running uv, set
+- In a OneDrive checkout, before **each PowerShell session** running uv, set
   `$env:UV_PROJECT_ENVIRONMENT = Join-Path $env:LOCALAPPDATA 'ForgeAI\venv'`.
   Other checkouts should use their own environment. See `docs/DEVELOPMENT_SETUP.md`.
 - Prefer the standard library. Approved runtime dependencies: ollama, typer,

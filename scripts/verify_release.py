@@ -6,6 +6,7 @@ import importlib.metadata
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import sysconfig
@@ -75,6 +76,7 @@ def tracked_sources():
             data = data.replace(b"-----BEGIN PRIVATE KEY-----", b"<synthetic marker>")
         check(not PRIVATE.search(data), f"review possible private data in {path}")
         if path in {
+            "LICENSE",
             "README.md",
             "THIRD_PARTY_NOTICES.md",
             "CHANGELOG.md",
@@ -111,12 +113,16 @@ def inspect(directory):
         for name, data in sources.items():
             check(files[name] == data, f"source mismatch: {name}")
         check(not PRIVATE.search(files["PKG-INFO"]), "review PKG-INFO")
+        pkg_info = files["PKG-INFO"].decode("utf8")
+        check("License-Expression: MIT" in pkg_info, "missing MIT metadata")
+        check("License-File: LICENSE" in pkg_info, "missing LICENSE metadata")
     expected = {
         name.removeprefix("src/"): data
         for name, data in sources.items()
         if name.startswith("src/")
     }
     expected["forgeai/THIRD_PARTY_NOTICES.md"] = sources["THIRD_PARTY_NOTICES.md"]
+    expected[f"{STEM}.dist-info/licenses/LICENSE"] = sources["LICENSE"]
     meta = STEM + ".dist-info/"
     names = set(expected) | {
         meta + f for f in ("METADATA", "WHEEL", "RECORD", "entry_points.txt")
@@ -128,6 +134,7 @@ def inspect(directory):
         )
         for name, data in expected.items():
             check(z.read(name) == data, f"wheel mismatch: {name}")
+        check(z.read(meta + "METADATA") == files["PKG-INFO"], "metadata mismatch")
         for name in names - set(expected):
             check(not PRIVATE.search(z.read(name)), f"review {name}")
     for artifact in (archive, wheel):
@@ -270,9 +277,86 @@ def smoke(wheel, live):
             print("PASS: live setup and doctor", report)
 
 
+def tool_smoke(wheel):
+    uv = shutil.which("uv")
+    check(uv, "uv executable not found for clean tool install")
+    with tempfile.TemporaryDirectory(prefix="forgeai-tool-") as tmp:
+        work = Path(tmp).resolve()
+        check(
+            not work.is_relative_to(ROOT),
+            "temporary tool install must be outside checkout",
+        )
+        env = os.environ.copy()
+        for key in (
+            "VIRTUAL_ENV",
+            "UV_PROJECT_ENVIRONMENT",
+            "PYTHONPATH",
+            "PYTHONHOME",
+            "UV_TOOL_PYTHON",
+            "UV_TOOL_DIR",
+            "UV_TOOL_BIN_DIR",
+            "UV_CACHE_DIR",
+        ):
+            env.pop(key, None)
+        bin_dir = work / "bin"
+        env.update(
+            {
+                "UV_TOOL_DIR": str(work / "tools"),
+                "UV_TOOL_BIN_DIR": str(bin_dir),
+                "UV_CACHE_DIR": str(work / "cache"),
+                "UV_NO_PROGRESS": "1",
+                "NO_COLOR": "1",
+            }
+        )
+        run(
+            [uv, "--no-config", "tool", "install", "--python", "3.12", str(wheel)],
+            work,
+            timeout=300,
+            env=env,
+        )
+        exe = bin_dir / ("forgeai.exe" if os.name == "nt" else "forgeai")
+        check(exe.is_file(), "clean tool install did not create the forgeai launcher")
+        cli_env = env | {
+            "PATH": str(bin_dir) + os.pathsep + env.get("PATH", ""),
+            "PYTHONNOUSERSITE": "1",
+        }
+        check(
+            run([str(exe), "--version"], work, env=cli_env)[0] == VERSION,
+            "clean tool install returned the wrong version",
+        )
+        check(
+            "doctor" in run([str(exe), "--help"], work, env=cli_env)[0],
+            "clean tool install help failed",
+        )
+        check(
+            json.loads(run([str(exe), "config"], work, env=cli_env)[0])["model"],
+            "clean tool install configuration failed",
+        )
+        run(
+            [str(exe), "run", "synthetic", "--mode", "build"],
+            work,
+            codes=(4,),
+            env=cli_env,
+        )
+        run([uv, "--no-config", "tool", "uninstall", "forgeai"], work, env=env)
+        check(not exe.exists(), "clean tool launcher remained after uninstall")
+        print(
+            "PASS: isolated clean uv tool install, console CLI, config, "
+            "non-TTY denial and uninstall"
+        )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true")
+    parser.add_argument(
+        "--tool-install",
+        action="store_true",
+        help="also test an isolated online uv tool install (needs network)",
+    )
     parser.add_argument("--directory", type=Path, default=ROOT / "dist")
     options = parser.parse_args()
-    smoke(inspect(options.directory.resolve()), options.live)
+    wheel = inspect(options.directory.resolve())
+    smoke(wheel, options.live)
+    if options.tool_install:
+        tool_smoke(wheel)

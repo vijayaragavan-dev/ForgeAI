@@ -1,73 +1,80 @@
 # Release checklist and notes: ForgeAI 0.1.0
 
-This document prepares a **local release candidate**. It is not evidence of
-publication. The official repository URL is
-`https://github.com/vijayaragavan-dev/ForgeAI.git`; it is public and verified
-empty (no commits, branches, tags, releases, workflows or runs). A local
-`origin` points there, but no push, tag, GitHub release, CI run or package-index
-upload exists.
+This document records release-candidate and source-publication status. Phase 14
+authorized publishing the verified ForgeAI source to the official repository,
+`https://github.com/vijayaragavan-dev/ForgeAI.git`, and authorizing local MIT
+licensing. It did **not** authorize release tags, a GitHub release, PyPI
+publication or paid services.
 
-## Local candidate status (2026-12-26, Phase 13 release-readiness validation)
+## Current status (2026-12-26, Phase 14 source publication)
 
-**Recommendation: CONDITIONAL** — technically verified as a local preview
-candidate on Windows, with publication requiring the owner decisions and hosted
-gates listed below.
+**Status: experimental source preview published; public package release
+pending.** The verified `main` branch was pushed to the official public
+repository after local checks. There is no tag, GitHub release or PyPI
+package.
 
-Verified on Windows 11 x64, Python 3.12.16, with the existing environment:
+Completed:
 
-- [x] Package metadata and lock consistent (`uv lock --check`, `uv sync --locked`,
-      `uv pip check`: 32 packages compatible).
-- [x] Offline tests and lint: 91 passed, 87.78% coverage (80% gate); Ruff lint
-      and format checks passed.
-- [x] Scripted benchmark: 7/7 tasks (10 tests, 8/8 valid calls, 22 approvals).
-- [x] Live stability: three additional independent full `qwen3:1.7b` suites on
-      revision `959aa0c` passed 7/7 each (21/21 case runs, 24/24 valid calls,
-      66 approvals, 30 observed test passes, no error events); wall time
-      177.9–247.4 s per suite and generation 5.04–9.73 tokens/s. With the Phase
-      12 final run this gives four consecutive full-suite passes on the same
-      revision; two earlier Phase 12 reruns scored 6/7 at the reviewed-AST gate.
-      Methodology, timing variance and limits are in
-      [BENCHMARKS.md](BENCHMARKS.md).
-- [x] `uv build` produced `dist/forgeai-0.1.0-py3-none-any.whl` and
-      `dist/forgeai-0.1.0.tar.gz`.
-- [x] `uv run python scripts/verify_release.py --live` passed: source archive
-      and wheel contents match tracked files; 31 locked dependencies match the
-      environment; wheel installed offline with `--no-deps` into a clean
-      external target; isolated imports, console launcher, help, config and
-      non-TTY denial passed; live local setup/doctor passed.
+- [x] Apply MIT license to original code: [LICENSE](../LICENSE),
+      Copyright (c) 2026 Vijayaragavan. `pyproject.toml` declares the SPDX
+      `MIT` expression and `LICENSE` file; wheel and source archive metadata
+      carry `License-Expression: MIT` and `License-File: LICENSE`.
+- [x] Review third-party dependency and model distinctions:
+      [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and `uv.lock` (31
+      registry packages) were rechecked against installed metadata. Model
+      weights, Ollama and the development toolchain are separate and are not
+      redistributed.
+- [x] Pre-push local gates: `uv sync --locked`, `uv lock --check`,
+      `uv pip check` (32 packages compatible), 91 offline tests with 87.78%
+      coverage against the 80% gate, Ruff lint and format checks, scripted
+      benchmark 7/7, `uv build`, and release verification.
+- [x] Live stability evidence: three additional independent full `qwen3:1.7b`
+      suites on revision `959aa0c` passed 7/7 each (21/21 cases, 24/24 valid
+      calls, 66 approvals, 30 test passes, no error events). With the Phase 12
+      final run that is four consecutive full-suite passes; two earlier Phase
+      12 reruns scored 6/7 at the reviewed-AST gate. Phase 14 did not change
+      application source and did not repeat expensive live benchmarks.
+- [x] `scripts/verify_release.py --live` verified artifact contents and hashes,
+      31 locked dependency versions, clean offline wheel target, isolated CLI,
+      non-TTY denial and live local setup/doctor.
 - [x] Isolated clean `uv tool install` of the final local wheel in temporary
-      tool, bin and fresh cache directories passed dependency resolution, CLI
-      `--version`/`--help`/`config`, `setup`, `doctor --json`, non-TTY Build
-      denial (exit 4) and `uv tool uninstall forgeai`; the default user tool
-      directory was untouched.
-- [x] Archive and staged-content checks reject private planning files,
-      inventories, environments, secrets and common credential patterns.
-      Private files remain ignored and untracked; the protected inventory copy
-      matches the workspace inventory byte-for-byte.
-- [x] README, installation, security, contributing, changelog, notices,
-      threat review, benchmarks and release checklist present.
+      tool/bin/cache directories verified dependency resolution, CLI help,
+      version, config, non-TTY Build denial and `uv tool uninstall`; the default
+      user tool directory was untouched.
+- [x] Publication security audit of tracked files and reachable Git history
+      (14 commits) found no credentials, API tokens, private keys, machine
+      paths, private inventory, private planning documents, databases,
+      environments or model weights. Locked `.gitignore` protections remain;
+      private local files remain ignored and untracked. Commit metadata uses the
+      owner's public GitHub identity (`vijayaragavan-dev` and public profile
+      email).
+- [x] Package-name check without publishing to PyPI: exact `forgeai` returned
+      404 on PyPI (not a reservation); `forge-ai` exists as another AI coding
+      agent project; `forgeai-local` exists as an unrelated ML package;
+      `forgeai-cli` and `forgeai-agent` returned 404. No trademark clearance is
+      claimed; confirm naming before any future PyPI publication.
+- [x] Public documentation updated for the MIT license, verified local
+      installation, official repository, architecture, modes, safety limits,
+      actual benchmark evidence and limitations.
 
-Not verified or not authorized locally:
+Pending:
 
-- [ ] Hosted CI matrix green on Windows, Linux and macOS. Workflow is defined
-      with pinned actions and read-only permissions; the verified public
-      repository is empty, so it has never run.
-- [ ] Linux and macOS installation/CLI launch on real hosts.
-- [ ] Installation from a published package index (for example
-      `uv tool install forgeai`) or `pipx`. The local wheel itself was tested
-      offline in `verify_release.py` and via isolated `uv tool install` on
-      Windows.
-- [ ] Live `forgeai setup --download` (only mock-tested) and retesting other
-      model tags/licenses.
-- [ ] Final original-code license: MIT is proposed, awaiting owner
-      confirmation. No `LICENSE` file is present; add it and verify package
-      metadata/notices before publication.
-- [ ] Final package name and publication choice: `forgeai` returned 404 on
-      PyPI (not a reservation), and the official repository
-      `vijayaragavan-dev/ForgeAI` is confirmed but empty. Confirm name,
-      trademark clearance and package-index ownership with the owner.
-- [ ] Push to the public remote, tag, GitHub release, CI run, PyPI trusted
-      publishing and announcement require explicit owner authorization.
+- [ ] Hosted GitHub Actions CI for Windows, Linux and macOS. The workflow is
+      defined in `.github/workflows/ci.yml` with pinned actions and read-only
+      permissions, and includes a clean `uv tool install` smoke test. Check the
+      Actions tab for current run results.
+- [ ] Linux and macOS live Ollama inference and local installation on real
+      hosts. Hosted CI exercises offline tests, builds and tool installation,
+      not live model inference.
+- [ ] Installation from a published package index (`uv tool install forgeai`)
+      and `pipx`. The local wheel was verified offline and with an isolated
+      `uv tool install`; nothing has been published to PyPI.
+- [ ] Live `forgeai setup --download` (mock-tested only) and validation of
+      other model tags/licenses.
+- [ ] A verified private vulnerability reporting channel. Until documented,
+      use the private channel established with the project owner.
+- [ ] Release tag, GitHub release and PyPI trusted publishing require separate
+      explicit owner authorization. None exist.
 
 ## Candidate verification commands
 
@@ -85,42 +92,45 @@ uv build
 uv run python scripts/verify_release.py --live
 ```
 
-On this host, set `UV_PROJECT_ENVIRONMENT` to the existing per-checkout
-environment as described in [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md), and
-replace `.venv` in the `uv pip check` command with that path. The build and
-verifier are run again after any documentation edit so archive bytes match the
-final tree. Record SHA-256 hashes printed by `verify_release.py` with the
-release assets; do not commit `dist/` (ignored).
+Add `--tool-install` to `verify_release.py` to test an isolated online
+`uv tool install` in temporary directories; CI uses that option. On this host,
+set `UV_PROJECT_ENVIRONMENT` to the existing per-checkout environment as
+described in [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md), and replace `.venv`
+in the `uv pip check` command with that path. Rebuild and rerun the verifier
+after any documentation or packaging edit so archive bytes match the final
+tree. Record SHA-256 hashes printed by `verify_release.py` with release assets;
+do not commit `dist/` (ignored).
 
 ## Draft GitHub release notes
 
-Use this summary with the full [CHANGELOG](../CHANGELOG.md) for the first
-pre-release, after all pending gates are resolved:
+Use this summary with the full [CHANGELOG](../CHANGELOG.md) only after a
+release tag and GitHub release are separately authorized:
 
 > **ForgeAI 0.1.0 — experimental local terminal coding agent (pre-release).**
 > Ask, plan and build small Python changes with a local Ollama model and
-> explicit per-action approvals. Verified locally on Windows 11 x64 / Python
-> 3.12.16 with `qwen3:1.7b`: 91 offline tests passed; scripted benchmark 7/7;
-> three additional independent full live suites passed 7/7 each (21/21 case
-> runs), following the Phase 12 final 7/7 while two earlier Phase 12 reruns
-> scored 6/7 at the reviewed-AST gate (local sampling variance). Build is
-> interactive and unsandboxed. Linux/macOS support and hosted CI remain
-> unverified because the repository is still empty, and no package-index
-> publication exists. No model weights or paid service required. Read the
-> documented limitations before installing. License status: pending owner
-> confirmation (MIT proposed).
+> explicit per-action approvals. Original code is MIT licensed. Verified
+> locally on Windows 11 x64 / Python 3.12.16 with `qwen3:1.7b`: 91 offline
+> tests passed; scripted benchmark 7/7; three additional independent full live
+> suites passed 7/7 each (21/21 case runs), following the Phase 12 final 7/7
+> while two earlier Phase 12 reruns scored 6/7 at the reviewed-AST gate (local
+> sampling variance). Hosted CI covers offline checks on Windows, Linux and
+> macOS; live inference on Linux/macOS remains unverified. Build is interactive
+> and unsandboxed. No package-index publication exists yet. No model weights or
+> paid service required. Read the documented limitations before installing.
 
-## Tag and publication steps (do not run until authorized)
+## Tag, release and package-publication steps (not authorized yet)
 
-Complete the unchecked items above first. Confirm the verified repository URL,
-license decision and package name with the owner. Do not place tokens or
-credentials in the repository or shell history.
+Source publication is complete. Do not create a tag, GitHub release or PyPI
+publication without new explicit owner authorization. Confirm package naming
+(see the `forge-ai`/`forgeai-local` conflicts above), final model/tag license
+claims and private reporting channel first. Do not place tokens or credentials
+in the repository or shell history.
+
+After authorization and a clean passing tree:
 
 ```sh
-# Only after authorization, a clean passing tree and verified remote contents:
 git status -sb
-git remote -v  # origin already points to https://github.com/vijayaragavan-dev/ForgeAI.git
-git push -u origin main
+git remote -v
 git tag -a v0.1.0 -m "ForgeAI 0.1.0 experimental local release"
 git push origin v0.1.0
 ```
@@ -129,17 +139,17 @@ Then create the GitHub **pre-release** `v0.1.0`, attach the wheel, source
 archive and SHA-256 sums, and mark it pre-release. Configure PyPI trusted
 publishing (OIDC) rather than storing API tokens if package publication is
 authorized; publish only after rechecking `pyproject.toml` name/version,
-`LICENSE`, `THIRD_PARTY_NOTICES.md`, CI results and the artifact hashes from
-the tagged tree. Confirm no private planning file, inventory, history,
-environment or model weight is attached. Never push the private planning files
-or ignored `.forgeai-local` content to a public remote.
+`LICENSE`, `THIRD_PARTY_NOTICES.md`, CI results, naming conflicts and artifact
+hashes from the tagged tree. Confirm no private planning file, inventory,
+history, environment or model weight is attached. Never push private planning
+files, ignored local state or credentials to a public remote.
 
 ## After publication (pending)
 
-- [ ] Verify install instructions on supported platforms using the published
-      artifact or verified package index; record actual outcomes.
-- [ ] Confirm tag, release notes, changelog link and issue/security reporting
-      channels resolve.
+- [ ] Verify install instructions on supported platforms from a published
+      tag, release asset or package index; record actual outcomes.
+- [ ] Confirm tag, release notes, changelog links and a private security
+      reporting channel resolve.
 - [ ] If a release must be withdrawn, prefer a documented yank/advisory and a
       new patch release over rewriting history; notify users through the
       release notes and security policy.

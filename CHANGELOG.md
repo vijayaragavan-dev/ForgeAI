@@ -4,12 +4,13 @@ All notable changes to this local ForgeAI project are recorded here. The
 project follows semantic versioning once releases are published; while
 unpublished, version numbers identify local release candidates only.
 
-## 0.1.0 - 2026-12-26 (local pre-release)
+## 0.1.0 - 2026-12-26 (experimental source preview)
 
-Experimental first local candidate. Windows 11 x64 / Python 3.12 is the only
-locally verified platform; the official public GitHub repository exists but is
-empty, and hosted CI, package-index publication and the final license are
-pending.
+Experimental first candidate. Windows 11 x64 / Python 3.12 is the only locally
+verified platform. Original code is MIT licensed; the verified source is
+published on GitHub at `vijayaragavan-dev/ForgeAI` with no release tag, GitHub
+release or PyPI package. Hosted CI covers offline checks on Windows, Linux and
+macOS; live inference on Linux/macOS is not verified.
 
 ### Added
 
@@ -38,13 +39,27 @@ pending.
 - Interactive prompt commands, plain/no-color output, non-TTY side-effect
   denial and session review/resume into fresh read-only Ask.
 - Package metadata for `forgeai` 0.1.0, wheel and sdist build configuration,
-  pinned lockfile, pinned cross-platform CI workflow (not yet run), starter
-  issue templates, release checker and optional setup download path.
+  pinned lockfile, MIT license metadata and license files, pinned
+  cross-platform CI workflow, starter issue templates, release checker and
+  optional setup download path. CI includes a clean `uv tool install` smoke
+  test in temporary directories.
 - Documentation for installation, configuration, upgrades/removal, security,
   contributing, benchmarks, threat boundaries and the local release checklist.
 
 ### Verification
 
+- Phase 14 publication preparation (2026-12-26): applied the MIT license for
+  original code (Copyright (c) 2026 Vijayaragavan), added SPDX `MIT` and
+  `LICENSE` metadata to the wheel and source archive, rechecked 31 locked
+  dependency licenses and model/application distinctions, and audited tracked
+  files plus reachable history (14 commits) with no credentials, private keys,
+  machine paths, private inventories, planning documents, databases or model
+  weights found. Package-name checks found exact `forgeai` unregistered on
+  PyPI (404) while `forge-ai` and `forgeai-local` are existing unrelated
+  projects. `verify_release.py --live` passed and the isolated clean
+  `uv tool install` path is enabled as a CI smoke check. Source was published
+  to the official public repository `vijayaragavan-dev/ForgeAI` on `main`;
+  no tag, GitHub release or PyPI package was created.
 - Phase 13 release-readiness validation (2026-12-26): three additional
   independent full live suites on revision `959aa0c` passed 7/7 each (21/21
   case runs, 24/24 schema-valid calls, 66 approvals, 30 observed test passes;
@@ -76,20 +91,23 @@ pending.
 
 ### Known limitations and pending work
 
-- Linux and macOS hosted CI and installs are unverified; the official public
-  GitHub repository is empty, so no workflow has run.
-- Installation from a published package index (`uv tool install forgeai`) and
-  `pipx` were not live-tested; the optional guided model download was
-  mock-tested only. Isolated `uv tool install` from the final local wheel with a
-  fresh cache passed on Windows.
+- Live inference and local installation are verified only on Windows 11 x64.
+  Hosted CI exercises offline tests, builds and tool installation on Windows,
+  Linux and macOS; live Ollama inference on Linux/macOS remains unverified.
+- No release tag, GitHub release or PyPI package exists. Installation from a
+  published package index (`uv tool install forgeai`) and `pipx` were not
+  live-tested; the optional guided model download was mock-tested only.
+  Isolated `uv tool install` from the final local wheel with a fresh cache
+  passed on Windows and is part of the CI smoke check.
 - Live model evidence remains a small, fixture-informed sample; larger
   multi-file tasks and unattended repair are unsupported.
 - Approved commands and tests run with user privileges without an OS or
   network sandbox. Local history is unencrypted and screening is heuristic.
-- MIT is proposed for original code pending owner confirmation; no `LICENSE`
-  file exists yet. The final package name and publication remain pending
-  explicit owner authorization: no push, branch, tag, GitHub release, hosted CI
-  run or PyPI upload exists.
+- `forge-ai` and `forgeai-local` already exist on PyPI as unrelated projects;
+  exact `forgeai` was unregistered (404) at check time. No trademark clearance
+  is claimed and no PyPI publication is authorized. A verified private
+  vulnerability reporting channel is still pending; use the owner's private
+  channel.
 
 ## Unreleased
 

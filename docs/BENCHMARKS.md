@@ -91,8 +91,9 @@ Ollama reported 1,886,629,395 loaded bytes in each case. Peak is Python
 deterministic. Two earlier full runs on the same final source revision scored
 6/7 with `feature` blocked by the reviewed-AST gate; isolated `feature` reruns
 passed 4/4 and the final exact-script run passed 7/7. This remains one small
-fixture-informed sample; keep publication pending additional stability
-evidence and owner authorization.
+fixture-informed sample. Phase 14 published the verified source and changed
+packaging, licensing, CI and documentation only; live benchmarks were not
+rerun and these results do not establish general coding ability.
 
 ## Phase 13 release-readiness stability runs (2026-12-26)
 
