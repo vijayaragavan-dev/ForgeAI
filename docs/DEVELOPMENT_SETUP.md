@@ -117,8 +117,11 @@ directly or use `uv run --no-sync python scripts/verify_environment.py`.
 Unit tests are offline. `uv build` produces a source archive and wheel in `dist/`.
 The release verifier uses a temporary installation target outside the checkout
 and the existing interpreter, without creating a second development environment.
-Its `--live` flag requires a ready Ollama service. See [benchmarks](BENCHMARKS.md)
-for synthetic coding tasks.
+It installs the wheel offline with `--no-deps` and supplies version-matched
+locked runtime dependencies from the current environment; it does not validate
+online package-index resolution or a fresh dependency download. Its `--live`
+flag requires a ready Ollama service. See [benchmarks](BENCHMARKS.md) for
+synthetic coding tasks and [releasing](RELEASING.md) for the local checklist.
 
 For an **opt-in** live smoke test, wait until `ollama ps` is empty and run:
 

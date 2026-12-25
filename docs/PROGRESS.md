@@ -3,9 +3,10 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current:** Phase 10 local packaging and Windows installation checks complete;
-hosted CI and other operating systems pending. Next: Phase 11 local release
-preparation; publication awaits owner authorization. Prior gate: `680ff7a`.
+**Current:** Phase 11 local release candidate prepared (0.1.0, Windows
+verified). Hosted CI, other operating systems, final name/license and
+publication await owner authorization; no remote, tag or package publication.
+Prior gate: `49e2b7c`.
 
 | Phase | Changes and actual evidence |
 |---|---|
@@ -20,9 +21,10 @@ preparation; publication awaits owner authorization. Prior gate: `680ff7a`.
 | 8 | cli/test_cli interactive modes, model selection, session review, undo, no-color, interrupt paths. 66 tests passed (86% coverage); installed CLI denied non-TTY Build with exit 4. |
 | 9 | `uv run pytest -q --cov=forgeai --cov-fail-under=80`: 80 passed (86.70%). Ruff lint/format passed. `uv run python scripts/benchmark.py` passed 7/7 scripted cases; `--live` exited 1, Qwen3 passed 4/7. Two syntax-gated programs not run, one empty reply. [Benchmarks](BENCHMARKS.md). |
 | 10 | 0.1.0 metadata/lock; `uv sync --locked`, `uv lock --check`, `uv pip check` (32 compatible); 83 tests passed (86.57%); Ruff lint/format and scripted benchmark 7/7 passed. Added `setup`, private `doctor --json`, install docs and pinned CI workflow (not run). `verify_release.py --live` checked artifact hashes/contents, offline isolated wheel target with locked deps, console launcher, non-TTY denial and live Ollama setup/doctor on Windows. |
+| 11 | Completed README (features, hardware, privacy, benchmark evidence, limitations), MIT-pending license status, CHANGELOG, CONTRIBUTING, SECURITY, release checklist/notes and issue templates. Final docs staged before rebuild; `verify_release.py --live` passed and a tracked/archive review found no private paths, credentials or private files. Pending: owner name/license confirmation, hosted Windows/Linux/macOS CI, online install, optional live download and publication authorization. |
 
-Local milestone commits (0–8): `21a75fd`, `d67345e`, `4f50ac0`, `2aca872`,
-`6e49262`, `ef49382`, `b3a8f54`, `464390b`, `0b9b193`.
+Local milestone commits (0–10): `21a75fd`, `d67345e`, `4f50ac0`, `2aca872`,
+`6e49262`, `ef49382`, `b3a8f54`, `464390b`, `0b9b193`, `680ff7a`, `49e2b7c`.
 
 ## Decisions
 
@@ -45,7 +47,9 @@ Local milestone commits (0–8): `21a75fd`, `d67345e`, `4f50ac0`, `2aca872`,
 - PyPI `forgeai` JSON returned 404 (not reservation or trademark clearance);
   `forgeai-local` exists. GitHub has many matches and `gh repo view ForgeAI`
   resolves for the signed-in account. Never overwrite it. Confirm final name,
-  original-code license and publication with owner. No remote configured.
+  original-code license and publication with owner. No LICENSE file, remote,
+  tag or published package exists. MIT is proposed only; see
+  [release checklist](RELEASING.md).
 - Windows only verified; Linux/macOS jobs are configured but hosted CI has not
   run. Private master and inventory excluded from distribution.
 - Offline release smoke installs the wheel alone (`--no-deps`) into a clean

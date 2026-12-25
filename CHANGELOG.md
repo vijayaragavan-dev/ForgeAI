@@ -1,0 +1,73 @@
+# Changelog
+
+All notable changes to this local ForgeAI project are recorded here. The
+project follows semantic versioning once releases are published; while
+unpublished, version numbers identify local release candidates only.
+
+## 0.1.0 - 2026-12-25 (local pre-release)
+
+Experimental first local candidate. Windows 11 x64 / Python 3.12 is the only
+locally verified platform; publication, hosted CI and the final license are
+pending.
+
+### Added
+
+- Validated local-only CLI with `setup`, `doctor [--json]`, `models`, `config`,
+  `run`, interactive mode, `undo`, `sessions`, `resume` and `forget`.
+- Loopback Ollama adapter enforcing `127.0.0.1:11434`, local-only status
+  checks, native tool capabilities, bounded streaming, timeouts and
+  cancellation.
+- Ignore-aware bounded workspace context with path containment and exclusions
+  for credentials, binary and large files.
+- Strict native tool schemas and policy for read/list/search, atomic
+  hash-checked edits, previews, exact approvals and checkpoints; command
+  runner restricted to reviewed Python, unittest/pytest and Ruff invocations;
+  read-only Git status/diff.
+- Bounded Ask, Plan and Build orchestration, test discovery, failure-fed repair
+  and evidence-based final reporting without test modification or replay.
+- Workspace-scoped SQLite session history outside the repository, event
+  records, undo snapshots, interrupted-session reconciliation, retention and
+  explicit per-session removal.
+- Interactive prompt commands, plain/no-color output, non-TTY side-effect
+  denial and session review/resume into fresh read-only Ask.
+- Package metadata for `forgeai` 0.1.0, wheel and sdist build configuration,
+  pinned lockfile, pinned cross-platform CI workflow (not yet run), starter
+  issue templates, release checker and optional setup download path.
+- Documentation for installation, configuration, upgrades/removal, security,
+  contributing, benchmarks, threat boundaries and the local release checklist.
+
+### Verification
+
+- `uv sync --locked`, `uv lock --check` and `uv pip check`: 32 packages
+  compatible.
+- Offline suite: 83 passed, 86.57% coverage against the 80% gate; Ruff lint and
+  format checks passed.
+- Scripted benchmark: 7/7 tasks, 10 test passes, 8/8 valid calls, 22 simulated
+  approvals.
+- Live benchmark with local `qwen3:1.7b`, Windows CPU, Ollama 0.40.19:
+  4/7 tasks passed (generate, fix, repair, refactor); suite exited 1 because
+  multi and feature failed the reviewed-AST gate and tests returned an empty
+  response. See [benchmarks](docs/BENCHMARKS.md).
+- `scripts/verify_release.py --live` inspected artifact hashes and exact
+  contents, installed the wheel offline with `--no-deps` into a clean external
+  target using 31 version-verified locked dependencies, ran isolated CLI,
+  console launcher and non-TTY checks, and passed live setup/doctor checks.
+
+### Known limitations and pending work
+
+- Linux and macOS hosted CI and installs are unverified.
+- Online package-index resolution (`uv tool install` without a local wheel
+  cache), the optional guided model download and `pipx` installation were not
+  live-tested.
+- Live model evidence is one small, fixture-informed sample; larger multi-file
+  tasks and unattended repair are unsupported.
+- Approved commands and tests run with user privileges without an OS or
+  network sandbox. Local history is unencrypted and screening is heuristic.
+- MIT is proposed for original code pending owner confirmation; no `LICENSE`
+  file exists yet. The final package and repository name, public remote, tag,
+  GitHub release and any PyPI publication are pending explicit owner
+  authorization.
+
+## Unreleased
+
+- Nothing yet. Add entries here before the next version.

@@ -1,0 +1,59 @@
+# Security policy
+
+ForgeAI is an experimental local coding agent. It asks before edits and
+commands, but approved processes run with your user privileges and are **not**
+sandboxed. Report security problems privately and avoid sharing credentials,
+local history databases, private source or logs.
+
+## Supported versions
+
+| Version | Status |
+|---|---|
+| 0.1.x local pre-release | Security fixes are best effort; no SLA or bug bounty |
+| Earlier/unpublished snapshots | Unsupported |
+
+## Reporting a vulnerability
+
+No public repository or private reporting address is verified yet. Use the
+private channel already established with the project owner; do not open a
+public issue containing exploit details, tokens or private data. After an
+authorized public repository exists, use its private vulnerability reporting
+feature (GitHub Security Advisories) unless the published security policy
+names another private channel.
+
+Include the ForgeAI version, operating system and Python version, affected
+command or tool, a minimal reproduction using synthetic data, and the impact
+you observed. Do not include real secrets, personal data or third-party
+systems you do not own. Best-effort acknowledgement and remediation will be
+coordinated before public disclosure.
+
+## In scope
+
+- Prompt, tool or repository content causing reads, writes or commands beyond
+  the selected mode, workspace boundary or approved exact action.
+- Ask/Plan gaining a side effect, non-TTY sessions executing Build actions, or
+  project configuration weakening permissions, limits or retention.
+- Reuse or spoofing of approvals, stale hash checks, undo restoring over user
+  changes, or session resume replaying previous actions.
+- ForgeAI accidentally sending prompts or repository content to a hosted
+  inference service, ignoring the local-only Ollama boundary, or leaking
+  secrets into generated artifacts or release archives.
+- Bypassing command validation, script approval, output limits, timeouts or
+  cancellation controls in the controller itself.
+
+## Out of scope
+
+- Anything an approved command or test does with user privileges, including
+  network access, file changes and side effects beyond file checkpoints.
+- A compromised local account, hostile loopback Ollama service, malicious
+  Ollama/Python/Git installation or model weights.
+- Secrets the user places directly in prompts, committed workspace files or
+  history despite documented warnings; heuristic secret screening cannot find
+  every format.
+- External processes racing file operations, resource exhaustion by the
+  local model/service, or model quality/correctness (see
+  [benchmarks](docs/BENCHMARKS.md)).
+- Vulnerabilities in third-party dependencies or model licenses; report those
+  upstream and check [third-party notices](THIRD_PARTY_NOTICES.md).
+
+The design and threat review are in [docs/DESIGN.md](docs/DESIGN.md).

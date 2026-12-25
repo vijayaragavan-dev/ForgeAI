@@ -1,0 +1,76 @@
+# Contributing to ForgeAI
+
+ForgeAI is an experimental, local-first terminal coding agent. Contributions
+should keep it small, inspectable and useful without paid services, API keys,
+hosted inference or automatic downloads.
+
+The project has no public repository or finalized license yet. MIT is proposed
+for original code pending owner confirmation; a `LICENSE` file will be added
+only after that decision. Do not submit proprietary or unauthorized code, and
+confirm licensing before any external contribution is merged.
+
+## Set up a checkout
+
+Requirements are 64-bit Python 3.12, uv and Git; Ollama is only needed for
+optional live checks. Follow [development setup](docs/DEVELOPMENT_SETUP.md) to
+reuse existing tools and configure one environment per checkout. On a
+OneDrive checkout, set `UV_PROJECT_ENVIRONMENT` to an external per-checkout
+location before running uv (the guide has the exact command). Keep caches,
+build outputs, model weights, local history and private files out of Git.
+
+```sh
+uv sync --locked
+uv run forgeai --help
+uv run forgeai doctor
+```
+
+## Make and verify a change
+
+- Keep changes focused and consistent with the flat Python package and
+  existing tests. Avoid new runtime dependencies; if one is unavoidable,
+  justify it first and update both `pyproject.toml` and `uv.lock`.
+- Treat repository content, model output and tool results as untrusted. Never
+  weaken path containment, approval binding, secret exclusions, local-only
+  inference checks or mode restrictions without explicit agreement.
+- Add offline tests with temporary workspaces and fake adapters for behaviour
+  changes. Unit tests must not require network, a live Ollama server or real
+  credentials. Use synthetic data only.
+- Keep commands, timeouts, context and output bounded. Preserve exact
+  approvals, stale-file checks and fail-closed denial paths.
+- Update relevant docs and [CHANGELOG.md](CHANGELOG.md). Do not include real
+  paths, logs, credentials, model weights or generated artifacts in commits.
+- Report actual command results, including failures and skipped checks. Do not
+  alter a test simply to make a gate pass.
+
+Run the local gates before opening a change:
+
+```sh
+uv sync --locked
+uv lock --check
+uv run pytest -q --cov=forgeai --cov-fail-under=80
+uv run ruff check .
+uv run ruff format --check .
+uv run python scripts/benchmark.py
+uv build
+uv run python scripts/verify_release.py
+```
+
+Add `--live` to the release verifier only with an idle local Ollama service
+and the tested model installed; the live benchmark is also opt-in. See
+[benchmarks](docs/BENCHMARKS.md) and [releasing](docs/RELEASING.md) for
+interpretation and limits. The release verifier is offline: it installs the
+wheel alone (`--no-deps`) into a clean temporary target and supplies
+version-verified locked dependencies from the current environment.
+
+## Review and reporting
+
+- Keep commits small and descriptive. Review `git status` and the staged diff;
+  preserve unrelated user changes. Do not commit private planning files,
+  `.forgeai-local` content, `dist/`, caches or secrets.
+- Explain what changed, why, actual verification results and any remaining
+  risk in the pull request or change note.
+- Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md),
+  not in a public issue with exploit details or secrets.
+- CI (when a public repository is authorized) runs offline checks on Windows,
+  Linux and macOS with pinned actions and read-only permissions. Hosted CI has
+  not yet run for this local candidate.
