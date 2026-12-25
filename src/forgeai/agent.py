@@ -156,8 +156,11 @@ class Agent:
                 self.tools.authorize_plan(self.report.plan)
                 if self.store:
                     self.store.event("plan", self.report.plan)
-            return self.loop(caps)
-        except KeyboardInterrupt:
+            outcome = self.loop(caps)
+            if self.store and outcome.text:
+                self.store.event("answer", {"text": clean(outcome.text)[:1500]})
+            return outcome
+        except (KeyboardInterrupt, EOFError):
             return self.transition(
                 "CANCELLED",
                 "Interrupted. Inspect recorded effects before resuming.",

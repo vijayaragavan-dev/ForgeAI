@@ -82,6 +82,10 @@ def run(
     task: str, model: str | None = None, workspace: Path = Path("."), mode: str = "ask"
 ):
     """Work on a task. Modes: ask, plan, build (interactive approvals)."""
+    perform(task, model, workspace, mode)
+
+
+def perform(task, model, workspace, mode, prior=""):
     if mode not in ("ask", "plan", "build"):
         raise Failure("Choose ask, plan or build.", 2)
     if mode == "build" and not terminal():
@@ -89,7 +93,9 @@ def run(
     repo = Workspace(workspace)
     settings = load(repo.root, model=model)
     with closing(Store(repo.root)) as store:
-        store.start(settings.model, mode)
+        store.prepare(repo, settings.retention_days)
+        sid = store.start(settings.model, mode)
+        typer.echo(f"Session {sid} — {mode} / {settings.model}")
         registry = Registry(repo, settings, store, mode, approve)
         agent = Agent(
             LocalModel(settings),
@@ -98,10 +104,42 @@ def run(
             lambda s: typer.echo("\n" + clean(s)),
             edit_plan,
         )
-        report = agent.run(task)
+        report = agent.run(task, prior)
         typer.echo("\n" + report.evidence())
         if report.code:
             raise typer.Exit(report.code)
+        return sid
+
+
+@app.command()
+def sessions():
+    """List up to 100 local sessions in this workspace."""
+    repo = Workspace(Path.cwd())
+    with closing(Store(repo.root)) as store:
+        store.prepare(repo, load(repo.root).retention_days)
+        for row in store.sessions():
+            typer.echo(clean(" ".join(map(str, row))))
+
+
+@app.command()
+def resume(session_id: str, task: str | None = None):
+    """Review a session and optionally continue as a new read-only Ask task."""
+    repo = Workspace(Path.cwd())
+    with closing(Store(repo.root)) as store:
+        store.prepare(repo, load(repo.root).retention_days)
+        prior = store.summary(session_id)
+    typer.echo(prior)
+    if task is None and terminal():
+        task = input("Continue in Ask (Enter to finish): ")
+    if task:
+        perform(task, None, repo.root, "ask", prior[:1800])
+
+
+@app.command()
+def forget(session_id: str):
+    """Remove one session and its undo data after confirmation."""
+    with closing(Store(Workspace(Path.cwd()).root)) as store:
+        store.delete(session_id, approve)
 
 
 def main():
