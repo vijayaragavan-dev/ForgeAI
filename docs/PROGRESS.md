@@ -5,13 +5,27 @@ refer to the private master specification. See [design and checks](DESIGN.md).
 
 **Current · 2026-12-26:** Phase 20, **ForgeAI v0.1.1 — Seamless Installation
 and Runtime Update**, is an **unpublished Experimental Preview candidate**.
-Clean Windows x64 testing and an authorized fresh model download are pending.
+Windows acceptance and redistribution checks are in progress.
 See the [release gate](RELEASING.md#required-clean-windows-x64-walkthrough).
-`v0.1.0` remains the latest published prerelease. No new publication is
-authorized.
+`v0.1.0` remains the latest published prerelease. The owner authorized a
+v0.1.1 GitHub prerelease only after the mandatory checks pass.
 
 ## Phase 20 · installation, first launch and recovery
 
+- Final review of `4173478` matched all four recorded hashes and the inner
+  payload. Windows, Windows packaging and Ubuntu passed run `51949060743`.
+  macOS failed in the Windows installer fixtures under the protected `/var`
+  tree. CI now gives those tests a temporary directory under the runner's
+  home without changing the path policy. Private vulnerability reporting is on.
+- Ollama v0.40.26's Windows setup was 2,109,369,192 bytes, beyond the old
+  1.5 GB cap. Bind the download to the official release size and SHA-256
+  under a 4 GiB ceiling, check publisher and available space and recheck the
+  file before launch. The launch confirmation includes creating a new
+  local-only Ollama configuration only when none exists. On later launches,
+  try a signed local runtime once if the port is free. Added regression tests
+  and opt-in hosted Windows acceptance checks. Interactive Windows testing
+  from home with temporary ForgeAI state returned a real Java example and a
+  follow-up through the existing cloud-disabled `qwen3:1.7b` server.
 - Added per-user Windows x64 setup, repair, upgrade and uninstall. The
   unsigned installer carries a private Python runtime and notices. It checks
   the target and space, stages files, handles existing launchers and records

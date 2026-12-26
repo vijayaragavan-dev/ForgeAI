@@ -232,7 +232,11 @@ class LocalModel:
         """List verified local models and bounded metadata from Ollama."""
         cloud = metadata("status").get("cloud")
         if not isinstance(cloud, dict) or cloud.get("disabled") is not True:
-            raise Unavailable("Set OLLAMA_NO_CLOUD=1 and restart Ollama.")
+            raise Unavailable(
+                "Local-only mode required (OLLAMA_NO_CLOUD=1). Quit your own "
+                "Ollama tray app and choose Start local Ollama, or restart "
+                "your server with cloud disabled."
+            )
         models = metadata("tags").get("models")
         if not isinstance(models, list):
             raise Unavailable("Invalid Ollama model list.")

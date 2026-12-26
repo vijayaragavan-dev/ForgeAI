@@ -756,7 +756,47 @@ def _fake_urlopen_factory(response=None, error=None, captured=None):
     return fake
 
 
+def test_official_metadata_current_size_and_bad_release(monkeypatch):
+    asset = {
+        "name": "OllamaSetup.exe",
+        "browser_download_url": "https://github.com/ollama/ollama/releases/download/v0.40.26/OllamaSetup.exe",
+        "size": 2_109_369_192,
+        "digest": "sha256:" + "a" * 64,
+        "state": "uploaded",
+    }
+    release = {"tag_name": "v0.40.26", "draft": False, "assets": [asset]}
+
+    def fetch(*a, **kw):
+        return FakeDownloadResponse(
+            runtime.OFFICIAL_RELEASE, [json.dumps(release).encode()]
+        )
+
+    monkeypatch.setattr(runtime.urllib.request, "urlopen", fetch)
+    assert runtime._installer_metadata(None) == (asset["size"], "a" * 64)
+    for changes in (
+        {"size": 0},
+        {"size": 2**33},
+        {"digest": None},
+        {"browser_download_url": "https://example.invalid/"},
+    ):
+        release["assets"] = [asset | changes]
+        with pytest.raises(Blocked, match="metadata"):
+            runtime._installer_metadata(None)
+    release["assets"] = [asset, asset]
+    with pytest.raises(Blocked, match="metadata"):
+        runtime._installer_metadata(None)
+
+
+def _expect_installer(monkeypatch, data):
+    monkeypatch.setattr(
+        runtime,
+        "_installer_metadata",
+        lambda context: (len(data), hashlib.sha256(data).hexdigest()),
+    )
+
+
 def test_download_official_installer_verifies_and_saves(monkeypatch, tmp_path):
+    _expect_installer(monkeypatch, b"abcdef")
     shim = FakeWindowsOS()
     monkeypatch.setattr(runtime, "os", shim)
     monkeypatch.setattr(
@@ -794,7 +834,15 @@ def test_download_official_installer_verifies_and_saves(monkeypatch, tmp_path):
     assert "ForgeAI-Setup/" in captured["request"].get_header("User-agent")
     assert captured["timeout"] == 30
 
+    # A valid publisher alone cannot authorize a different file.
+    _expect_installer(monkeypatch, b"123456")
+    response.chunks = [b"abcdef"]
+    with pytest.raises(Blocked, match="integrity"):
+        runtime.download_official_installer(target.parent)
+    assert target.read_bytes() == b"abcdef"
+
     # Unknown total size is honest: progress receives None, not an invented total.
+    _expect_installer(monkeypatch, b"xyz")
     captured = {}
     response = FakeDownloadResponse(
         "https://github.com/ollama/ollama/releases/download/v1/OllamaSetup.exe",
@@ -814,6 +862,7 @@ def test_download_official_installer_verifies_and_saves(monkeypatch, tmp_path):
 
 
 def test_download_official_installer_rejects_unsafe_conditions(monkeypatch, tmp_path):
+    _expect_installer(monkeypatch, b"new")
     shim = FakeWindowsOS()
     monkeypatch.setattr(runtime, "os", shim)
     monkeypatch.setattr(
@@ -884,7 +933,7 @@ def test_download_official_installer_rejects_unsafe_conditions(monkeypatch, tmp_
 
     class BigBytes(bytes):
         def __len__(self):
-            return 1_500_000_001
+            return runtime.MAX_INSTALLER_BYTES + 1
 
     response = FakeDownloadResponse(
         runtime.OFFICIAL_WINDOWS_INSTALLER, [BigBytes(b"x")]
@@ -950,23 +999,37 @@ def test_launch_official_installer_requires_valid_signature_and_consent(
         runtime, "_powershell_signature", lambda path: signatures["value"]
     )
 
-    assert runtime.launch_official_installer(installer) is True
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    expected = hashlib.sha256(installer.read_bytes()).hexdigest()
+
+    def launch(path):
+        return runtime.launch_official_installer(path, expected_sha256=expected)
+
+    settings = tmp_path / ".ollama" / "server.json"
+    with pytest.raises(Blocked, match="changed"):
+        runtime.launch_official_installer(installer, expected_sha256="0" * 64)
+    assert not settings.exists() and not shim.started
+    assert launch(installer) is True
+    assert json.loads(settings.read_bytes()) == {"disable_ollama_cloud": True}
+    settings.write_text('{"other": 1}')
+    runtime._prepare_local_only(tmp_path)
+    assert settings.read_text() == '{"other": 1}'
     assert shim.started == [str(installer)]
 
     signatures["value"] = {"Status": "Invalid", "Subject": "CN=Ollama Inc."}
     with pytest.raises(Blocked, match="no longer valid"):
-        runtime.launch_official_installer(installer)
+        launch(installer)
     assert len(shim.started) == 1
 
     signatures["value"] = {"Status": "Valid", "Subject": "CN=Ollama Inc."}
     with pytest.raises(Blocked, match="missing"):
-        runtime.launch_official_installer(tmp_path / "missing.exe")
+        launch(tmp_path / "missing.exe")
     with pytest.raises(Blocked, match="missing"):
-        runtime.launch_official_installer(tmp_path)
+        launch(tmp_path)
 
     shim.name = "posix"
     with pytest.raises(Blocked, match="Open https://ollama.com/download"):
-        runtime.launch_official_installer(installer)
+        launch(installer)
 
 
 def test_download_page_and_runtime_summary(monkeypatch):

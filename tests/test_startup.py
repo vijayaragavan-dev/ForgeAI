@@ -103,8 +103,8 @@ class FakeRuntime:
             )
         )
 
-    def ensure_local_runtime(self, *, cancelled, status):
-        self.ensure_calls.append((cancelled, status))
+    def ensure_local_runtime(self, *, cancelled, status, automatic=False):
+        self.ensure_calls.append((cancelled, status, automatic))
         if self.ensure_error is not None:
             raise self.ensure_error
         return self.ensure_result
@@ -117,7 +117,8 @@ class FakeRuntime:
             raise self.download_error
         return self.download_result
 
-    def launch_official_installer(self, path):
+    def launch_official_installer(self, path, *, expected_sha256):
+        assert expected_sha256 == self.download_result["sha256"]
         self.launched.append(path)
         if self.launch_error is not None:
             raise self.launch_error
@@ -967,6 +968,33 @@ def test_diagnostics_without_executable_or_detail(tmp_path):
     assert any("Ollama executable: not found" in line for line in lines)
     assert not any(line.startswith("Last check:") for line in lines)
     assert any("Server: unreachable" in line for line in lines)
+
+
+def test_completed_windows_setup_restarts_once_and_rechecks(tmp_path, monkeypatch):
+    monkeypatch.setattr(startup, "_is_windows", lambda: True)
+    setup_state.mark_setup_complete(Settings())
+    rt = FakeRuntime(probe=lambda: runtime.RuntimeStatus("unreachable"))
+    checks = iter((False, True))
+
+    def check(_model):
+        if not next(checks):
+            raise Unavailable("Server offline")
+        return {"completion"}
+
+    flow, ui, _, _ = make_coordinator(tmp_path, check=check, runtime_obj=rt)
+    assert flow.run().state == startup.READY
+    assert rt.ensure_calls == [(ui.cancelled, ui.status_line, True)]
+    assert ui.choosers == []
+
+    def still_down(_model):
+        raise Unavailable("Server offline")
+
+    rt.ensure_calls.clear()
+    flow, _, _, _ = make_coordinator(
+        tmp_path, FakeUI(choices=["exit"]), check=still_down, runtime_obj=rt
+    )
+    assert flow.run().state == startup.RUNTIME_UNAVAILABLE
+    assert len(rt.ensure_calls) == 1
 
 
 def test_runtime_retry_then_ready(tmp_path):

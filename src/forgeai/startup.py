@@ -547,10 +547,10 @@ class StartupCoordinator:
             return "continue"
         if choice == "download":
             if not ui.confirm(
-                "Download the official Ollama installer from "
-                "https://ollama.com/download? It saves OllamaSetup.exe in "
-                "ForgeAI's private runtime folder and verifies its signature "
-                "before offering to run it."
+                "Download the official Ollama installer from https://ollama.com/download? "
+                "Allow several GB for download and installation. ForgeAI saves "
+                "OllamaSetup.exe privately, verifies the GitHub release SHA-256 "
+                "and checks its publisher before offering to run it."
             ):
                 ui.status_line("Cancelled", "Ollama installer download declined.")
                 return "continue"
@@ -568,17 +568,24 @@ class StartupCoordinator:
                     "Cancelled", "Ollama installer download cancelled; nothing was run."
                 )
                 return "continue"
-            except Failure as exc:
-                ui.status_line("Failed", str(exc))
-                ui.error(str(exc))
+            except (Failure, OSError) as exc:
+                message = (
+                    str(exc)
+                    if isinstance(exc, Failure)
+                    else "Check installer storage permissions and disk space, then retry."
+                )
+                ui.status_line("Failed", message)
+                ui.error(message)
                 return "continue"
             ui.status_line(
                 "Ready",
                 f"Verified official Ollama installer ({human_bytes(result['bytes'])})",
             )
             if not ui.confirm(
-                "Run the verified Ollama installer now? Finish its installer "
-                "window, then return here and choose Retry check."
+                "Run the verified Ollama installer now? This also creates "
+                "~/.ollama/server.json with cloud disabled if missing. Existing "
+                "settings are kept. The new setting remains if you cancel setup. "
+                "Finish installation, then choose Start local Ollama."
             ):
                 ui.info("The verified installer was saved but not run.")
                 return "continue"
@@ -586,7 +593,9 @@ class StartupCoordinator:
                 "Waiting for approval", "Run the verified official Ollama installer"
             )
             try:
-                self.runtime.launch_official_installer(result["path"])
+                self.runtime.launch_official_installer(
+                    result["path"], expected_sha256=result["sha256"]
+                )
             except Failure as exc:
                 ui.error(str(exc))
                 return "continue"
@@ -595,7 +604,7 @@ class StartupCoordinator:
                 return "continue"
             ui.status_line(
                 "Installing",
-                "Official Ollama installer started; finish it and choose Retry check",
+                "Finish the official installer, then choose Start local Ollama",
             )
             return "retry"
         return "continue"
@@ -804,6 +813,7 @@ class StartupCoordinator:
 
     def _ensure_ready(self, holder):
         ui = self.ui
+        auto_start = _is_windows() and self.setup_module.setup_complete()
         while True:
             self._diagnostic_model = holder["settings"].model
             ui.status_line(
@@ -829,6 +839,25 @@ class StartupCoordinator:
                 continue
             except Unavailable as exc:
                 detail = str(exc) or "Local Ollama runtime unavailable."
+                if auto_start:
+                    auto_start = False
+                    status = self.runtime.probe_server()
+                    if status.kind == "unreachable" and self.runtime.find_ollama():
+                        try:
+                            self.runtime.ensure_local_runtime(
+                                cancelled=ui.cancelled,
+                                status=ui.status_line,
+                                automatic=True,
+                            )
+                        except Failure as error:
+                            detail = str(error)
+                        except KeyboardInterrupt:
+                            ui.status_line("Cancelled", "Ollama startup cancelled.")
+                            return StartupOutcome(
+                                CANCELLED, settings=holder["settings"], cancelled=True
+                            )
+                        else:
+                            continue
                 ui.status_line("Failed", detail)
                 action = self._runtime_recovery_flow(detail)
                 if action == "cancelled":

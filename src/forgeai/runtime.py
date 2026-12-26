@@ -5,8 +5,10 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import ssl
 import subprocess
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -33,6 +35,8 @@ PORT = 11434
 OLLAMA_HOST = f"{HOSTNAME}:{PORT}"
 OFFICIAL_PAGE = "https://ollama.com/download"
 OFFICIAL_WINDOWS_INSTALLER = "https://ollama.com/download/OllamaSetup.exe"
+OFFICIAL_RELEASE = "https://api.github.com/repos/ollama/ollama/releases/latest"
+MAX_INSTALLER_BYTES = 4 * 1024**3
 STARTUP_TIMEOUT = 20.0
 LOG_LIMIT = 2_000_000
 _owned_process = None
@@ -158,8 +162,8 @@ def probe_server():
             cloud_disabled=False,
             managed=managed,
             detail=(
-                "Ollama is running without cloud disabled. Restart that instance "
-                "with OLLAMA_NO_CLOUD=1; ForgeAI will not stop it."
+                "Ollama has cloud enabled. Quit your own Ollama tray app, then "
+                "choose Start local Ollama. ForgeAI will not stop another server."
             ),
         )
     return RuntimeStatus(
@@ -373,6 +377,7 @@ def ensure_local_runtime(
     status=lambda state, detail: None,
     timeout=STARTUP_TIMEOUT,
     probe=None,
+    automatic=False,
 ):
     """Reuse a verified server or start one app-managed local-only server.
 
@@ -397,6 +402,10 @@ def ensure_local_runtime(
             "Ollama is not installed. Install it from the official site: "
             + OFFICIAL_PAGE
         )
+    if automatic and (
+        os.name != "nt" or not _official_signer(_powershell_signature(binary))
+    ):
+        raise RuntimeStartFailed("Could not verify Ollama for automatic startup.")
     with _startup_lock(wait=min(5.0, timeout)):
         current = probe()
         if current.ready:
@@ -618,6 +627,41 @@ def _remove_quietly(path):
         pass
 
 
+def _installer_metadata(context):
+    """Bind the official download to the exact published release asset."""
+    request = urllib.request.Request(
+        OFFICIAL_RELEASE, headers={"User-Agent": "ForgeAI-Setup/0.1.1"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30, context=context) as response:
+            if response.geturl() != OFFICIAL_RELEASE:
+                raise ValueError
+            release = json.loads(response.read(1_000_001))
+        tag = release["tag_name"]
+        if release["draft"] or not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+            raise ValueError
+        (asset,) = [a for a in release["assets"] if a["name"] == "OllamaSetup.exe"]
+        url = (
+            f"https://github.com/ollama/ollama/releases/download/{tag}/OllamaSetup.exe"
+        )
+        size = asset["size"]
+        digest = asset["digest"]
+        if (
+            asset["state"] != "uploaded"
+            or asset["browser_download_url"] != url
+            or type(size) is not int
+            or not 0 < size <= MAX_INSTALLER_BYTES
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
+        ):
+            raise ValueError
+        return size, digest.removeprefix("sha256:")
+    except (OSError, HTTPException, KeyError, ValueError, TypeError, RecursionError):
+        raise Blocked(
+            "Could not verify official Ollama release metadata from GitHub. "
+            "Check connectivity or use the official download page."
+        ) from None
+
+
 def download_official_installer(
     dest_dir,
     *,
@@ -654,6 +698,9 @@ def download_official_installer(
         OFFICIAL_WINDOWS_INSTALLER,
         headers={"User-Agent": "ForgeAI-Setup/0.1.1"},
     )
+    expected_size, expected_digest = _installer_metadata(context)
+    if shutil.disk_usage(folder).free < expected_size + 32 * 1024**2:
+        raise Blocked("Not enough disk space for the official Ollama download.")
     deadline = time.monotonic() + timeout
     digest = hashlib.sha256()
     done = 0
@@ -678,6 +725,10 @@ def download_official_installer(
                 )
             length = response.headers.get("Content-Length")
             total = int(length) if isinstance(length, str) and length.isdigit() else 0
+            if total and total != expected_size:
+                raise Blocked(
+                    "Ollama installer size differs from the release. Retry later."
+                )
             with part.open("xb") as stream:
                 while True:
                     if cancelled():
@@ -690,7 +741,7 @@ def download_official_installer(
                     if not chunk:
                         break
                     done += len(chunk)
-                    if done > 1_500_000_000:
+                    if done > expected_size or done > MAX_INSTALLER_BYTES:
                         raise Blocked(
                             "Official Ollama installer exceeded the size limit."
                         )
@@ -701,6 +752,8 @@ def download_official_installer(
             raise Blocked("The official Ollama download was incomplete; retry setup.")
         if done == 0:
             raise Blocked("The official Ollama download was empty; retry setup.")
+        if done != expected_size or digest.hexdigest() != expected_digest:
+            raise Blocked("Ollama installer integrity check failed; retry setup.")
     except Blocked:
         _remove_quietly(part)
         raise
@@ -737,7 +790,31 @@ def download_official_installer(
     }
 
 
-def launch_official_installer(path):
+def _prepare_local_only(home):
+    """Publish new Ollama settings atomically without replacing existing files."""
+    folder = home / ".ollama"
+    target = folder / "server.json"
+    try:
+        if linked(folder) or linked(target):
+            raise Blocked(
+                "Linked Ollama settings refused. Check your Ollama installation."
+            )
+        folder.mkdir(mode=0o700, exist_ok=True)
+        if os.path.lexists(target):
+            if target.is_file():
+                return
+            raise Blocked("Check the existing Ollama server.json location.")
+        with tempfile.NamedTemporaryFile(dir=folder, delete_on_close=False) as file:
+            file.write(b'{"disable_ollama_cloud":true}\n')
+            file.close()
+            target.hardlink_to(file.name)
+    except OSError:
+        raise Blocked(
+            "Could not create local-only Ollama settings. Check disk space and permissions."
+        ) from None
+
+
+def launch_official_installer(path, *, expected_sha256):
     """Open a signature-verified official installer for the user to finish."""
     if os.name != "nt":
         raise Blocked(f"Open {OFFICIAL_PAGE} in a browser to install Ollama.")
@@ -749,6 +826,9 @@ def launch_official_installer(path):
         raise Blocked(
             "The Ollama installer signature is no longer valid; nothing was run."
         )
+    if _sha256_file(target) != expected_sha256:
+        raise Blocked("The verified installer changed; download it again.")
+    _prepare_local_only(Path.home())
     os.startfile(str(target))
     return True
 

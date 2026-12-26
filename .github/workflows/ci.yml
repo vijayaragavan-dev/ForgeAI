@@ -3,6 +3,12 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      windows_acceptance:
+        description: "Disposable Windows checks (live options install Ollama; model also pulls qwen3:1.7b)"
+        type: choice
+        default: skip
+        options: [skip, package, runtime, model]
 
 permissions:
   contents: read
@@ -31,6 +37,9 @@ jobs:
       - run: uv pip check
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
+      - name: Use a private test folder outside macOS system paths
+        if: runner.os == 'macOS'
+        run: echo "TMPDIR=$(mktemp -d "$HOME/forgeai-tests.XXXXXXXX")" >> "$GITHUB_ENV"
       - run: uv run --locked pytest -q --cov=forgeai --cov-fail-under=80
       - run: uv run --locked python scripts/benchmark.py
       - run: uv run --locked python scripts/evaluate.py
@@ -58,3 +67,8 @@ jobs:
       - run: uv build
       - run: uv run --locked python scripts/build_windows_installer.py
       - run: uv run --locked python scripts/verify_release.py --windows-installer
+      - name: Exercise per-user installation on a disposable Windows runner
+        if: github.event_name == 'workflow_dispatch' && inputs.windows_acceptance != 'skip' && github.ref == 'refs/heads/main'
+        env:
+          ACCEPTANCE: ${{ inputs.windows_acceptance }}
+        run: ./.github/scripts/windows-acceptance.ps1
