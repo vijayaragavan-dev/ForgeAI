@@ -1,5 +1,6 @@
 """A bounded, sequential controller. The model has no execution authority."""
 
+import ast
 import json
 import re
 from collections import Counter
@@ -11,7 +12,7 @@ from pydantic import Field, ValidationError
 from .changes import current
 from .config import Blocked, Failure, SafeStream, clean
 from .context import build, cost
-from .model import Reply
+from .model import Incomplete, Reply
 from .tools import BUILD, READ, Result, Strict, schemas
 from .workspace import digest
 
@@ -51,11 +52,41 @@ def clause_for(task, target, targets):
     return region.strip()
 
 
+def test_creation_rules(task, target):
+    path = target.casefold()
+    name = path.rsplit("/", 1)[-1]
+    if not path.endswith(".py") or not (
+        name.startswith("test")
+        or name.endswith("_test.py")
+        or path.startswith("tests/")
+    ):
+        return ""
+    if re.search(r"\bpytest\b", task, re.IGNORECASE) and not re.search(
+        r"\bunittest\b", task, re.IGNORECASE
+    ):
+        return (
+            "Write complete valid Python pytest tests: define top-level `test_...` "
+            "functions with `assert` statements and explicit imports from the local "
+            "module. Do not invent helper classes or functions."
+        )
+    return (
+        "Write complete valid Python unittest tests: start with `import unittest`, "
+        "define a class inheriting from `unittest.TestCase`, and put each check in a "
+        "`test_...` method using `self.assertEqual` or `self.assertRaises`. Copy any "
+        "explicit import and expected test case from the task; import named definitions "
+        "from their local module. Never copy or redefine implementation functions in the "
+        "test file. Do not define top-level unittest test functions, invent helper "
+        "functions, or add a main block."
+    )
+
+
 def create_prompt(task, target, targets):
+    test_rules = test_creation_rules(task, target)
     if len(targets) == 1:
+        extra = f" {test_rules}" if test_rules else ""
         return (
             f"Create {target} with one write_file call. Write complete valid Python "
-            "exactly as requested."
+            f"exactly as requested.{extra}"
         )
     clause = clause_for(task, target, targets)
     lines = [
@@ -70,7 +101,7 @@ def create_prompt(task, target, targets):
     lines.append(
         "Write complete plain minimal Python implementing exactly that part, nothing extra."
     )
-    rules = ""
+    rules = test_rules
     if re.search(r"\bimporting?\b|\bimports?\b", clause, re.IGNORECASE):
         rules += (
             " Write an explicit `from <module> import <name>` import for each imported "
@@ -130,6 +161,86 @@ def edit_prompt(task, target, targets, *, repair, append, fixword):
         )
     lines.append("Supply path and complete content, no Markdown.")
     return "\n".join(lines)
+
+
+CREATION = re.compile(r"^\s*(?:create|write|build|implement)\b", re.IGNORECASE)
+TEST_REQUEST = re.compile(
+    r"\b(?:unit\s+tests?|unittest|pytest|test\s+(?:suite|file|module))\b"
+    r"|\b(?:create|write|add|generate)\s+(?:a\s+|some\s+|the\s+)?tests?\b",
+    re.IGNORECASE,
+)
+PYTHON_REQUEST = re.compile(r"\b(?:python|unittest|pytest)\b|\.py\b", re.IGNORECASE)
+
+
+def unittest_creation(task, repo):
+    """Route filename-less Python+unit-test creation in a fresh workspace."""
+    return bool(
+        CREATION.match(task)
+        and TEST_REQUEST.search(task)
+        and PYTHON_REQUEST.search(task)
+        and not any(name.endswith(".py") for name in repo.files())
+    )
+
+
+def implementation_symbols(repo, name):
+    """List safe top-level names from a generated implementation for test imports."""
+    try:
+        tree = ast.parse(repo.read(name).decode("utf-8-sig"))
+    except (Failure, SyntaxError, ValueError, UnicodeError, OSError):
+        return []
+    names = [
+        node.name
+        for node in tree.body
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+        and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", node.name)
+    ]
+    return list(dict.fromkeys(names))[:12]
+
+
+def implementation_prompt():
+    return (
+        "Create exactly one Python implementation file for the user's exact task "
+        "with one write_file call. Choose a new plain filename in the workspace "
+        "root that is a valid Python module name ending in .py and is not a test "
+        "file. Write only the requested implementation definitions; do not include "
+        "tests, comments, docstrings or a demo main block unless the task requires "
+        "it. Write complete, compact, valid Python. Tests will be created "
+        "separately next. Supply path and complete content, no Markdown."
+    )
+
+
+def tests_prompt(implementation, symbols=()):
+    module = implementation.removesuffix(".py")
+    imports = (
+        f"`from {module} import {', '.join(symbols)}`"
+        if symbols
+        else f"an explicit `from {module} import Name` statement using the exact "
+        "top-level names generated there"
+    )
+    return (
+        f"Create exactly one separate unittest test file with one write_file call "
+        f'whose arguments must contain both "path" and "content". Set path to a '
+        f"new plain filename in the workspace root that starts with test and ends in "
+        f".py, different from {json.dumps(implementation)}; do not overwrite existing "
+        f"files. Start with `import unittest` and {imports}. "
+        f"Define a class that inherits from "
+        f"`unittest.TestCase` with one or more `test_...` methods using "
+        f"`self.assertEqual` or `self.assertRaises`; test the behavior and error "
+        f"cases requested in the user's task. Do not write top-level test "
+        f"functions, pytest tests, a main block, implementation code, comments or "
+        f"docstrings. Write complete, compact, valid Python. Supply both path and "
+        f"complete content in the call; no Markdown."
+    )
+
+
+def repair_prompt(implementation):
+    return (
+        f"Use edit_file on {json.dumps(implementation)} with exactly one call to "
+        "correct the implementation for the failing tests. Supply path, exact old "
+        "text and new replacement only; no line numbers. Use the observed failing "
+        "inputs and expected result to derive the correction. Never edit or weaken "
+        "tests. Write compact, complete, valid Python."
+    )
 
 
 @dataclass
@@ -201,43 +312,66 @@ class Agent:
         return self.report
 
     def request(self, instruction, names=(), schema=None):
-        if self.tools.cancelled():
-            raise KeyboardInterrupt
         definitions = schemas(names)
         history = "; ".join(
             f"{r.id} {r.name} {r.status} {r.path or ''}"
             for r in self.report.results[-4:]
         )
-        messages = build(
-            self.task,
-            self.cfg,
-            self.snippets,
-            definitions,
-            self.turns,
-            instruction,
-            "Earlier observations: " + history if history else "",
-        )
-        stream = SafeStream(self.emit)
-        try:
-            response = self.model.chat(
-                messages,
-                tools=definitions,
-                emit=stream.write if not schema else lambda s: None,
-                cancelled=self.tools.cancelled,
-                schema=schema,
+        current = instruction
+        attempt = 0
+        while True:
+            if self.tools.cancelled():
+                raise KeyboardInterrupt
+            messages = build(
+                self.task,
+                self.cfg,
+                self.snippets,
+                definitions,
+                self.turns,
+                current,
+                "Earlier observations: " + history if history else "",
             )
-        except BaseException:
+            stream = SafeStream(self.emit)
+            try:
+                response = self.model.chat(
+                    messages,
+                    tools=definitions,
+                    emit=stream.write if not schema else lambda s: None,
+                    cancelled=self.tools.cancelled,
+                    schema=schema,
+                )
+            except Incomplete:
+                stream.finish()
+                self.end_stream(cancelled=True)
+                if attempt >= self.cfg.retries:
+                    raise
+                attempt += 1
+                self.failures["incomplete"] += 1
+                self.notify(
+                    "Model output hit the generation limit; retrying with a compact "
+                    "single action."
+                )
+                current = instruction + (
+                    " The previous response hit the output limit. Return compact "
+                    "valid JSON only."
+                    if schema
+                    else " The previous response hit the output limit. Return one "
+                    "compact, complete native tool call only."
+                )
+                continue
+            except BaseException:
+                stream.finish()
+                self.end_stream(cancelled=True)
+                raise
             stream.finish()
-            self.end_stream(cancelled=True)
-            raise
-        stream.finish()
-        self.end_stream()
-        self.report.usage.append(
-            response.usage | {"estimated_tokens": cost(messages) + cost(definitions)}
-        )
-        if self.tools.cancelled():
-            raise KeyboardInterrupt
-        return response
+            self.end_stream()
+            self.report.usage.append(
+                response.usage
+                | {"estimated_tokens": cost(messages) + cost(definitions)}
+            )
+            if self.tools.cancelled():
+                raise KeyboardInterrupt
+            return response
 
     def run(self, task, prior=""):
         try:
@@ -345,6 +479,9 @@ class Agent:
         target = next(iter(targets)) if writing and len(targets) == 1 else None
         if creating:
             target = targets[0]
+        guided = (
+            writing and not targets and unittest_creation(self.task, self.tools.repo)
+        )
         focused = target and re.search(
             r"\b(create|write|edit|fix|refactor|change|update|implement)\b",
             self.task,
@@ -387,6 +524,16 @@ class Agent:
             elif fixword:
                 correction = " Correct the implementation to fix the described failure; never weaken tests."
             offered = names
+            guided_files = [
+                r
+                for r in self.report.results
+                if r.name == "write_file"
+                and r.path
+                and r.checkpoint
+                and r.status == "ok"
+            ]
+            guided_impl = guided_files[0].path if guided_files else ""
+            guided_mode = ""
             next_file = bool(
                 creating
                 and previous
@@ -395,7 +542,45 @@ class Agent:
             )
             if next_file:
                 target = targets[targets.index(target) + 1]
-            if (
+            if guided and not guided_files:
+                offered = ["write_file"]
+                guided_mode = "implementation"
+                prompt = implementation_prompt()
+                reply = self.request(prompt, offered)
+            elif guided and len(guided_files) == 1:
+                offered = ["write_file"]
+                guided_mode = "tests"
+                prompt = tests_prompt(
+                    guided_impl,
+                    implementation_symbols(self.tools.repo, guided_impl),
+                )
+                reply = self.request(prompt, offered)
+            elif guided:
+                if (
+                    repair
+                    and previous
+                    and previous.name == "run_tests"
+                    and previous.exit_code is not None
+                ):
+                    self.controller_call("read_file", path=guided_impl)
+                    continue
+                if (
+                    previous
+                    and previous.name == "read_file"
+                    and previous.status == "ok"
+                ):
+                    offered = ["edit_file"]
+                    guided_mode = "repair"
+                    prompt = repair_prompt(guided_impl)
+                    reply = self.request(prompt, offered)
+                else:
+                    self.notify(
+                        "Controller: verify the requested files with discovered tests."
+                    )
+                    if self.controller_call("run_tests").status == "ok":
+                        break
+                    continue
+            elif (
                 focused
                 and (previous is None or next_file)
                 and not self.tools.repo.path(target, missing=True).exists()
@@ -430,9 +615,12 @@ class Agent:
                 prompt = instruction + correction
                 reply = self.request(prompt, names)
             self.report.text = reply.text
+            repairing = bool(
+                writing and repair and self.tests_failed() and offered == ["edit_file"]
+            )
             while (
                 not reply.calls
-                and not reply.text.strip()
+                and (guided_mode or repairing or not reply.text.strip())
                 and self.failures["empty"] < self.cfg.retries
             ):
                 # No calls were returned; no side effect can be replayed here.
@@ -440,12 +628,25 @@ class Agent:
                 self.notify(
                     "Empty model response. Retrying with the same bounded request."
                 )
-                reply = self.request(
-                    prompt
-                    + " The previous response was empty. Return the native tool call now; do not return blank text.",
-                    offered,
+                suffix = (
+                    " The previous response was empty. Return the native tool call now; do not return blank text."
+                    if not reply.text.strip()
+                    else " The previous response did not call a tool. Return exactly one native tool call now; do not return prose."
                 )
+                reply = self.request(prompt + suffix, offered)
                 self.report.text = reply.text
+            if guided_mode and not reply.calls:
+                raise Failure(
+                    f"Model did not return a native tool call for the {guided_mode} "
+                    "step; no further changes were made. Retry or inspect recorded "
+                    "files and tests."
+                )
+            if repairing and not reply.calls:
+                raise Failure(
+                    "Model did not return a native tool call for the repair step; "
+                    "no further changes were made. Retry or inspect recorded files "
+                    "and tests."
+                )
             if not reply.calls:
                 last_change = max(
                     (i for i, r in enumerate(self.report.results) if r.path), default=-1
@@ -467,6 +668,85 @@ class Agent:
                 if not reply.text.strip():
                     raise Failure("Empty response.")
                 break
+            if guided_mode:
+                invalid_attempts = 0
+                while True:
+                    try:
+                        paths = [
+                            self.tools.validate(raw)[0].args.get("path")
+                            for raw in reply.calls
+                        ]
+                    except Blocked as exc:
+                        if str(exc) != "Invalid tool arguments.":
+                            raise
+                        if invalid_attempts >= self.cfg.retries:
+                            raise Blocked(
+                                f"Invalid tool arguments for the {guided_mode} step; "
+                                "supply path and complete required fields in one native "
+                                "call."
+                            ) from None
+                        invalid_attempts += 1
+                        self.failures["invalid"] += 1
+                        self.notify(
+                            "Model returned invalid tool arguments; retrying with "
+                            "required field guidance."
+                        )
+                        required = (
+                            'Return exactly one edit_file call with "path", "old" and '
+                            '"new" arguments.'
+                            if guided_mode == "repair"
+                            else 'Return exactly one write_file call with both "path" '
+                            'and "content" arguments.'
+                        )
+                        reply = self.request(
+                            prompt
+                            + " The previous tool call was invalid or omitted required "
+                            "arguments. " + required,
+                            offered,
+                        )
+                        self.report.text = reply.text
+                        if not reply.calls:
+                            raise Failure(
+                                "Model did not return a native tool call after invalid "
+                                f"arguments in the {guided_mode} step; no further "
+                                "changes were made. Retry or inspect recorded files "
+                                "and tests."
+                            ) from None
+                        continue
+                    break
+                if guided_mode == "repair":
+                    if paths != [guided_impl]:
+                        raise Blocked("Repair must edit only the implementation file.")
+                elif len(paths) != 1:
+                    raise Blocked("Submit one file creation per request.")
+                elif guided_mode == "implementation":
+                    name = paths[0]
+                    if (
+                        not isinstance(name, str)
+                        or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*\.py", name)
+                        or name.casefold().startswith("test")
+                        or name.casefold().endswith("_test.py")
+                        or name.casefold() == "conftest.py"
+                    ):
+                        raise Blocked(
+                            "Choose one new non-test .py module filename in the workspace root."
+                        )
+                    if self.tools.repo.path(name, missing=True).exists():
+                        raise Blocked("Implementation path already exists.")
+                else:
+                    name = paths[0]
+                    if not isinstance(name, str):
+                        raise Blocked(
+                            "Name the unittest file test_*.py in the workspace root."
+                        )
+                    if name == guided_impl:
+                        raise Blocked("Create a new test file path.")
+                    if not re.fullmatch(r"test[A-Za-z0-9_]*\.py", name):
+                        raise Blocked(
+                            "Name the unittest file test_*.py in the workspace root."
+                        )
+                    if self.tools.repo.path(name, missing=True).exists():
+                        raise Blocked("Create a new test file path.")
             if focused and len(offered) == 1:
                 paths = [
                     self.tools.validate(raw)[0].args.get("path") for raw in reply.calls

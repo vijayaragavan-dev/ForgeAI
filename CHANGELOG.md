@@ -66,8 +66,42 @@ Live inference on Linux/macOS is not verified.
 - Documentation for installation, configuration, upgrades/removal, security,
   contributing, benchmarks, threat boundaries and the local release checklist.
 
+### Fixed
+
+- Build acceptance defect: the exact filename-less calculator task failed
+  after plan approval with `Incomplete model output; no pending calls used.`
+  The model adapter now raises actionable `Incomplete` errors for non-stop
+  `done_reason` values (including the 512-token generation limit), and
+  `Agent.request` retries incomplete output within the shared retry budget
+  without using partial calls, preserving stream finish and cancellation
+  callbacks. For filename-less fresh-repo Python `Create`/`Write`/`Build`/
+  `Implement` tasks with explicit unittest/pytest intent, the controller
+  decomposes work into compact single-tool implementation, separate unittest
+  and read-then-edit repair steps with root filename, overwrite and
+  implementation-only repair checks. Explicit test-file creation prompts add
+  unittest/pytest structure guidance; invalid guided tool arguments, empty
+  responses and prose-only focused replies retry with required-field guidance
+  under shared bounds. Approvals, registry policy, containment, strict
+  validation, test protections and reviewed-AST gates are unchanged. Ollama SDK
+  tool-schema annotation stripping is documented and covered by strict
+  parse/registry revalidation tests rather than an SDK patch.
+
 ### Verification
 
+- Acceptance defect validation (2026-12-26): `uv sync --locked`, `uv lock
+  --check`, `uv pip check` (32 packages compatible), 168 offline tests with
+  92.14% coverage against the 80% gate, Ruff lint/format, scripted benchmark
+  7/7 (10 observed test passes, 8/8 valid calls, 22 approvals, 0.81–0.89 s per
+  case) and scripted evaluation 11/11 (90/90 assertions, 15/15 valid calls, 28
+  approvals) passed. Fresh final-code live `qwen3:1.7b` runs through the
+  production path: exact calculator task 2/3 (95.80 s/5 tests and 114.86 s/6
+  tests passed; one 146.22 s run stopped with an actionable tests-step block
+  after syntax-invalid generated code and empty replies), single-file creation
+  passed (29.14 s; 1 test), two-file creation passed (44.84 s; 2 tests) and
+  unit-test generation passed (40.77 s; 2 tests) though the model duplicated
+  the function instead of importing the existing module. Legacy
+  `scripts/benchmark.py --live` scored 6/7 (193.09 s; 8 test passes; 8/8 valid
+  calls; 21 approvals; `tests` case blocked by the reviewed-AST gate).
 - Phase 15/16 validation (2026-12-26): `uv sync --locked`, `uv lock --check`,
   `uv pip check` (32 packages compatible), 135 offline tests with 91.89%
   coverage (80% gate), Ruff lint/format, scripted benchmark 7/7 (10 test passes,
@@ -176,7 +210,16 @@ Live inference on Linux/macOS is not verified.
 - Live model evidence remains a small, fixture-informed sample; larger
   multi-file tasks and unattended repair are unsupported. The Phase 16
   `qwen3:1.7b` live evaluation passed 7/11 cases with genuine model/tool
-  failures, and `qwen2.5-coder:3b` emitted no native tool calls.
+  failures, and `qwen2.5-coder:3b` emitted no native tool calls. Final-code
+  acceptance reruns passed the exact calculator task 2/3 times; the failure
+  was a bounded tests-step block after syntax-invalid generated code. Live
+  unit-test generation passed execution but duplicated the function instead
+  of importing the existing module, and legacy live benchmark scored 6/7 with
+  its `tests` case blocked by the reviewed-AST gate.
+- Some Ollama Python SDK versions strip JSON-Schema annotations
+  (`additionalProperties`, `maxLength`, `maximum`) while serializing tools;
+  ForgeAI revalidates all schema constraints in strict parsing and the
+  registry, with regression tests, rather than patching the SDK.
 - Approved commands and tests run with user privileges without an OS or
   network sandbox. Local history is unencrypted and screening is heuristic.
 - `forge-ai` and `forgeai-local` already exist on PyPI as unrelated projects;

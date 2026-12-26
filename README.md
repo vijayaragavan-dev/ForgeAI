@@ -16,43 +16,58 @@ hosted fallback or telemetry.
 ForgeAI is an experimental preview, not production-ready software. Local
 validation on Windows 11 x64 with Python 3.12.16 and Ollama 0.40.19 includes:
 
-- 135 passing offline tests with 91.89% measured coverage (80% gate), plus Ruff
+- 168 passing offline tests with 92.14% measured coverage (80% gate), plus Ruff
   lint and format checks.
 - A scripted seven-task benchmark passing 7/7 (10 observed test passes, 8/8
-  schema-valid calls, 22 approvals) and a scripted 11-task independent
-  evaluation harness self-test passing 11/11 (90/90 assertions) through real
-  files and tests.
-- A fresh legacy `benchmark.py --live` run on the current source with
-  `qwen3:1.7b` passing 7/7 (207.63 s; 10 observed test passes, 8/8 valid
-  calls, 22 approvals, 7.24–9.56 tokens/s).
+  schema-valid calls, 22 approvals; 0.81–0.89 s per case) and a scripted 11-task
+  independent evaluation harness self-test passing 11/11 (90/90 assertions, 15/15
+  schema-valid calls, 28 approvals) through real files and tests.
+- Acceptance defect fix on the current candidate: the exact filename-less
+  calculator Build task had failed after plan approval with `Incomplete model
+  output; no pending calls used.` because broad Build prompts on `qwen3:1.7b` hit
+  the 512-token output cap or returned too many calls. Bounded incomplete-response
+  retry, compact controller-guided single-tool prompts for filename-less
+  Python+unittest creation, required-field invalid-argument recovery and
+  actionable errors were added without weakening approvals, containment, schemas
+  or test protections. Final-code live `qwen3:1.7b` runs passed the exact
+  calculator task 2/3 times (5 and 6 observed tests; one bounded tests-step
+  failure after a syntax-invalid implementation), single-file creation (1 test),
+  two-file import/main-guard creation (2 tests) and unit-test generation/execution
+  (2 tests; the model duplicated the function instead of importing the existing
+  module, a known 1.7B limitation).
+- A fresh legacy `benchmark.py --live` run on the current candidate passed 6/7
+  (193.09 s; 8 observed test passes, 8/8 valid calls, 21 approvals, 8.13–9.16
+  tokens/s); the `tests` case was blocked by the reviewed-AST gate (`Unreviewed
+  program: no execution.`). An earlier run on revision `04a9a51` passed 7/7
+  (207.63 s).
 - A genuine Windows Terminal interactive smoke test of bare `forgeai`:
   welcome/status, `/help`, Tab completion, model catalog and chat-only warning,
   `/sessions`, `/diff`, multiline Ask input, cancellation, `/plan`, read-only
   `/resume` without replay, `/clear`, confirmed `/forget`, Build plan/action
   approvals and denials, approved edit/test execution, `/undo` and clean exit.
-- Independent disposable-repository live evaluation on the current source:
+- Independent disposable-repository live evaluation on revision `04a9a51`:
   `qwen3:1.7b` passed 7/11 cases (63/79 assertions, suite exit 1; four failures
   were genuine model/tool-output blocks: unchanged write, stale hash and
   invalid tool arguments; full details in [benchmarks](docs/BENCHMARKS.md)).
   Noncommercial `qwen2.5-coder:3b` passed 2/11 records because it emitted zero
   native tool calls.
-- A built wheel and source archive verified for exact tracked contents,
-  license metadata, clean offline wheel installation and isolated CLI startup.
-- Isolated clean `uv tool install`, documented `--force` reinstall/upgrade and
-  uninstall validation of the local wheel.
+- Built wheels and source archives verified for exact tracked contents, license
+  metadata, clean offline wheel installation and isolated CLI startup, plus
+  isolated clean `uv tool install`, documented `--force` reinstall/upgrade and
+  uninstall validation of the earlier local wheel.
 
-Hosted CI passed on Windows, Ubuntu and macOS for source revision `04a9a51`
-(run `51865744964`): locked sync and dependency checks, Ruff, offline tests,
-scripted benchmark 7/7, scripted independent evaluation 11/11, wheel/sdist
-build, exact archive checks and isolated clean `uv tool install`,
-`--force` reinstall/upgrade and uninstall all succeeded. Windows ran 135 tests
-with 91.89% measured coverage and 31 locked dependencies; Ubuntu and macOS each
-ran 134 tests with 1 Windows-only ignore test skipped (91.98%, 30 applicable
-locked dependencies). An earlier CI run on `48b271f` exposed that the new
+Hosted CI passed on Windows, Ubuntu and macOS for earlier source revision
+`04a9a51` (run `51865744964`): locked sync and dependency checks, Ruff, offline
+tests, scripted benchmark 7/7, scripted independent evaluation 11/11,
+wheel/sdist build, exact archive checks and isolated clean `uv tool install`,
+`--force` reinstall/upgrade and uninstall all succeeded. That run exercised 135
+Windows tests at 91.89% coverage and 31 locked dependencies; Ubuntu and macOS
+each ran 134 tests with 1 Windows-only ignore test skipped (91.98%, 30
+applicable locked dependencies). An earlier CI run on `48b271f` exposed that the
 evaluation harness did not resolve temp-directory paths before the store's
 workspace check; `04a9a51` normalized those paths and added a regression test.
-See the Actions tab for results on the current revision; live Ollama inference
-has been verified only on Windows so far. See
+Hosted CI for the acceptance-fix candidate is recorded below once complete;
+live Ollama inference has been verified only on Windows so far. See
 [benchmarks](docs/BENCHMARKS.md) for results, variance and limits.
 
 ## Features
@@ -70,8 +85,12 @@ has been verified only on Windows so far. See
   changed since. External processes are not isolated.
 - **Tests and bounded repair.** The agent detects unittest or pytest, proposes
   a verification command, feeds observed failures back for a bounded repair,
-  and reports final file hashes and observed test results. It never installs
-  dependencies or treats its own claims as proof.
+  and reports final file hashes and observed test results. Filename-less
+  fresh-repo Python tasks are split into compact single-tool implementation,
+  unittest and repair steps with root filename checks; repair can edit only
+  the implementation. Empty, incomplete (512-token limit) and malformed
+  replies are retried under shared bounds without using partial calls. It never
+  installs dependencies or treats its own claims as proof.
 - **Durable local sessions.** History lives in SQLite outside the workspace.
   Review with `forgeai sessions`, inspect and continue read-only with
   `forgeai resume`, and remove one session plus undo data with `forgeai forget`.
@@ -319,27 +338,47 @@ the Phase 12 final run). Application source changed in Phase 15 (interactive
 terminal UI, controller callbacks and model adapter), so those earlier suites
 are historical; the independent evaluation below ran on the current source.
 
-Also on the current source, one fresh legacy `scripts/benchmark.py --live` run
-with `qwen3:1.7b` passed 7/7 (exit 0; 207.63 s; 10 observed test passes, 8/8
-valid calls, 22 approvals, 7.24–9.56 tokens/s).
+On the earlier Phase 15/16 source (`04a9a51`), one fresh legacy
+`scripts/benchmark.py --live` run with `qwen3:1.7b` passed 7/7 (exit 0;
+207.63 s; 10 observed test passes, 8/8 valid calls, 22 approvals, 7.24–9.56
+tokens/s). A fresh run of the same unmodified harness on the acceptance-fix
+candidate passed 6/7 (193.09 s; 8 observed test passes, 8/8 valid calls, 21
+approvals, 8.13–9.16 tokens/s); the `tests` case was blocked by the
+reviewed-AST gate (`Unreviewed program: no execution.`), preserving the rule
+that only reviewed programs run. The local sampling variance and fixture-only
+nature remain as documented.
 
 Phase 16's independent disposable-repository suite (`scripts/evaluate.py`, 11
 tasks using the real controller, registry, workspace, state store and model
 adapter) passed its offline scripted self-test 11/11 with 90/90 assertions.
-Live `qwen3:1.7b` passed **7/11** cases (63/79 assertions; 24 model requests,
-16 native calls with 15 schema-valid; 21 approvals; 223.71 s total). Failures
-were genuine unchanged-write, stale-hash and invalid-tool-argument blocks.
-Noncommercial `qwen2.5-coder:3b` passed 2/11 records (34/79 assertions; 20 model
-requests; zero native tool calls; 568.18 s total). This remains a tiny
-fixture-informed sample and does not establish general coding ability. Full
-per-task tokens, timing, memory, failure details, methodology and earlier
-attempts are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+On revision `04a9a51`, live `qwen3:1.7b` passed **7/11** cases (63/79
+assertions; 24 model requests, 16 native calls with 15 schema-valid; 21
+approvals; 223.71 s total). Failures were genuine unchanged-write, stale-hash
+and invalid-tool-argument blocks. Noncommercial `qwen2.5-coder:3b` passed 2/11
+records (34/79 assertions; 20 model requests; zero native tool calls; 568.18 s
+total). On the acceptance-fix candidate, five fresh production-path live
+scenarios passed single-file creation, two-file creation, unit-test generation
+and two of three exact calculator repeats; the one calculator failure was a
+bounded tests-step block after a syntax-invalid generated file, and the
+generated unit test duplicated the function instead of importing the existing
+module. This remains a tiny fixture-informed sample and does not establish
+general coding ability. Full per-task tokens, timing, memory, failure details,
+methodology and earlier attempts are in
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 ## Limitations
 
 - Experimental scope is small Python projects and text files. Larger
   multi-file changes and unattended repair are unsupported; passing fixture
-  tests is not a general accuracy claim.
+  tests is not a general accuracy claim. The tested 1.7B model remains variable:
+  one of three final exact-calculator runs stopped at a bounded tests-step block
+  after generating invalid Python syntax, and the live unit-test generation run
+  duplicated the implementation function instead of importing the existing
+  module.
+- The Ollama Python SDK version used here drops JSON-Schema annotations
+  (`additionalProperties`, `maxLength`, `maximum`) while serializing tool
+  schemas; ForgeAI does not patch the SDK, revalidates every Pydantic constraint
+  in strict parsing and the registry, and covers this with regression tests.
 - Windows 11 x64 / Python 3.12 is the only platform with live verification.
   Hosted CI runs offline tests, builds, release checks and isolated tool
   installation on Windows, Linux and macOS; live Ollama inference on Linux and

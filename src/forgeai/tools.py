@@ -91,6 +91,8 @@ BUILD = {
 
 
 def schemas(names):
+    # Some Ollama SDK versions drop JSON-Schema annotations when serializing
+    # tools; parse() and Registry.validate reapply every Pydantic constraint.
     result = []
     for name in names:
         data = (READ | BUILD)[name].model_json_schema()

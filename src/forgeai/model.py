@@ -20,6 +20,27 @@ class Unavailable(Failure):
         super().__init__(message, 3)
 
 
+GENERATION_LIMIT = 512
+
+
+class Incomplete(Failure):
+    """The runtime stopped early; discard any partial calls and retry safely."""
+
+    def __init__(self, reason=""):
+        if reason == "length":
+            message = (
+                f"Model output reached the {GENERATION_LIMIT}-token generation limit "
+                "before a complete action; no partial tool calls were used. Retry "
+                "with a smaller, single-step request."
+            )
+        else:
+            message = (
+                "Model output ended before completion; no partial tool calls were "
+                "used. Retry with a smaller, single-step request."
+            )
+        super().__init__(message)
+
+
 def metadata(route, body=None, *, timeout=5):
     try:
         with closing(HTTPConnection("127.0.0.1", 11434, timeout=timeout)) as conn:
@@ -208,7 +229,7 @@ class LocalModel:
                     options={
                         "num_ctx": cfg.context,
                         "temperature": cfg.temperature,
-                        "num_predict": 512,
+                        "num_predict": GENERATION_LIMIT,
                     },
                 )
                 for part in stream:
@@ -227,14 +248,14 @@ class LocalModel:
                             }
                         )
                     if len(result.calls) > 4 or len(result.text) > 65536:
-                        raise Failure("Excessive model response.")
+                        raise Failure(
+                            "Excessive model response. Request one compact action at a time."
+                        )
                     if piece:
                         emit(piece)
                     if part.done:
                         if part.done_reason not in ("stop", None, ""):
-                            raise Failure(
-                                "Incomplete model output; no pending calls used."
-                            )
+                            raise Incomplete(part.done_reason)
                         result.usage = {
                             k: getattr(part, k, None)
                             for k in (

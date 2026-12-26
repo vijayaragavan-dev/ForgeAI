@@ -347,6 +347,107 @@ This is one run of the small fixture-informed suite with a reviewed-AST gate
 and is separate from the independent `evaluate.py` results above; neither
 establishes general coding ability.
 
+## Build acceptance defect fix (2026-12-26)
+
+A Build acceptance test of the exact filename-less task `Create a Python
+calculator supporting addition, subtraction, multiplication and division.
+Handle division by zero. Create unit tests using unittest, execute the tests
+and report the actual results.` failed after plan approval with `FAILED:
+Incomplete model output; no pending calls used.` Offline probes and live logs
+showed that the broad 11-tool Build prompt made `qwen3:1.7b` either hit the
+512-token `num_predict` limit (`done_reason="length"`) with no complete call,
+or emit more than four calls and trigger `Excessive model response.`; plan
+generation still succeeded.
+
+The runtime now raises an actionable `Incomplete` error for non-stop
+`done_reason` values (distinguishing the 512-token limit), and
+`Agent.request()` retries incomplete output up to the shared `cfg.retries`
+budget while discarding partial calls and preserving stream finish and
+cancellation callbacks. For fresh-repo filename-less tasks whose start verb is
+`create`/`write`/`build`/`implement` and whose text has explicit Python and
+unittest/pytest intent, the controller guides: one compact `write_file`
+implementation prompt, one separate `write_file` unittest prompt built from
+AST-extracted top-level names, controller-discovered `run_tests`, and a
+bounded read-then-`edit_file` repair restricted to the implementation file.
+Generated paths must be new plain root module/test names; overwrites and test
+edits are blocked. Invalid guided tool arguments retry with required-field
+guidance; empty and prose-only replies retry under the shared budget for
+focused, guided and repair steps; explicit test-file creation prompts add
+unittest/pytest structure rules. Exact approvals (including the approved
+plan), registry policy, path containment, hash checks, test protections and
+reviewed-AST gates are unchanged.
+
+Separate wire probes showed that the installed Ollama Python SDK drops
+JSON-Schema annotations (`additionalProperties`, `maxLength`, `maximum`) while
+serializing tool schemas, retaining basic type/required/properties data.
+ForgeAI did not patch the SDK; `tools.schemas` documents the stripping and
+strict `parse()`/`Registry.validate()` Pydantic revalidation remains the
+authority, with regression tests asserting rejected and accepted constraints
+even when the wire schema lacks annotations.
+
+### Final-code live scenario matrix
+
+Fresh disposable projects were driven through the production `Agent`,
+`LocalModel`, `Registry`, `Workspace`, `Store` and approval callback with
+cloud disabled, Ollama 0.40.19, `qwen3:1.7b`, default settings (4,096 context,
+temperature 0.1, 10 steps, 2 retries, thinking off) on the same Windows 11 x64
+host. The temporary runner only logged requests/replies and auto-approved each
+exact proposal offered by the registry; it added no policy override. Single-
+file, multi-file and unit-test scenarios pre-seeded their fixture file or test;
+the exact calculator scenarios started with an empty project.
+
+| Scenario | Run | Outcome | Elapsed s | Approved proposals | Observed tests | Notes |
+|---|---|---|---:|---:|---:|---|
+| Exact calculator task | `final_exact6` | failed: tests step | 146.22 | 2 | 0 | Generated `calculator.py` had invalid syntax (`print(calc.divide(10, 5)}`) and a demo block; three tests-step requests returned no call after bounded empty retries. Actionable block: `Model did not return a native tool call for the tests step; no further changes were made. Retry or inspect recorded files and tests.` |
+| Exact calculator task | `final_exact7` | passed | 95.80 | 4 | 5 | `calculator.py` functions and `test_calculator.py`; divide-by-zero test passed. |
+| Exact calculator task | `final_exact8` | passed | 114.86 | 4 | 6 | `calculator.py` `Calculator` class and `test_calculator.py`; division and divide-by-zero tests passed. |
+| Single-file creation | `final_single2b` | passed | 29.14 | 3 | 1 | `hello.py` `greet` passed pre-seeded `test_hello.py`. |
+| Two-file creation | `final_multi2` | passed | 44.84 | 4 | 2 | `greet.py` plus `main.py` explicit import and main guard passed pre-seeded `test_greet.py`. |
+| Unit-test generation | `final_tests4` | passed with caveat | 40.77 | 3 | 2 | Generated `test_temperature.py` executed 2 tests, but duplicated `c_to_f` inside the test file instead of importing it from `temperature.py`; task coverage is not guaranteed. |
+
+Earlier diagnostic runs on intermediate revisions also passed the exact task
+(`final_exact1` 128.49 s, 6 tests; `final_exact2` 109.89 s, 6 tests), exposed
+missing `path` arguments in three runs (`final_exact3`–`final_exact5`, all
+blocked before creating tests), and showed malformed/duplicated test output
+(`final_tests1` malformed unittest helpers; `final_tests2`–`final_tests4`
+duplicated implementation helpers). Those earlier attempts are not counted as
+final-code evidence.
+
+### Legacy live benchmark on the fix candidate
+
+The unmodified `scripts/benchmark.py --live` harness (fixture-only policy and
+reviewed-AST execution gate) was run once on the fix candidate with
+`qwen3:1.7b`; it passed **6/7** cases (suite exit 1), 193.09 s total, 8/8
+schema-valid native calls, 21 approvals, 8 observed test passes, 5,356 prompt
+and 761 generated tokens, 8.13–9.16 tokens/s, and 1,886,629,395 loaded bytes
+reported by Ollama.
+
+| Task | Outcome | s | Valid calls | Tests | Approvals |
+|---|---|---:|---:|---:|---:|
+| generate | pass | 16.86 | 1/1 | 1 | 3 |
+| multi | pass | 39.44 | 2/2 | 2 | 4 |
+| fix | pass | 26.89 | 1/1 | 1 | 3 |
+| feature | pass | 26.59 | 1/1 | 2 | 3 |
+| tests | blocked: reviewed-AST gate | 28.67 | 1/1 | 0 | 2 |
+| repair | pass | 29.30 | 1/1 | 1 | 3 |
+| refactor | pass | 25.34 | 1/1 | 1 | 3 |
+
+The `tests` case ended with `Unreviewed program: no execution.` because the
+generated test program did not match the reviewed reference syntax tree, so
+its tests never ran; the gate behaved as designed. This is one small
+fixture-informed run with local sampling variance, not general capability
+evidence.
+
+### Offline gates on the fix candidate
+
+`uv sync --locked`, `uv lock --check` and `uv pip check` reported 32 compatible
+packages; Ruff lint and format checks passed; `pytest -q
+--cov=forgeai --cov-fail-under=80` passed 168 tests at 92.14% measured
+coverage. Scripted `scripts/benchmark.py` passed 7/7 (10 test passes, 8/8
+valid calls, 22 approvals; 0.81–0.89 s per case, 5.92 s sum) and scripted
+`scripts/evaluate.py` passed 11/11 (90/90 assertions, 15/15 valid calls, 28
+approvals; 7.62 s sum).
+
 ## Earlier benchmark attempts and limitations
 
 The first seven-case live run passed generate, fix, tests and refactor.

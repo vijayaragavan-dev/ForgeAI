@@ -5,7 +5,7 @@ from conftest import request
 
 from forgeai.config import Blocked
 from forgeai.tools import BUILD, schemas
-from forgeai.workspace import digest
+from forgeai.workspace import CAP, digest
 
 
 @pytest.mark.parametrize("mode", ["ask", "plan", "other"])
@@ -34,6 +34,34 @@ def test_modes(reg, mode):
 )
 def test_validation(reg, raw):
     assert reg.dispatch(raw).status == "denied"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        request("list_files", limit=151),
+        request("read_file", path="x", start=0),
+        request("search_code", query="", limit=5),
+        request("write_file", path="x", content="a" * (CAP + 1)),
+        request("edit_file", path="x", old="", new="a"),
+        request("run_command", argv=["python"], timeout=301),
+        request("update_plan", step=9, status="done"),
+        request("restore_checkpoint", checkpoint="short"),
+    ],
+)
+def test_wire_constraints_revalidated_by_registry(reg, raw):
+    assert reg.dispatch(raw).status == "denied"
+
+
+def test_schema_constraints_present():
+    data = {
+        item["function"]["name"]: item["function"]["parameters"]
+        for item in schemas(BUILD)
+    }
+    write = data["write_file"]
+    assert write["additionalProperties"] is False
+    assert write["properties"]["content"]["maxLength"] == CAP
+    assert data["update_plan"]["properties"]["step"]["maximum"] == 8
 
 
 def test_atomic_edit(reg):

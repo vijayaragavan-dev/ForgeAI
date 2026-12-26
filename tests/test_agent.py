@@ -1,8 +1,19 @@
 import pytest
 from conftest import request
 
-from forgeai.agent import Agent, clause_for, create_prompt, edit_prompt
-from forgeai.model import Reply
+from forgeai.agent import (
+    Agent,
+    clause_for,
+    create_prompt,
+    edit_prompt,
+    implementation_prompt,
+    implementation_symbols,
+    repair_prompt,
+    unittest_creation,
+)
+from forgeai.agent import tests_prompt as unittest_file_prompt
+from forgeai.model import Incomplete, Reply
+from forgeai.tools import BUILD, READ
 
 PLAN = '{"steps":["Implement","Test"]}'
 
@@ -11,12 +22,16 @@ class Fake:
     def __init__(self, *replies):
         self.responses = iter(replies)
         self.messages = []
+        self.offered = []
 
     def check(self):
         return {"completion", "tools"}
 
     def chat(self, messages, **kwargs):
         self.messages.append(messages)
+        self.offered.append(
+            [tool["function"]["name"] for tool in kwargs.get("tools") or []]
+        )
         next_response = next(self.responses)
         if isinstance(next_response, BaseException):
             raise next_response
@@ -183,6 +198,21 @@ def test_focused_prompts_are_task_authoritative():
         "Create only.py with one write_file call. Write complete valid Python "
         "exactly as requested."
     )
+    test_prompt = create_prompt(
+        "Create test_calc.py using unittest for calc.py.",
+        "test_calc.py",
+        ["test_calc.py"],
+    )
+    assert (
+        "unittest.TestCase" in test_prompt and "Do not define top-level" in test_prompt
+    )
+    assert "Never copy or redefine implementation functions" in test_prompt
+    pytest_prompt = create_prompt(
+        "Create tests/test_calc.py using pytest for calc.py.",
+        "tests/test_calc.py",
+        ["tests/test_calc.py"],
+    )
+    assert "pytest tests" in pytest_prompt and "unittest.TestCase" not in pytest_prompt
     edit = edit_prompt(
         "Update alpha.py: keep f and append g(n) returning n.",
         "alpha.py",
@@ -202,6 +232,73 @@ def test_focused_prompts_are_task_authoritative():
     )
     assert "observed failing inputs and expected result" in repair
     assert "Never change or weaken tests" in repair
+    implementation = implementation_prompt()
+    assert "one write_file call" in implementation and "no tests" not in implementation
+    assert "do not include tests" in implementation
+    assert "workspace root" in implementation
+    generated = unittest_file_prompt("calculator.py", ("Calculator",))
+    assert (
+        "from calculator import Calculator" in generated
+        and "unittest.TestCase" in generated
+        and 'different from "calculator.py"' in generated
+        and "Do not write top-level test functions" in generated
+        and 'both "path" and "content"' in generated
+    )
+    fallback = unittest_file_prompt("broken.py")
+    assert (
+        "from broken import Name" in fallback
+        and "<names defined there>" not in fallback
+    )
+    fix = repair_prompt("calculator.py")
+    assert 'edit_file on "calculator.py"' in fix
+    assert "Never edit or weaken tests" in fix
+
+
+def test_guided_creation_intent_boundaries(fresh):
+    assert unittest_creation(CALCULATOR_TASK, fresh.repo)
+    assert not unittest_creation(
+        "Create a Python script that tests network connectivity and reports status.",
+        fresh.repo,
+    )
+    existing = fresh.repo.root / "existing.py"
+    existing.write_text("value = 1\n")
+    assert not unittest_creation(CALCULATOR_TASK, fresh.repo)
+
+
+def test_guided_creation_requires_fresh_filename_less_task(fresh):
+    fake = Fake(PLAN, Reply("No change requested."))
+    result = Agent(fake, fresh).run(
+        "Create a Python script that tests network connectivity and reports status."
+    )
+    assert fake.offered == [[], list(READ) + list(BUILD)]
+    assert result.code == 1 and "No verified file changes" in result.reason
+
+    fresh.plan = []
+    (fresh.repo.root / "existing.py").write_text("value = 1\n")
+    fake = Fake(PLAN, Reply("No change requested."))
+    result = Agent(fake, fresh).run(CALCULATOR_TASK)
+    assert fake.offered == [[], list(READ) + list(BUILD)]
+    assert result.code == 1 and "No verified file changes" in result.reason
+
+
+def test_implementation_symbols_lists_only_safe_top_level_names(fresh):
+    root = fresh.repo.root
+    (root / "sample.py").write_text(
+        "import os\n"
+        "value = 1\n"
+        "def f():\n"
+        "    pass\n"
+        "class C:\n"
+        "    pass\n"
+        "async def g():\n"
+        "    pass\n"
+        "def f():\n"
+        "    pass\n"
+    )
+    assert implementation_symbols(fresh.repo, "sample.py") == ["f", "C", "g"]
+    (root / "broken.py").write_text("def broken(:\n")
+    assert implementation_symbols(fresh.repo, "broken.py") == []
+    assert implementation_symbols(fresh.repo, "missing.py") == []
 
 
 def test_focused_edit_uses_task_prompt_not_plan(fresh):
@@ -295,6 +392,37 @@ def test_failed_tests_keep_repair_guidance_after_read(fresh):
     assert "Never change or weaken tests" in repaired
 
 
+def test_focused_repair_prose_retries_then_reports_actionably(fresh):
+    root = fresh.repo.root
+    (root / "calc.py").write_text("def add(a, b):\n    return a - b\n")
+    (root / "test_basic.py").write_text(
+        "import unittest\nfrom calc import add\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_sum(self):\n"
+        "        self.assertEqual(add(2, 3), 5)\n"
+    )
+    reply = "Here is the corrected code: return a + b"
+    fake = Fake(
+        PLAN,
+        request(
+            "edit_file",
+            "2",
+            path="calc.py",
+            old="return a - b",
+            new="return a - b + 0",
+        ),
+        reply,
+        reply,
+        reply,
+    )
+    result = Agent(fake, fresh).run("Change calc.py so tests pass.")
+    assert result.code == 1 and "repair step" in result.reason
+    assert "no further changes were made" in result.reason
+    assert len([item for item in result.results if item.name == "run_tests"]) == 1
+    assert "did not call a tool" in fake.messages[-1][1]["content"]
+    assert (root / "calc.py").read_text().endswith("return a - b + 0\n")
+
+
 def test_empty_response_retries_same_bounded_request(fresh):
     root = fresh.repo.root
     (root / "test_ok.py").write_text(
@@ -384,3 +512,534 @@ def test_empty_plan_retry_budget_bounded(fresh):
     result = Agent(fake, fresh).run("think")
     assert result.code == 1 and "Invalid plan response" in result.reason
     assert len(fake.messages) == 3
+
+
+CALCULATOR_TASK = (
+    "Create a Python calculator supporting addition, subtraction, multiplication "
+    "and division. Handle division by zero. Create unit tests using unittest, "
+    "execute the tests and report the actual results."
+)
+CALCULATOR = """class Calculator:
+    def add(self, a, b):
+        return a + b
+
+    def subtract(self, a, b):
+        return a - b
+
+    def multiply(self, a, b):
+        return a * b
+
+    def divide(self, a, b):
+        if b == 0:
+            raise ValueError("Cannot divide by zero")
+        return a / b
+"""
+CALCULATOR_TEST = """import unittest
+from calculator import Calculator
+
+
+class TestCalculator(unittest.TestCase):
+    def test_operations(self):
+        calc = Calculator()
+        self.assertEqual(calc.add(2, 3), 5)
+        self.assertEqual(calc.subtract(5, 2), 3)
+        self.assertEqual(calc.multiply(4, 2), 8)
+        self.assertEqual(calc.divide(8, 2), 4)
+
+    def test_divide_by_zero(self):
+        with self.assertRaises(ValueError):
+            Calculator().divide(1, 0)
+"""
+
+
+def test_natural_calculator_task_decomposes_and_runs_tests(fresh):
+    approvals = []
+
+    def approve(action):
+        approvals.append(action)
+        return True
+
+    fresh.approve = approve
+    fake = Fake(
+        PLAN,
+        Reply(
+            calls=[
+                {
+                    "id": "w1",
+                    "name": "write_file",
+                    "args": {"path": "calculator.py", "content": CALCULATOR},
+                }
+            ]
+        ),
+        Reply(
+            calls=[
+                {
+                    "id": "w2",
+                    "name": "write_file",
+                    "args": {
+                        "path": "test_calculator.py",
+                        "content": CALCULATOR_TEST,
+                    },
+                }
+            ]
+        ),
+    )
+    result = Agent(fake, fresh).run(CALCULATOR_TASK)
+    assert result.code == 0 and result.state == "COMPLETED"
+    assert fake.offered == [[], ["write_file"], ["write_file"]]
+    implementation_request = fake.messages[1][1]["content"]
+    tests_request = fake.messages[2][1]["content"]
+    assert "Create exactly one Python implementation file" in implementation_request
+    assert "separate unittest test file" in tests_request
+    assert "from calculator import" in tests_request
+    assert "class Calculator" in tests_request
+    assert (fresh.repo.root / "calculator.py").read_text() == CALCULATOR
+    assert (fresh.repo.root / "test_calculator.py").read_text() == CALCULATOR_TEST
+    tests = [item for item in result.results if item.name == "run_tests"]
+    assert len(tests) == 1 and tests[0].status == "ok"
+    assert tests[0].tests_passed == 2
+    assert "Observed passing tests: 2" in result.evidence()
+    assert len(approvals) == 4
+
+
+def test_natural_repair_fixes_only_implementation(fresh):
+    broken = "def add(a, b):\n    return a - b\n"
+    fixed = "def add(a, b):\n    return a + b\n"
+    test_source = (
+        "import unittest\n"
+        "from adder import add\n\n"
+        "class TestAdd(unittest.TestCase):\n"
+        "    def test_sum(self):\n"
+        "        self.assertEqual(add(2, 3), 5)\n"
+    )
+    task = (
+        "Create a Python addition module and unit tests using unittest, execute "
+        "the tests and report the actual results."
+    )
+    fake = Fake(
+        PLAN,
+        Reply(
+            calls=[
+                {
+                    "id": "w1",
+                    "name": "write_file",
+                    "args": {"path": "adder.py", "content": broken},
+                }
+            ]
+        ),
+        Reply(
+            calls=[
+                {
+                    "id": "w2",
+                    "name": "write_file",
+                    "args": {"path": "test_adder.py", "content": test_source},
+                }
+            ]
+        ),
+        Reply(
+            calls=[
+                {
+                    "id": "e1",
+                    "name": "edit_file",
+                    "args": {
+                        "path": "adder.py",
+                        "old": "return a - b",
+                        "new": "return a + b",
+                    },
+                }
+            ]
+        ),
+    )
+    result = Agent(fake, fresh).run(task)
+    assert result.code == 0 and result.state == "COMPLETED"
+    assert fake.offered == [[], ["write_file"], ["write_file"], ["edit_file"]]
+    repair_request = fake.messages[3][1]["content"]
+    assert "observed failing inputs and expected result" in repair_request
+    assert "Never edit or weaken tests" in repair_request
+    assert any(
+        "AssertionError" in message.get("content", "")
+        for message in fake.messages[3][2:]
+    )
+    assert (fresh.repo.root / "adder.py").read_text() == fixed
+    assert (fresh.repo.root / "test_adder.py").read_text() == test_source
+    tests = [item for item in result.results if item.name == "run_tests"]
+    assert [item.status for item in tests] == ["error", "ok"]
+    assert tests[-1].tests_passed == 1
+
+
+def test_guided_creation_requires_one_write_call(fresh):
+    fake = Fake(
+        PLAN,
+        Reply(
+            calls=[
+                {
+                    "id": "w1",
+                    "name": "write_file",
+                    "args": {"path": "calculator.py", "content": CALCULATOR},
+                },
+                {
+                    "id": "w2",
+                    "name": "write_file",
+                    "args": {"path": "other.py", "content": "value = 1\n"},
+                },
+            ]
+        ),
+    )
+    result = Agent(fake, fresh).run(CALCULATOR_TASK)
+    assert result.code == 4 and "one file creation" in result.reason
+    assert not list(fresh.repo.root.iterdir())
+
+    fresh.plan = []
+    fake = Fake(
+        PLAN,
+        Reply(
+            calls=[
+                {
+                    "id": "w1",
+                    "name": "write_file",
+                    "args": {"path": "calculator.py", "content": CALCULATOR},
+                }
+            ]
+        ),
+        Reply(
+            calls=[
+                {
+                    "id": "t1",
+                    "name": "write_file",
+                    "args": {
+                        "path": "test_calculator.py",
+                        "content": CALCULATOR_TEST,
+                    },
+                },
+                {
+                    "id": "t2",
+                    "name": "write_file",
+                    "args": {
+                        "path": "test_other.py",
+                        "content": "import unittest\n",
+                    },
+                },
+            ]
+        ),
+    )
+    result = Agent(fake, fresh).run(CALCULATOR_TASK)
+    assert result.code == 4 and "one file creation" in result.reason
+    assert (fresh.repo.root / "calculator.py").read_text() == CALCULATOR
+    assert not (fresh.repo.root / "test_calculator.py").exists()
+    assert not any(item.name == "run_tests" for item in result.results)
+
+
+def test_guided_invalid_arguments_retry_recovers(fresh):
+    missing_path = Reply(
+        calls=[
+            {
+                "id": "w2",
+                "name": "write_file",
+                "args": {"content": CALCULATOR_TEST},
+            }
+        ]
+    )
+    fake = Fake(
+        PLAN,
+        Reply(
+            calls=[
+                {
+                    "id": "w1",
+                    "name": "write_file",
+                    "args": {"path": "calculator.py", "content": CALCULATOR},
+                }
+            ]
+        ),
+        missing_path,
+        Reply(
+            calls=[
+                {
+                    "id": "w3",
+                    "name": "write_file",
+                    "args": {
+                        "path": "test_calculator.py",
+                        "content": CALCULATOR_TEST,
+                    },
+                }
+            ]
+        ),
+    )
+    agent = Agent(fake, fresh)
+    result = agent.run(CALCULATOR_TASK)
+    assert result.code == 0 and agent.failures["invalid"] == 1
+    assert (fresh.repo.root / "test_calculator.py").read_text() == CALCULATOR_TEST
+    retry = fake.messages[3][1]["content"]
+    assert "previous tool call was invalid" in retry
+    assert 'both "path" and "content"' in retry
+    assert fake.offered == [[], ["write_file"], ["write_file"], ["write_file"]]
+
+
+def test_guided_invalid_arguments_retry_budget_bounded(fresh):
+    def missing_path(call_id):
+        return Reply(
+            calls=[
+                {
+                    "id": call_id,
+                    "name": "write_file",
+                    "args": {"content": CALCULATOR_TEST},
+                }
+            ]
+        )
+
+    fake = Fake(
+        PLAN,
+        Reply(
+            calls=[
+                {
+                    "id": "w1",
+                    "name": "write_file",
+                    "args": {"path": "calculator.py", "content": CALCULATOR},
+                }
+            ]
+        ),
+        missing_path("w2"),
+        missing_path("w3"),
+        missing_path("w4"),
+    )
+    agent = Agent(fake, fresh)
+    result = agent.run(CALCULATOR_TASK)
+    assert result.code == 4 and "tests step" in result.reason
+    assert "supply path" in result.reason
+    assert agent.failures["invalid"] == 2
+    assert (fresh.repo.root / "calculator.py").read_text() == CALCULATOR
+    assert not (fresh.repo.root / "test_calculator.py").exists()
+
+
+def test_guided_repair_prose_budget_bounded(fresh):
+    broken = "def add(a, b):\n    return a - b\n"
+    test_source = (
+        "import unittest\n"
+        "from adder import add\n\n"
+        "class TestAdd(unittest.TestCase):\n"
+        "    def test_sum(self):\n"
+        "        self.assertEqual(add(2, 3), 5)\n"
+    )
+    task = (
+        "Create a Python addition module and unit tests using unittest, execute "
+        "the tests and report the actual results."
+    )
+    fake = Fake(
+        PLAN,
+        Reply(
+            calls=[
+                {
+                    "id": "w1",
+                    "name": "write_file",
+                    "args": {"path": "adder.py", "content": broken},
+                }
+            ]
+        ),
+        Reply(
+            calls=[
+                {
+                    "id": "w2",
+                    "name": "write_file",
+                    "args": {"path": "test_adder.py", "content": test_source},
+                }
+            ]
+        ),
+        "cannot repair",
+        "cannot repair",
+        "cannot repair",
+    )
+    result = Agent(fake, fresh).run(task)
+    assert result.code == 1 and "no further changes were made" in result.reason
+    assert "repair step" in result.reason
+    assert (fresh.repo.root / "adder.py").read_text() == broken
+    assert (fresh.repo.root / "test_adder.py").read_text() == test_source
+    tests = [item for item in result.results if item.name == "run_tests"]
+    assert len(tests) == 1 and tests[0].status == "error"
+    assert not any(item.name == "edit_file" for item in result.results)
+    assert "did not call a tool" in fake.messages[-1][1]["content"]
+
+
+@pytest.mark.parametrize(
+    "path", ["test_calc.py", "calc_test.py", "src/calc.py", "calc.txt", "my-calc.py"]
+)
+def test_natural_rejects_invalid_implementation_path(fresh, path):
+    fake = Fake(
+        PLAN,
+        Reply(
+            calls=[
+                {
+                    "id": "w1",
+                    "name": "write_file",
+                    "args": {"path": path, "content": CALCULATOR},
+                }
+            ]
+        ),
+    )
+    result = Agent(fake, fresh).run(CALCULATOR_TASK)
+    assert result.code == 4 and "workspace root" in result.reason
+    assert not list(fresh.repo.root.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("path", "message"),
+    [
+        ("calculator.py", "Create a new test file path."),
+        ("helper.py", "test_*.py"),
+        ("tests/test_calculator.py", "test_*.py"),
+    ],
+)
+def test_natural_rejects_invalid_test_path_without_overwrite(fresh, path, message):
+    fake = Fake(
+        PLAN,
+        Reply(
+            calls=[
+                {
+                    "id": "w1",
+                    "name": "write_file",
+                    "args": {"path": "calculator.py", "content": CALCULATOR},
+                }
+            ]
+        ),
+        Reply(
+            calls=[
+                {
+                    "id": "w2",
+                    "name": "write_file",
+                    "args": {"path": path, "content": CALCULATOR_TEST},
+                }
+            ]
+        ),
+    )
+    result = Agent(fake, fresh).run(CALCULATOR_TASK)
+    assert result.code == 4 and message in result.reason
+    assert (fresh.repo.root / "calculator.py").read_text() == CALCULATOR
+    assert not (fresh.repo.root / "helper.py").exists()
+    assert not (fresh.repo.root / "tests").exists()
+    assert not any(item.name == "run_tests" for item in result.results)
+
+
+def test_natural_repair_cannot_edit_tests(fresh):
+    broken = "def add(a, b):\n    return a - b\n"
+    test_source = (
+        "import unittest\n"
+        "from adder import add\n\n"
+        "class TestAdd(unittest.TestCase):\n"
+        "    def test_sum(self):\n"
+        "        self.assertEqual(add(2, 3), 5)\n"
+    )
+    task = (
+        "Create a Python addition module and unit tests using unittest, execute "
+        "the tests and report the actual results."
+    )
+    fake = Fake(
+        PLAN,
+        Reply(
+            calls=[
+                {
+                    "id": "w1",
+                    "name": "write_file",
+                    "args": {"path": "adder.py", "content": broken},
+                }
+            ]
+        ),
+        Reply(
+            calls=[
+                {
+                    "id": "w2",
+                    "name": "write_file",
+                    "args": {"path": "test_adder.py", "content": test_source},
+                }
+            ]
+        ),
+        Reply(
+            calls=[
+                {
+                    "id": "e1",
+                    "name": "edit_file",
+                    "args": {
+                        "path": "test_adder.py",
+                        "old": "self.assertEqual(add(2, 3), 5)",
+                        "new": "self.assertEqual(add(2, 3), -1)",
+                    },
+                }
+            ]
+        ),
+    )
+    result = Agent(fake, fresh).run(task)
+    assert result.code == 4
+    assert "Repair must edit only the implementation file." in result.reason
+    assert (fresh.repo.root / "adder.py").read_text() == broken
+    assert (fresh.repo.root / "test_adder.py").read_text() == test_source
+
+
+def test_natural_prose_without_call_retries_bounded_request(fresh):
+    fake = Fake(
+        PLAN,
+        "I will create the implementation next.",
+        Reply(
+            calls=[
+                {
+                    "id": "w1",
+                    "name": "write_file",
+                    "args": {"path": "calculator.py", "content": CALCULATOR},
+                }
+            ]
+        ),
+        Reply(
+            calls=[
+                {
+                    "id": "w2",
+                    "name": "write_file",
+                    "args": {
+                        "path": "test_calculator.py",
+                        "content": CALCULATOR_TEST,
+                    },
+                }
+            ]
+        ),
+    )
+    result = Agent(fake, fresh).run(CALCULATOR_TASK)
+    assert result.code == 0 and result.state == "COMPLETED"
+    retry = fake.messages[2][1]["content"]
+    assert "did not call a tool" in retry
+    assert fake.offered == [
+        [],
+        ["write_file"],
+        ["write_file"],
+        ["write_file"],
+    ]
+
+
+def test_incomplete_retry_recovers_with_compact_instruction(fresh):
+    fresh.mode = "ask"
+    agent = Agent(Fake(Incomplete("length"), "answer"), fresh)
+    result = agent.run("explain")
+    assert result.code == 0 and agent.failures["incomplete"] == 1
+    assert len(agent.model.messages) == 2
+    retry = agent.model.messages[1][1]["content"]
+    assert "previous response hit the output limit" in retry
+
+
+def test_incomplete_plan_retry_requests_compact_json(fresh):
+    fresh.mode = "plan"
+    agent = Agent(Fake(Incomplete("length"), PLAN), fresh)
+    result = agent.run("think")
+    assert result.code == 0 and result.state == "COMPLETED"
+    assert result.plan == ["Implement", "Test"]
+    assert agent.failures["incomplete"] == 1
+    retry = agent.model.messages[1][1]["content"]
+    assert "Return compact valid JSON only." in retry
+
+
+def test_incomplete_retry_budget_bounded(fresh):
+    fresh.mode = "ask"
+    ended = []
+    agent = Agent(
+        Fake(Incomplete("length"), Incomplete("length"), Incomplete("length")),
+        fresh,
+        end_stream=lambda cancelled=False: ended.append(cancelled),
+    )
+    result = agent.run("explain")
+    assert result.code == 1 and "512-token generation limit" in result.reason
+    assert agent.failures["incomplete"] == 2
+    assert len(agent.model.messages) == 3
+    assert ended == [True, True, True]

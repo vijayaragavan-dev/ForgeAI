@@ -3,52 +3,54 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current:** Phase 15 interactive terminal and Phase 16 independent evaluation
-and release preparation are complete locally; hosted CI passed on all three
-operating systems; public release operations remain pending explicit owner
-authorization. Original code is MIT licensed, the verified source is published
-to the official public repository
+**Current:** Phase 15 interactive terminal, Phase 16 independent evaluation
+and the Phase 17 Build acceptance-defect fix are complete locally. Hosted CI
+passed on all three operating systems for earlier revision `04a9a51`; hosted CI
+for the acceptance-fix candidate is pending. Public release operations remain
+pending explicit owner authorization. Original code is MIT licensed, the
+verified source is published to the official public repository
 `https://github.com/vijayaragavan-dev/ForgeAI` on `main` (initial publication
-`2eadf8a`, platform-aware release verification `46ac677`, latest code revision
-`04a9a51`), and there is no tag, GitHub release or PyPI package.
+`2eadf8a`, platform-aware release verification `46ac677`, Phase 15/16 fix
+`04a9a51`, acceptance-fix candidate followed by documentation), and there is no
+tag, GitHub release or PyPI package.
 
-Local Windows 11 x64 / Python 3.12.16 / Ollama 0.40.19 gates passed: `uv sync
---locked`, `uv lock --check`, `uv pip check` (32 packages compatible), 135
-offline tests with 91.89% coverage (80% gate), Ruff lint/format, scripted
-benchmark 7/7 (10 test passes, 8/8 valid calls, 22 approvals), scripted
-independent evaluation 11/11 (90 assertions, 15/15 valid calls, 28 approvals),
-`uv build`, and `scripts/verify_release.py --live --tool-install` (exact
-tracked archive contents, license metadata, 31 locked dependencies, offline
-wheel target, isolated CLI, non-TTY denial, live setup/doctor, and isolated
-clean install, documented `--force` reinstall/upgrade and uninstall). A genuine
-Windows Terminal TTY smoke test exercised bare `forgeai`: welcome/status,
-`/help`, Tab completion, model catalog/errors/chat-only warning, `/sessions`,
-`/diff`, multiline Ask and Ctrl+C, `/plan`, read-only `/resume` without replay,
+Local Windows 11 x64 / Python 3.12.16 / Ollama 0.40.19 gates on the
+acceptance-fix candidate passed: `uv sync --locked`, `uv lock --check`,
+`uv pip check` (32 packages compatible), 168 offline tests with 92.14%
+coverage (80% gate), Ruff lint/format, scripted benchmark 7/7 (10 observed test
+passes, 8/8 valid calls, 22 approvals; 0.81–0.89 s per case, 5.92 s sum),
+scripted independent evaluation 11/11 (90/90 assertions, 15/15 valid calls, 28
+approvals; 7.62 s sum), and final-code live checks through the production
+`Agent`/`Registry`/`Workspace`/`Store`/`LocalModel` path with `qwen3:1.7b`
+cloud disabled: exact filename-less calculator task passed 2/3 final runs
+(95.80 s / 5 tests; 114.86 s / 6 tests; one 146.22 s bounded tests-step block
+after syntax-invalid generated code), single-file creation passed (29.14 s; 1
+observed test), two-file import/main-guard creation passed (44.84 s; 2 tests),
+and unit-test generation/execution passed (40.77 s; 2 tests) though the model
+duplicated the function instead of importing the existing module. Legacy
+`scripts/benchmark.py --live` on the fix candidate passed 6/7 (193.09 s; 8
+test passes; 8/8 valid calls; 21 approvals; the `tests` case was blocked by the
+reviewed-AST gate `Unreviewed program: no execution.`).
+
+Earlier Phase 15/16 validation on revision `04a9a51` included a genuine Windows
+Terminal interactive smoke test of bare `forgeai` (welcome/status, `/help`, Tab
+completion, model catalog/errors/chat-only warning, `/sessions`, `/diff`,
+multiline Ask and Ctrl+C, `/plan`, read-only `/resume` without replay,
 `/clear`, confirmed `/forget`, Build approvals/denials, previews, approved
-edit/test execution, `/undo` and clean exit. Live independent
-disposable-repository evaluation on the current source: `qwen3:1.7b` passed
-7/11 cases (63/79 assertions; 223.71 s; 24 model requests, 16 native calls with
-15 schema-valid; 21 approvals; failures from unchanged write, stale hash,
-invalid arguments and a follow-up unchanged write), and noncommercial
-`qwen2.5-coder:3b` passed 2/11 records (34/79 assertions; 568.18 s; 20 model
-requests; zero native tool calls). A fresh legacy `scripts/benchmark.py --live`
-run with `qwen3:1.7b` passed 7/7 (207.63 s; 10 test passes; 8/8 valid calls; 22
-approvals).
-
-Hosted CI run `51865744964` on `04a9a51` passed on all three operating systems:
-Windows ran 135 tests at 91.89% coverage and verified 31 locked dependencies;
-Ubuntu and macOS each ran 134 tests with the one Windows-only ignore test
-skipped at 91.98% coverage and verified 30 applicable locked dependencies. All
-ran Ruff, scripted benchmark 7/7, scripted independent evaluation 11/11, build,
-exact archive/release checks and isolated clean `uv tool install`, `--force`
-reinstall/upgrade and uninstall. An earlier run `51865382831` on `48b271f` had
-failed Windows and macOS because `evaluate_interrupted` passed an unresolved
-temporary path to the store workspace check; `04a9a51` resolved disposable
-paths and added a regression test. A point-in-time OSV/PyPI advisory query for
-all 31 locked registry packages and Hatchling 1.33.0 reported zero hits; the
-tracked tree and reachable history audit found no credentials, private paths,
-inventories or private files. No tag, GitHub release, PyPI package or public
-announcement was created.
+edit/test execution, `/undo` and clean exit), live independent evaluation
+(`qwen3:1.7b` 7/11 cases, 63/79 assertions, 223.71 s; `qwen2.5-coder:3b` 2/11
+records, 34/79 assertions, zero native calls) and a legacy live benchmark 7/7
+(207.63 s). Hosted CI run `51865744964` on `04a9a51` passed on all three
+operating systems: Windows ran 135 tests at 91.89% coverage and verified 31
+locked dependencies; Ubuntu and macOS each ran 134 tests with the one
+Windows-only ignore test skipped at 91.98% coverage and verified 30 applicable
+locked dependencies. All ran Ruff, scripted benchmark 7/7, scripted
+independent evaluation 11/11, build, exact archive/release checks and isolated
+clean `uv tool install`, `--force` reinstall/upgrade and uninstall. An earlier
+run `51865382831` on `48b271f` failed Windows and macOS because
+`evaluate_interrupted` passed an unresolved temporary path to the store
+workspace check; `04a9a51` resolved disposable paths and added a regression
+test. No tag, GitHub release, PyPI package or public announcement was created.
 
 | Phase | Changes and actual evidence |
 |---|---|
@@ -70,6 +72,7 @@ announcement was created.
 
 | 15 | Built the interactive terminal experience in `src/forgeai/ui.py` and wired `cli.py`/`agent.py`/`model.py`: compact welcome/status panel, multiline prompt-toolkit input with Enter/Ctrl+J/Esc+Enter, Up/Down history, Tab slash-command completion, sanitized bounded per-user prompt history with unsafe-file fallback, streaming Rich Markdown with syntax-highlighted code/diffs and hyperlinks disabled, plain/non-TTY `input()` fallback, exact approval and plan previews, `/sessions`, `/resume`, confirmed `/forget`, `/diff`, `/undo`, `/clear`, `/help`, `/model` catalog/selection with chat-only warning, and `forgeai models --details`. UI holds no authority: approvals still flow through the registry callback; resume never replays actions and stays Ask read-only; model switches are session-only. Unit tests covered UI routing, permissions, sessions, cancellation, rendering, small terminals and non-TTY behavior; 130 tests passed at 91.72% coverage. Genuine Windows Terminal TTY smoke test exercised welcome/status, `/help`, completion, catalog/errors/chat-only warning, `/sessions`, `/diff`, multiline Ask and Ctrl+C, `/plan`, read-only `/resume` without replay, `/clear`, confirmed `/forget`, Build approvals/denials, previews, approved edit/test execution, `/undo` and clean exit; smoke temporary state and history were cleaned up. |
 | 16 | Added `scripts/evaluate.py` with 11 independent fresh-disposable-repository cases (explain, create_app, edge_cases, bug_fix, test_creation, multi_file, refactor, diagnose_failing_test, interrupted_recovery, unsafe_rejection, non_python) using real Agent/Registry/Workspace/Store/model paths, strict assertions, held ignored-file checks, and per-task JSON metrics (model, elapsed, calls, approvals, assertions, failures, intervention, tokens, Python peak, RSS, system memory, loaded bytes). Scripted self-test passed 11/11 with 90/90 assertions, 15/15 schema-valid calls and 28 approvals. Live `qwen3:1.7b` passed 7/11 (63/79 assertions; 223.71 s; 24 requests; 16 native calls with 15 valid; 21 approvals; 12,697 prompt / 1,485 generated tokens; 9.92–20.23 tok/s; failures were genuine unchanged-write, stale-hash and invalid-tool-argument blocks); `qwen2.5-coder:3b` passed 2/11 records (34/79 assertions; 568.18 s; 20 requests; zero native calls), consistent with its Phase 0 result. A fresh legacy `benchmark.py --live` run passed 7/7 (207.63 s). Harness validation fixed a missing-checkpoint `None` crash in `evaluate_interrupted` and unresolved temp paths before store workspace checks; both have regression tests in `tests/test_evaluate.py`. Final local gates: 135 tests at 91.89% coverage, Ruff clean, scripted benchmark 7/7, scripted evaluation 11/11, `uv build`, and `verify_release.py --live --tool-install` including forced reinstall/upgrade. Dependency advisory query (31 locked packages plus Hatchling 1.33.0) reported zero hits; tracked tree/history audit clean. Hosted CI run `51865744964` on `04a9a51` passed Windows (135 tests, 91.89%, 31 locked dependencies), Ubuntu and macOS (134 passed, 1 skipped, 91.98%, 30 applicable dependencies) including scripted evaluation and isolated tool install/forced reinstall/uninstall. No tag, GitHub release or PyPI publish. |
+| 17 | Fixed Build acceptance defect where the exact filename-less calculator task failed after plan approval with `Incomplete model output; no pending calls used.` Root cause: broad Build prompt on `qwen3:1.7b` hit the 512-token output cap (`done_reason="length"`, no complete call) or emitted >4 calls (`Excessive model response.`); plan generation succeeded. Added actionable `Incomplete`, bounded retry in `Agent.request` discarding partial calls and preserving stream callbacks; controller-guided compact single-tool implementation, separate unittest and read-then-edit implementation-only repair for fresh-repo filename-less Python+unittest tasks with root filename/overwrite/test guards; invalid-argument required-field retry; empty/prose retry for focused/guided/repair steps; explicit test-file prompt rules. Ollama SDK schema-annotation stripping documented and strict parse/registry revalidation covered by tests without patching the SDK. No approval, containment, hash, test-protection or reviewed-AST gate weakened. Offline gates: 168 tests at 92.14% coverage, Ruff clean, scripted benchmark 7/7 (10 test passes, 8/8 valid calls, 22 approvals; 5.92 s sum), scripted evaluation 11/11 (90/90 assertions, 15/15 valid calls, 28 approvals; 7.62 s sum). Final-code live `qwen3:1.7b`: exact calculator 2/3 (95.80 s/5 tests; 114.86 s/6 tests; one 146.22 s bounded tests-step failure after syntax-invalid generated code), single-file creation pass (29.14 s/1 test), two-file creation pass (44.84 s/2 tests), unit-test generation pass (40.77 s/2 tests; model duplicated helper instead of importing module), legacy `benchmark.py --live` 6/7 (193.09 s; 8/8 valid calls; 8 tests; 21 approvals; `tests` case blocked by reviewed-AST gate). Hosted CI pending for this revision. |
 
 Local milestone commits (0–13): `21a75fd`, `d67345e`, `4f50ac0`, `2aca872`,
 `6e49262`, `ef49382`, `b3a8f54`, `464390b`, `0b9b193`, `680ff7a`, `49e2b7c`,
@@ -78,8 +81,9 @@ Local milestone commits (0–13): `21a75fd`, `d67345e`, `4f50ac0`, `2aca872`,
 (platform-aware release verification) and `c232ee0` (marker-aware dependency
 verification with `packaging`). Phase 15/16 implementation: `48b271f`
 (interactive terminal, independent evaluation, release preparation); harness
-fix: `04a9a51` (resolve disposable workspace paths before store checks). Final
-CI-evidence/documentation follow-up and artifact rebuild follow `04a9a51`.
+fix: `04a9a51` (resolve disposable workspace paths before store checks). Phase
+17 acceptance defect fix and final CI-evidence/documentation follow-up follow
+`04a9a51`.
 
 ## Decisions
 
@@ -142,12 +146,45 @@ CI-evidence/documentation follow-up and artifact rebuild follow `04a9a51`.
   weakening tests, coverage, packaging or security gates. After a macOS runner
   queue delay cancelled a queued job at 15 minutes, the workflow job timeout
   was raised to 30 minutes; the rerun passed.
+- Phase 17 acceptance defect: `qwen3:1.7b` on the broad 11-tool Build prompt
+  could hit the 512-token `num_predict` cap (`done_reason="length"`, no complete
+  call) or exceed four calls (`Excessive model response.`), while plan
+  generation succeeded. `Incomplete` now reports the limit actionably, and
+  `Agent.request` retries incomplete responses within `cfg.retries`, discards
+  partial calls and preserves stream finish/cancel callbacks. No partial call
+  is executed.
+- Filename-less guided decomposition is deliberately narrow: it requires a
+  fresh repo with no `.py` files, a task starting with `create`/`write`/
+  `build`/`implement`, explicit test intent (`TEST_REQUEST`) and Python intent
+  (`PYTHON_REQUEST`). A network-connectivity script mentioned as testing
+  connectivity is not routed. The guided steps offer only compact single-tool
+  prompts (`write_file`, then `run_tests`, then read + `edit_file` repair),
+  still pass every action through registry policy and exact approval, require
+  new plain root implementation/test filenames, block overwrites and test
+  edits, and leave repair able to touch only the implementation file. AST
+  parsing is used only to read safe top-level symbol names for test imports;
+  generated code is never executed to inspect it.
+- Some Ollama SDK versions strip JSON-Schema annotations
+  (`additionalProperties`, `maxLength`, `maximum`) when serializing tool
+  definitions. We did not patch the SDK: `parse()`/`Registry.validate()`
+  reapply all Pydantic constraints, `tools.schemas` documents the SDK
+  behavior, and regression tests verify constraints are rejected on invalid
+  inputs and accepted on valid ones even when wire schemas omit annotations.
+- Final-code live sampling on the acceptance-fix candidate is small and
+  variable: the exact calculator task passed 2/3 runs (one bounded tests-step
+  failure after a syntax-invalid implementation and empty replies), single-file
+  creation/multi-file/unit-test scenarios passed, and the unit-test output
+  duplicated the implementation helper instead of importing the existing
+  module. Legacy `benchmark.py --live` passed 6/7 with its `tests` case stopped
+  by the unchanged reviewed-AST gate. No such gate or approval bound was
+  relaxed to improve the score.
 
 ## Open decisions and limits
 
 - Official repository: `https://github.com/vijayaragavan-dev/ForgeAI`
   (`vijayaragavan-dev/ForgeAI`, `main`). Source is published and hosted CI
-  passed for `04a9a51` (run `51865744964`); no tags, GitHub release or PyPI
+  passed for `04a9a51` (run `51865744964`); the acceptance-fix candidate and
+  its hosted CI run are recorded after push. No tags, GitHub release or PyPI
   package exists. Push was authorized, but release tags, GitHub releases, PyPI
   trusted publishing and public announcements still require explicit owner
   authorization.
@@ -156,9 +193,10 @@ CI-evidence/documentation follow-up and artifact rebuild follow `04a9a51`.
   [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 - Live inference is verified only on Windows 11 x64. Hosted CI passed offline
   checks, builds, release validation and isolated tool installation on Windows,
-  Ubuntu and macOS for `04a9a51`; Linux/macOS live inference and real-host
-  Ollama setup are still unverified. Private local planning/inventory files are
-  ignored and excluded from distribution.
+  Ubuntu and macOS for `04a9a51`, and is being confirmed for the acceptance-fix
+  candidate; Linux/macOS live inference and real-host Ollama setup are still
+  unverified. Private local planning/inventory files are ignored and excluded
+  from distribution.
 - Interactive unit tests cover partial-stream recovery, cancellation and
   non-TTY fallback, and the Windows Terminal smoke test exercised the prompt
   and command flows. Interrupting an in-flight live model stream or a running
@@ -166,9 +204,13 @@ CI-evidence/documentation follow-up and artifact rebuild follow `04a9a51`.
   prompts/commands and review long runs manually.
 - Phase 16 live evidence is a small fixture-informed sample: `qwen3:1.7b`
   passed 7/11 independent cases and `qwen2.5-coder:3b` passed 2/11 records with
-  zero native tool calls. Neither establishes general coding ability; larger
-  multi-file tasks and unattended repair remain unsupported. The
+  zero native tool calls. Phase 17 final-code live sampling passed the exact
+  calculator task 2/3 times and exposed bounded tests-step failure and
+  unit-test duplication limits. Neither establishes general coding ability;
+  larger multi-file tasks and unattended repair remain unsupported. The
   `qwen2.5-coder:3b` variant is under the noncommercial Qwen Research License.
+  Ollama SDK schema annotation stripping is covered by strict revalidation
+  tests rather than an SDK patch.
 - Offline release smoke installs the wheel alone (`--no-deps`) into a clean
   external target and supplies the applicable locked dependency versions
   verified in the existing dev environment (31 on Windows; 30 on POSIX because
@@ -179,7 +221,10 @@ CI-evidence/documentation follow-up and artifact rebuild follow `04a9a51`.
   optional guided model download (mock-tested only) are not live-verified.
 - A verified private vulnerability reporting channel is pending; use the
   owner's private channel until `SECURITY.md` names another process.
-- Next action: rebuild and verify wheel/sdist from the final clean commit,
-  record their SHA-256 checksums in the release handoff (not in tracked files,
-  which would change the archive bytes), then stop at the owner authorization
-  gate for release tags, GitHub releases, PyPI publication or announcements.
+- Next action: record hosted CI results for the acceptance-fix candidate,
+  confirm the final documentation revision passes CI, rebuild and verify
+  wheel/sdist from the final clean commit through `verify_release.py --live
+  --tool-install`, record their SHA-256 checksums in the release handoff (not
+  in tracked files, which would change the archive bytes), then stop at the
+  owner authorization gate for release tags, GitHub releases, PyPI publication
+  or announcements.

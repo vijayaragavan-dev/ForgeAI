@@ -101,7 +101,34 @@ def test_timeout_and_incomplete_calls(monkeypatch):
             done_reason="length",
         )
     ]
-    with pytest.raises(Failure, match="Incomplete"):
+    with pytest.raises(model.Incomplete, match="512-token generation limit"):
+        local.chat([])
+    client.chat.return_value = [
+        SimpleNamespace(
+            message=SimpleNamespace(content="", tool_calls=[]),
+            done=True,
+            done_reason="error",
+        )
+    ]
+    with pytest.raises(Failure, match="ended before completion"):
+        local.chat([])
+
+
+def test_excessive_tool_calls_rejected(monkeypatch):
+    client = Mock()
+    monkeypatch.setattr(model.ollama, "Client", Mock(return_value=client))
+    local = model.LocalModel(Settings())
+    monkeypatch.setattr(local, "check", lambda: {"completion"})
+    call = SimpleNamespace(function=SimpleNamespace(name="read_file", arguments={}))
+    client.chat.return_value = [
+        SimpleNamespace(
+            message=SimpleNamespace(content="", tool_calls=[call]),
+            done=False,
+            done_reason=None,
+        )
+        for _ in range(5)
+    ]
+    with pytest.raises(Failure, match="Request one compact action at a time"):
         local.chat([])
 
 
