@@ -5,12 +5,35 @@ refer to the private master specification. See [design and checks](DESIGN.md).
 
 **Current · 2026-12-27:** Phase 20, **ForgeAI v0.1.1 — Seamless Installation
 and Runtime Update**, is an **unpublished Experimental Preview candidate**.
-Windows acceptance and redistribution checks are in progress.
+Hosted Windows install, repair, removal, migration and runtime setup have
+been exercised. The interactive clean desktop and fresh model pull are pending.
 See the [release gate](RELEASING.md#required-clean-windows-x64-walkthrough).
 `v0.1.0` remains the latest published prerelease. The owner authorized a
 v0.1.1 GitHub prerelease only after the mandatory checks pass.
 
 ## Phase 20 · installation, first launch and recovery
+
+- On `9e08976`, [Windows package acceptance](https://github.com/vijayaragavan-dev/ForgeAI/actions/runs/51992945450)
+  passed per-user setup and repair, HKCU registration, shortcut target,
+  fresh PowerShell resolution, quiet removal with no staging leftovers,
+  PATH restoration, conflict refusal, coexistence with the verified
+  published v0.1.0 wheel, declined and accepted settings migration and
+  preservation of history, project and legacy launcher. The Windows and
+  Ubuntu verification jobs also passed. The runner uses a restricted
+  application PATH and scripted choices, with developer tools on the VM.
+- Local Windows x64 checks on this implementation: **418 passed, 1 skipped,
+  84.32% coverage** (80% required), 38 compatible packages, lock and Ruff
+  checks, scripted benchmark **7/7** and independent scripted evaluation
+  **11/11** (90/90 assertions). All 43 collected redistribution texts
+  matched the new payload. The reviewed installer screenshot shows actual
+  preflight on the development host, with an example destination and the
+  existing launcher's location masked. Closing setup created no installation.
+- A disposable interactive Windows desktop is still required. Reserve the
+  single fresh `qwen3:1.7b` pull for that environment so interruption, retry,
+  model reuse and disconnected operation can be checked together. The
+  automated setup test below stopped before downloading any model.
+
+### Validation history
 
 - Final review of `4173478` matched all four recorded hashes and the inner
   payload. Windows, Windows packaging and Ubuntu passed run `51949060743`.
@@ -453,8 +476,8 @@ rebuild follow `5664c28`.
   tests rather than an SDK patch.
 - Offline release smoke installs the wheel alone (`--no-deps`) into a clean
   external target and supplies the applicable locked dependency versions
-  verified in the existing dev environment (31 on Windows; 30 on POSIX because
-  `colorama` is Windows-only). `verify_release.py --tool-install` and CI also
+  verified in the existing dev environment, respecting platform markers.
+  `verify_release.py --tool-install` and CI also
   test clean `uv tool install`, documented `--force` reinstall/upgrade and
   uninstall of a fresh wheel in temporary tool/bin/cache directories, and the
   published GitHub release wheel was cleanly installed, exercised (version,
@@ -465,11 +488,9 @@ rebuild follow `5664c28`.
   passed on revisions `5664c28`, `a91df2d` and a clean checkout of tag
   `v0.1.0`; artifact SHA-256 checksums remain in the external release handoff
   and release assets, not tracked files.
-- A verified private vulnerability reporting channel is pending; use the
-  owner's private channel until `SECURITY.md` names another process.
-- Next action: no further public release action is authorized. Live Linux/macOS
-  inference and interactive verification, GPU hosts, a verified private
-  vulnerability reporting channel, and package-name/trademark review before any
-  PyPI publication remain pending. Do not move or overwrite tag `v0.1.0` or its
-  release assets; PyPI publication and public announcements require separate
-  explicit owner authorization.
+- [GitHub private vulnerability reporting](../SECURITY.md#reporting-a-vulnerability)
+  is enabled. Do not post sensitive reports publicly.
+- Next: complete the [Windows acceptance gate](RELEASING.md#required-clean-windows-x64-walkthrough).
+  The owner authorized the v0.1.1 GitHub prerelease once mandatory checks pass.
+  Live Linux/macOS and GPU coverage are pending. Preserve the v0.1.0 tag and
+  assets; PyPI, WinGet and public announcements are outside this release.

@@ -2,10 +2,11 @@
 
 ## ForgeAI v0.1.1 — Seamless Installation and Runtime Update
 
-**Experimental Preview · candidate only · publication blocked.** The
-`v0.1.0` tag and published assets remain the previous release. Source
-commits and CI do not authorize a new tag, GitHub prerelease or release,
-PyPI or WinGet publication, paid service or announcement.
+**Experimental Preview · candidate only · clean Windows acceptance pending.**
+The owner authorized an annotated `v0.1.1` tag, GitHub prerelease and the
+four files below **after all mandatory gates pass**. Preserve `v0.1.0`
+and its assets. PyPI, WinGet, paid services and announcements are outside
+this release. See [current evidence](PROGRESS.md#phase-20--installation-first-launch-and-recovery).
 
 ### Candidate notes
 
@@ -47,11 +48,12 @@ SmartScreen, optional external tools, upgrade, removal and recovery.
 
 ### Required clean Windows x64 walkthrough
 
-**Pending A–J.** Use a genuinely clean disposable standard-user Windows x64
+**Interactive A–J acceptance is pending.** Use a genuinely clean disposable standard-user Windows x64
 host. Verify absence of ForgeAI, Python, uv, Ollama and weights before
 starting. A development account, redirected profile, simulated backend or
-hosted build runner does not qualify. Obtain permission for real installs,
-network use and model storage. Keep evidence private and redact captures.
+hosted build runner does not qualify. The authorized single fresh model
+download is for the default tag only. Count interruptions and resumption
+as one exercise on the same machine. Keep evidence private and redact captures.
 
 | Check | Evidence to collect |
 |---|---|
@@ -60,17 +62,29 @@ network use and model storage. Keep evidence private and redact captures.
 | C | Launch from home and Start; verify first-run setup, safe exit and resume without treating home as a project. |
 | D | Decline, then separately approve the official Ollama download and launch; check signature, recovery and local-only readiness. |
 | E | Decline, interrupt, retry and verify a fresh `qwen3:1.7b` pull, checking observed progress, disk use and model reuse. |
-| F | Ask a real no-project question. Verify no file/command tools, Plan or Build; restart and check readiness again. |
+| F | Ask a real no-project question and a follow-up. Verify no file/command tools, Plan or Build. Disconnect only the test VM's network, reopen with Ollama stopped, and check automatic recovery and a real offline answer. |
 | G | Open, create and switch disposable projects, including spaces, Unicode, redirected folders and recent entries. Test containment, approvals and cross-project undo denial. |
 | H | Exercise stopped, conflicting, cloud-enabled and concurrent engine cases, invalid config and diagnostics without disturbing unrelated processes. |
 | I | On a separate disposable upgrade fixture check v0.1.0 launcher conflict, consented migration, locked files, repair, preserved sessions and unchanged model inventory. |
 | J | Check uninstall, preserved user data and optional deletion separately; verify other PATH entries, shortcuts, projects, Ollama and weights survive. |
 
-Before publication reconcile these observations, blockers, workflows and
-final hashes in one owner handoff. Obtain new explicit authorization for
-the exact revision and release actions. The release-metadata PowerShell
-command must fail closed before a release exists; check the positive hosted
-path against real assets only after authorized publication.
+### Publication and independent verification
+
+1. Record the walkthrough, exact artifact hashes, installer size, tested
+   commit and required CI results in the private handoff. Stop for a failed
+   or incomplete mandatory check. Rebuild affected files after any changes.
+2. Confirm a clean checkout, `HEAD == origin/main`, the official remote and
+   the absence of a local or remote `v0.1.1` tag and GitHub release. Push
+   the annotated tag on the verified commit. Create a **prerelease** titled
+   **ForgeAI v0.1.1 — Seamless Installation and Runtime Update** with the
+   four reviewed files. Never replace a tag or asset.
+3. Without credentials, verify the release page and metadata, peeled tag
+   target, prerelease flag, four asset names, sizes and digests. Download
+   all four into a new location. Compare against the independent handoff
+   and the checksum file. Smoke-test this downloaded installer in isolation.
+4. Verify both the versioned installer link and one-command installation
+   path against the public assets. Activate the README download links,
+   recheck the rendered screenshots, and record the evidence and limitations.
 
 ---
 
@@ -253,10 +267,8 @@ candidate unless listed above.
 - [ ] Installation from a published package index (`uv tool install forgeai`)
       and `pipx`; publish only through a reviewed package-index workflow after
       authorization.
-- [ ] A verified private vulnerability reporting channel. GitHub private
-      vulnerability reporting was disabled at the preview check; until a
-      private process is documented, use the private channel established with
-      the project owner and do not post exploit details publicly.
+- [x] GitHub private vulnerability reporting was enabled and verified during
+      v0.1.1 preparation; see [SECURITY.md](../SECURITY.md).
 
 ## Candidate verification commands
 
@@ -447,8 +459,7 @@ authorized for PyPI:
       not live-verified.
 - [ ] Linux/macOS live inference, interactive terminal use and guided setup on
       real hosts; GPU hosts and additional local models.
-- [ ] Verified private vulnerability reporting channel (GitHub private
-      reporting was disabled at the preview check).
+- [x] Verified GitHub private vulnerability reporting during v0.1.1 preparation.
 - [ ] If a published release must be withdrawn or corrected, prefer a
       documented advisory and new patch release; never rewrite history, move
       the tag or silently replace assets.

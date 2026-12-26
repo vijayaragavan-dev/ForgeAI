@@ -9,7 +9,7 @@ files. There is no ForgeAI PyPI or WinGet release.
 
 ## Windows x64 installer
 
-1. Get `ForgeAI-Setup-v0.1.1-windows-x64.exe` and `SHA256SUMS.txt` from
+1. Get `ForgeAI-Setup-v0.1.1-windows-x64.exe` (about 39.7 MB) and `SHA256SUMS.txt` from
    the **same** [official release](https://github.com/vijayaragavan-dev/ForgeAI/releases)
    when available. For a local candidate, use a build you trust and its
    independently recorded SHA-256. In the download folder run:
@@ -23,7 +23,8 @@ files. There is no ForgeAI PyPI or WinGet release.
    **unsigned** preview; a checksum alone cannot authenticate a publisher.
    SmartScreen or organization policy may block the file. Do not disable
    protections, unblock by script, elevate or bypass policy.
-2. Open the verified installer. Check the version, license notice, location,
+2. Review the [runtime terms](../THIRD_PARTY_NOTICES.md#windows-native-components)
+   before installing. Open the verified installer. Check the version, location,
    free space and any existing launcher. Keep the default folder or choose
    a dedicated local folder outside projects, private data and system
    locations. Spaces and Unicode are supported. Do not use the home folder,
@@ -114,6 +115,8 @@ choose again, including the current directory when allowed.
 
 ![Runtime recovery choices](screenshots/recovery.png)
 
+After setup, if nothing is listening, ForgeAI tries once to start an
+officially signed Windows Ollama executable with local-only settings.
 Choose **Start local Ollama** to reuse or start a local-only engine, **Retry
 check** after correcting a problem, **Diagnostics** to inspect readiness,
 or **Exit**. A conflicting listener, enabled cloud or missing status support
@@ -122,12 +125,21 @@ An app-started server may remain available after the terminal exits.
 
 If Ollama isn't installed, ForgeAI offers the [official download page](https://ollama.com/download).
 On Windows you can approve downloading `OllamaSetup.exe` to the private runtime
-folder. ForgeAI checks its Windows Authenticode signature and publisher, then
-asks separately before launching. Finish Ollama's installer yourself. It
-installs a separate application and may start the tray service. Only proceed
-if you want that change. If verification fails, retry or visit the official
-site. Never run a rejected file. If the tray service has cloud enabled, use
-the [local setup steps](#set-up-local-inference) before retrying.
+folder. Allow space for both the download (about 2.11 GB at review) and
+[Ollama itself](https://docs.ollama.com/windows) (at least 4 GB), plus
+models. ForgeAI compares the download with the official GitHub release
+size and SHA-256 and checks its Windows Authenticode signature and publisher.
+If these checks fail, retry later or use the official download page. Never
+run a rejected file.
+
+The separate **Run** confirmation also creates `%USERPROFILE%\.ollama\server.json`
+with `disable_ollama_cloud` set to `true` **only if that file is missing**.
+This affects Ollama for your Windows account and remains if you cancel the
+Ollama installer. Existing settings are preserved. Finish the official
+installer, return to ForgeAI and choose **Start local Ollama**. If your own
+Ollama tray app has cloud enabled, quit it and choose **Start local Ollama**
+again. A managed server uses local-only settings for that process. No manual
+environment setup is needed for this route. Do not close someone else's server.
 
 ![Official Ollama setup choices](screenshots/ollama.png)
 
@@ -219,6 +231,9 @@ checkout. The rest of this guide assumes the `forgeai` command is on your PATH.
 
 ## Set up local inference
 
+**For v0.1.0 or a manually managed server.** With the Windows v0.1.1
+candidate, follow [first launch](#first-launch-on-v011) instead.
+
 Install [Ollama](https://ollama.com/download) if needed. Use one local server,
 bound to `127.0.0.1:11434`. Before starting it set `OLLAMA_NO_CLOUD=1`.
 For a dedicated PowerShell terminal with **no other server running**:
@@ -288,6 +303,7 @@ project configuration needs manual correction.
 | `%LOCALAPPDATA%\ForgeAI\logs` | Installer and managed Ollama logs; can include local paths |
 | `%LOCALAPPDATA%\ForgeAI\runtime` | Runtime lock, ownership record and approved installer downloads |
 | `%TEMP%` | Temporary setup and uninstaller extraction |
+| `%USERPROFILE%\.ollama\server.json` | Ollama's own settings, preserved on ForgeAI removal |
 | `%USERPROFILE%\.ollama\models` | Typical Ollama store; server `OLLAMA_MODELS` can override it |
 | A project directory you choose | Project files; keep app and private state outside this tree |
 
@@ -419,6 +435,10 @@ commands you need. Inspect the exact model tag and license before downloading.
   Don't start a second server on an occupied port. Use `forgeai doctor --json`
   after fixing the issue. For a failed download, check network access and
   available space; a model stored by a different user may not be visible.
+- **Offline:** once the local server and model are installed you can use them
+  without a hosted account. If a dependency is missing, choose an installed
+  model or exit and complete setup when online. The guided Windows download
+  also requires access to GitHub release metadata and Windows certificate trust.
 - **PATH or permission errors:** reopen your shell, review the user PATH and
   [upgrade guidance](#upgrade-and-uninstall), and inspect the private installer
   log. Leave processes and security controls you don't own alone.

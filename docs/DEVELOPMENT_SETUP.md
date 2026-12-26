@@ -174,7 +174,8 @@ without a developer toolchain or weights. The build checks PE architecture
 and version output. `dist/` contains the wheel, sdist, unsigned installer and
 `SHA256SUMS.txt`; `build/installer/artifact-manifest.json` records sizes,
 digests and runtime versions. Keep these generated files untracked. The
-verifier compares archives with **tracked** files, including reviewed PNGs;
+verifier compares archives with **tracked** files, including the reviewed PNGs
+and native notices, and checks the ZIP inside the installer against the manifest;
 stage intended additions before running it. Rebuild all outputs together
 after changing bundled files. Binaries need not be byte-reproducible.
 
@@ -182,6 +183,16 @@ The Windows CI job exercises the packaging path alongside the three-OS
 offline matrix. A build, fake backend, isolated wheel target or developer
 desktop is not a clean Windows host. Follow the [release gate](RELEASING.md)
 for that separate check. Never remove existing tools or models to simulate it.
+
+Maintainers can dispatch the CI workflow on `main` with `windows_acceptance`
+set to `package` for a real per-user install, repair, fresh PowerShell
+resolution, registered removal and v0.1.0 wheel coexistence on a disposable
+Windows runner. `runtime` additionally installs the verified official Ollama
+package. `model` also interrupts and resumes a fresh `qwen3:1.7b` pull and
+checks restart and local chat. Obtain permission for those downloads first.
+The default `skip` keeps ordinary checks offline with respect to Ollama.
+The runner has development tools; restricting PATH and scripting decisions
+does not certify an interactive first launch on a clean user's desktop.
 
 ## Troubleshooting
 

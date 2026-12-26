@@ -15,13 +15,10 @@ local history databases, private source or logs.
 
 ## Reporting a vulnerability
 
-The experimental preview `v0.1.0` is published as a GitHub prerelease at
-`https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0`. No PyPI
-package is published. GitHub private vulnerability reporting was disabled at
-the preview check. Until a private reporting channel is verified and documented
-here, use the private channel already established with the project owner. Do
-not open a public issue containing exploit details, tokens or private data.
-After a private channel is enabled, update this policy before relying on it.
+Use [GitHub private vulnerability reporting](https://github.com/vijayaragavan-dev/ForgeAI/security/advisories/new).
+Sign in to GitHub and select **Report a vulnerability** under the project's
+Security tab. Private reporting is enabled. Do not open a public issue
+containing exploit details, tokens or private data.
 
 Include the ForgeAI version, operating system and Python version, affected
 command or tool, a minimal reproduction using synthetic data, and the impact
@@ -72,8 +69,11 @@ trusted release metadata before launching. Do not bypass SmartScreen,
 execution policy or account permissions. The PowerShell install command
 trusts GitHub HTTPS and the official repository; a hash from the same
 compromised source would not independently establish publisher identity.
-Ollama's separately approved Windows download requires a valid Authenticode
-signature with an expected publisher identity. Model pulls use the local
+Ollama's separately approved Windows download requires the size and SHA-256
+published by the official `ollama/ollama` GitHub release and a valid Windows
+Authenticode signature with an expected publisher. The launch decision
+includes creating `~/.ollama/server.json` with cloud disabled only if absent.
+Exit setup if you do not want that account-wide setting. Model pulls use the local
 server's registry connection; inference stays on cloud-disabled loopback.
 User settings, recent paths, logs, prompt history, sessions and undo data
 are unencrypted. Treat the per-user application and data folders as private.

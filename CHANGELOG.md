@@ -21,9 +21,15 @@ Experimental Preview. The latest published prerelease remains v0.1.0.
 - Added schema 1 settings, consented migration of v0.1.0 model preferences,
   invalid-file recovery and atomic updates. Existing projects, models and
   session storage are reused.
-- Added offline tests, Windows packaging CI, reviewed screenshots and
-  installation and recovery instructions. Clean-host validation and a real
-  fresh download remain pending.
+- Fixed detection of a closed Windows port and recovery when the signed
+  local runtime is stopped. Official Ollama setup now requires a matching
+  release size, SHA-256 and trusted Windows publisher before launch.
+- Fixed a quiet removal hang while Windows held the uninstaller open.
+  Added native redistribution notices and verification of the embedded ZIP.
+- Added offline tests, Windows packaging and opt-in acceptance jobs, reviewed
+  screenshots and setup instructions. A hosted Windows VM installed Ollama
+  and reached local-only readiness with an empty catalog. Interactive clean
+  Windows validation and a fresh model download remain pending.
 
 ## 0.1.0 - 2026-12-26 (ForgeAI v0.1.0 — Experimental Preview)
 
