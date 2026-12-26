@@ -1,4 +1,4 @@
-name: Offline tests and wheel
+name: Offline tests, wheel and Windows installer
 on:
   push:
   pull_request:
@@ -36,3 +36,25 @@ jobs:
       - run: uv run --locked python scripts/evaluate.py
       - run: uv build
       - run: uv run --locked python scripts/verify_release.py --tool-install
+
+  windows-installer:
+    timeout-minutes: 45
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.10'
+          enable-cache: false
+      - run: uv sync --locked
+      - run: uv lock --check
+      - run: uv pip check
+      - run: uv run --locked pytest -q tests/test_installer.py tests/test_installer_gui.py
+      - run: uv build
+      - run: uv run --locked python scripts/build_windows_installer.py
+      - run: uv run --locked python scripts/verify_release.py --windows-installer

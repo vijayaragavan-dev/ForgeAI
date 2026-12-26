@@ -7,14 +7,14 @@ import sys
 import threading
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
-from importlib.metadata import version
 from pathlib import Path
 
 import typer
 
+from . import __version__, setup_state
 from .agent import Agent
 from .changes import undo as restore
-from .config import DEFAULT_MODEL, Blocked, Failure, clean, load, save_model
+from .config import DEFAULT_MODEL, Blocked, Failure, clean, load, update_user_model
 from .model import LocalModel, Unavailable, download_default
 from .storage import Store
 from .terminal import git
@@ -22,6 +22,11 @@ from .tools import Registry
 from .workspace import Workspace
 
 _no_color = ContextVar("no_color", default=False)
+_workspace_option = typer.Option(
+    None,
+    "--workspace",
+    help="Open a validated project workspace without the workspace menu.",
+)
 app = typer.Typer(
     add_completion=False, pretty_exceptions_enable=False, rich_markup_mode=None
 )
@@ -32,17 +37,18 @@ def root(
     ctx: typer.Context,
     show_version: bool = typer.Option(False, "--version"),
     no_color: bool = typer.Option(False, "--no-color"),
+    workspace: Path | None = _workspace_option,
 ):
     """ForgeAI — local coding assistance with explicit permissions."""
     if show_version:
-        typer.echo(version("forgeai"))
+        typer.echo(__version__)
         raise typer.Exit()
     if no_color:
         token = _no_color.set(True)
         ctx.call_on_close(lambda: _no_color.reset(token))
     if ctx.invoked_subcommand is None:
         if terminal():
-            interactive(True if no_color else None)
+            interactive(True if no_color else None, workspace=workspace)
         else:
             typer.echo(ctx.get_help())
 
@@ -80,9 +86,9 @@ def setup(model: str | None = None, save: bool = False, download: bool = False):
         )
         raise
     if save:
-        save_model(settings, approve)
+        action = update_user_model(settings.model, approve)
         typer.echo(
-            "Created the user configuration. Project settings can override this model."
+            f"{action.capitalize()} the user configuration. Project settings can override this model."
         )
     typer.echo(
         f"Ready: {settings.model} | "
@@ -102,7 +108,7 @@ def doctor(as_json: bool = typer.Option(False, "--json")):
             "local_only": True,
             "native_tools": "tools" in caps,
             "python": f"{sys.version_info.major}.{sys.version_info.minor}",
-            "version": version("forgeai"),
+            "version": __version__,
         }
     except Failure as exc:
         report = {"ok": False, "error": str(exc), "code": exc.code}
@@ -186,14 +192,53 @@ def perform(
 ):
     if mode not in ("ask", "plan", "build"):
         raise Failure("Choose ask, plan or build.", 2)
+    repo = Workspace(workspace) if workspace is not None else None
+    general = repo is None
+    if general and mode != "ask":
+        raise Blocked(
+            "Plan and Build require a project workspace. Use /workspace to open "
+            "or create one."
+        )
     if mode == "build" and not terminal():
         raise Blocked("Build requires an interactive terminal.")
-    repo = Workspace(workspace)
-    settings = load(repo.root, model=model)
+    settings = load(repo.root if repo is not None else None, model=model)
     if ui is None:
         ui = make_ui(None if settings.color else True)
     if cancelled is None:
         cancelled = getattr(ui, "cancelled", lambda: False)
+    if general:
+        registry = Registry(
+            None,
+            settings,
+            None,
+            "ask",
+            ui.approve,
+            cancelled=cancelled,
+            notify=ui.notify,
+        )
+        agent = Agent(
+            LocalModel(settings),
+            registry,
+            ui.stream,
+            ui.notify,
+            ui.edit_plan,
+            end_stream=ui.end_stream,
+            on_state=ui.state,
+            on_result=lambda result: ui.tool_event("done", result.name, result),
+            general_chat=True,
+        )
+        ui.begin_task()
+        ui.user(task, "ask")
+        try:
+            report = agent.run(task, prior)
+        finally:
+            ui.end_stream()
+        ui.evidence(report, general=True)
+        if keep:
+            return None, report
+        if report.code:
+            raise typer.Exit(report.code)
+        return None
     with closing(Store(repo.root)) as store:
         store.prepare(repo, settings.retention_days)
         sid = store.start(settings.model, mode)
@@ -231,10 +276,10 @@ def perform(
         return sid
 
 
-def undo_action(checkpoint_id, ui=None):
+def undo_action(checkpoint_id, ui=None, *, workspace=None):
     if not terminal():
         raise Blocked("Undo requires an interactive terminal.")
-    repo = Workspace(Path.cwd())
+    repo = Workspace(Path.cwd() if workspace is None else workspace)
     with closing(Store(repo.root)) as store:
         store.prepare(repo, load(repo.root).retention_days)
         return restore(repo, store, checkpoint_id, ui.approve if ui else approve)
@@ -274,27 +319,90 @@ def _cancel_on_sigint(ui):
                 pass
 
 
-def interactive(plain=None):
+def interactive(plain=None, workspace=None):
+    from . import startup
     from .ui import StatusInfo, TerminalUI
 
     try:
-        repo = Workspace(Path.cwd())
-        cfg = load(repo.root)
+        pre_settings = load(None)
+    except Failure:
+        pre_settings = None
+    ui_plain = (
+        True if plain or (pre_settings is not None and not pre_settings.color) else None
+    )
+    ui = TerminalUI(plain=ui_plain)
+    app_version = __version__
+    cwd = Path.cwd()
+
+    explicit_repo = None
+    general_only = False
+    if workspace is not None:
+        if str(workspace).strip().lower() in ("none", "no-project", "off"):
+            general_only = True
+        else:
+            try:
+                candidate = Path(workspace).expanduser()
+                if not candidate.is_absolute():
+                    candidate = cwd / candidate
+                explicit_repo = Workspace(candidate)
+            except Failure as exc:
+                ui.error(str(exc))
+                raise typer.Exit(exc.code) from None
+            except OSError:
+                ui.error(
+                    "Check workspace permissions and path.",
+                    hint="Choose a readable ordinary project folder, or run without --workspace.",
+                )
+                raise typer.Exit(2) from None
+
+    coordinator = startup.StartupCoordinator(
+        ui,
+        version=app_version,
+        cwd=cwd,
+        workspace_cls=Workspace,
+    )
+    try:
+        outcome = coordinator.run(
+            explicit_repo=explicit_repo, general_only=general_only
+        )
+    except KeyboardInterrupt:
+        ui.end_stream()
+        ui.status_line("Cancelled", "Startup cancelled.")
+        ui.reset_cancel()
+        raise typer.Exit(0) from None
+    except EOFError:
+        ui.end_stream()
+        ui.reset_cancel()
+        raise typer.Exit(0) from None
     except Failure as exc:
-        TerminalUI(plain=plain, history=False).error(str(exc))
+        ui.error(str(exc))
         raise typer.Exit(exc.code) from None
     except OSError:
-        TerminalUI(plain=plain, history=False).error(
+        ui.error(
             "Check workspace permissions and configuration paths.",
             hint="Choose a readable ordinary workspace directory, then retry.",
         )
         raise typer.Exit(2) from None
-    ui = TerminalUI(plain=True if (plain or not cfg.color) else None)
+    if outcome.error:
+        ui.error(outcome.error)
+        raise typer.Exit(outcome.exit_code or 1)
+    if outcome.exit_code:
+        raise typer.Exit(outcome.exit_code)
+    if outcome.state != startup.READY or outcome.settings is None:
+        ui.end_stream()
+        ui.reset_cancel()
+        raise typer.Exit(0)
+    repo = outcome.repo
+    cfg = outcome.settings
     mode = "ask"
     prior = ""
     prior_session = None
-    app_version = version("forgeai")
-    runtime_cache = {"state": None, "caps": (), "detail": ""}
+    session_model = None
+    runtime_cache = {
+        "state": "ready",
+        "caps": tuple(sorted(outcome.caps)),
+        "detail": "",
+    }
 
     def refresh_runtime():
         try:
@@ -309,7 +417,7 @@ def interactive(plain=None):
             refresh_runtime()
         return StatusInfo(
             version=app_version,
-            workspace=str(repo.root),
+            workspace=startup.workspace_display(repo),
             mode=mode,
             model=cfg.model,
             runtime=runtime_cache["state"],
@@ -324,26 +432,28 @@ def interactive(plain=None):
         )
 
     def show_status(welcome=False):
-        refresh_runtime()
-        info = status_info()
         if welcome:
-            ui.welcome(info)
+            # Startup already checked local readiness; reuse it for the banner.
+            ui.welcome(status_info())
         else:
-            ui.status(info)
+            refresh_runtime()
+            ui.status(status_info())
 
     def show_doctor():
         refresh_runtime()
         ui.doctor(status_info())
 
     def select_model(name):
-        nonlocal cfg
+        nonlocal cfg, session_model
+        root = repo.root if repo is not None else None
         try:
-            candidate = load(repo.root, model=name)
+            candidate = load(root, model=name)
             caps = LocalModel(candidate).check()
         except Failure as exc:
             ui.error(str(exc))
             return False
         cfg = candidate
+        session_model = name
         runtime_cache.update(state="ready", caps=tuple(sorted(caps)), detail="")
         note = (
             ""
@@ -356,11 +466,72 @@ def interactive(plain=None):
         )
         return True
 
+    def switch_workspace(target_repo):
+        nonlocal repo, cfg, mode, prior, prior_session
+        root = target_repo.root if target_repo is not None else None
+        try:
+            candidate = load(root, model=session_model)
+        except Failure as exc:
+            ui.error(str(exc))
+            return False
+        try:
+            caps = LocalModel(candidate).check()
+            runtime_cache.update(state="ready", caps=tuple(sorted(caps)), detail="")
+        except Failure as exc:
+            ui.error(str(exc))
+            ui.info("Workspace unchanged. Check the local model and try again.")
+            refresh_runtime()
+            return False
+        repo = target_repo
+        coordinator.current_repo = repo
+        coordinator.current_root = root
+        cfg = candidate
+        mode = "ask"
+        prior = ""
+        prior_session = None
+        ui.reset_cancel()
+        if repo is not None:
+            setup_state.remember_workspace(repo.root)
+            ui.success(
+                f"Workspace set to {repo.root}. Context, plans and approvals "
+                "were cleared; mode reset to ask."
+            )
+        else:
+            ui.success(
+                "Continuing without a project (general chat). Files, commands "
+                "and Build are disabled; context was cleared and mode reset to ask."
+            )
+        return True
+
     def execute(task, task_mode, context, model_name=None):
         nonlocal prior, prior_session
+        if repo is None:
+            try:
+                with _cancel_on_sigint(ui):
+                    _, report = perform(
+                        task,
+                        model_name,
+                        None,
+                        "ask",
+                        context,
+                        ui=ui,
+                        keep=True,
+                        cancelled=ui.cancelled,
+                    )
+            finally:
+                ui.reset_cancel()
+            if report.code:
+                refresh_runtime()
+            prior = (
+                f"Question: {clean(task)[:600]}\nAnswer: {clean(report.text)[:1000]}"
+                if report.code == 0
+                else ""
+            )
+            prior_session = None
+            return
         try:
             with _cancel_on_sigint(ui):
-                sid, _ = perform(
+                sid, report = perform(
                     task,
                     model_name,
                     repo.root,
@@ -372,6 +543,8 @@ def interactive(plain=None):
                 )
         finally:
             ui.reset_cancel()
+        if report.code:
+            refresh_runtime()
         prior_session = sid
         try:
             with closing(Store(repo.root)) as store:
@@ -383,6 +556,12 @@ def interactive(plain=None):
     show_status(welcome=True)
     while True:
         try:
+            if runtime_cache["state"] == "unavailable":
+                recovered = coordinator.ensure_ready(cfg)
+                if recovered.state != startup.READY:
+                    return
+                cfg = recovered.settings
+                runtime_cache.update(state="ready", caps=recovered.caps, detail="")
             raw = ui.read(f"{mode}> ", multiline=True, use_history=True)
             line = raw.strip()
             if not line:
@@ -396,6 +575,13 @@ def interactive(plain=None):
                     ui.reset_cancel()
                     return
                 if command in ("ask", "plan", "build"):
+                    if repo is None and command in ("plan", "build"):
+                        ui.info(
+                            f"{command.capitalize()} requires a project workspace. "
+                            "Use /workspace to open or create one; general chat "
+                            "stays in ask mode."
+                        )
+                        continue
                     mode = command
                     ui.mode_banner(mode)
                     if not arg:
@@ -464,25 +650,74 @@ def interactive(plain=None):
                         continue
                     select_model(arg)
                     continue
+                elif command == "workspace":
+                    if not arg:
+                        selected, target = coordinator.choose_workspace(initial=False)
+                        if not selected:
+                            ui.info("Workspace unchanged.")
+                            continue
+                        switch_workspace(target)
+                        continue
+                    if arg.lower() in ("none", "no-project", "off"):
+                        switch_workspace(None)
+                        continue
+                    try:
+                        raw_path = Path(arg).expanduser()
+                        if not raw_path.is_absolute():
+                            raw_path = Path.cwd() / raw_path
+                        target = Workspace(raw_path)
+                    except Failure as exc:
+                        ui.error(str(exc))
+                        continue
+                    except OSError:
+                        ui.error(
+                            "Check the workspace path and permissions.",
+                            hint="Choose an existing project folder with /workspace PATH.",
+                        )
+                        continue
+                    switch_workspace(target)
+                    continue
                 elif command == "diff":
+                    if repo is None:
+                        ui.info(
+                            "No project workspace. Use /workspace to open or create one."
+                        )
+                        continue
                     result = git(repo, True)
                     ui.diff(result.status, result.output)
                     continue
                 elif command == "undo":
+                    if repo is None:
+                        ui.info(
+                            "No project workspace. Use /workspace to open or create one."
+                        )
+                        continue
                     if mode != "build" or not arg:
                         ui.info(
                             "Undo is available in Build mode with /undo CHECKPOINT_ID."
                         )
                         continue
-                    ui.success("Restored " + clean(undo_action(arg, ui)))
+                    ui.success(
+                        "Restored " + clean(undo_action(arg, ui, workspace=repo.root))
+                    )
                     continue
                 elif command == "sessions":
+                    if repo is None:
+                        ui.info(
+                            "No project workspace. Use /workspace to open or create one."
+                        )
+                        continue
                     with closing(Store(repo.root)) as store:
                         store.prepare(repo, load(repo.root).retention_days)
                         rows = store.sessions()
                     ui.sessions(rows, workspace=str(repo.root))
                     continue
                 elif command == "resume":
+                    if repo is None:
+                        ui.info(
+                            "No project workspace. Use /workspace to open or create one."
+                        )
+                        continue
                     sid_arg, _, task = arg.partition(" ")
                     sid_arg, task = sid_arg.strip(), task.strip()
                     if not sid_arg:
@@ -512,6 +747,11 @@ def interactive(plain=None):
                         )
                     continue
                 elif command == "forget":
+                    if repo is None:
+                        ui.info(
+                            "No project workspace. Use /workspace to open or create one."
+                        )
+                        continue
                     if not arg:
                         ui.info("Usage: /forget SESSION_ID")
                         continue

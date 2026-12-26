@@ -9,6 +9,7 @@ local history databases, private source or logs.
 
 | Version | Status |
 |---|---|
+| 0.1.1 Experimental Preview candidate | Unreleased; clean Windows installation validation pending |
 | 0.1.0 Experimental Preview | Security fixes are best effort; no SLA or bug bounty |
 | Earlier or pre-release snapshots | Unsupported |
 
@@ -30,6 +31,11 @@ coordinated before public disclosure.
 
 ## In scope
 
+- Installing or downloading without the relevant consent, accepting an
+  unverified Ollama installer, starting a workspace binary, or stopping an
+  external service. Report unexpected PATH, registration or uninstall effects.
+- File or command tools in general chat, or context, approvals, undo or
+  private data crossing a workspace boundary.
 - Prompt, tool or repository content causing reads, writes or commands beyond
   the selected mode, workspace boundary or approved exact action.
 - Ask/Plan gaining a side effect, non-TTY sessions executing Build actions, or
@@ -58,5 +64,18 @@ coordinated before public disclosure.
   [benchmarks](docs/BENCHMARKS.md)).
 - Vulnerabilities in third-party dependencies or model licenses; report those
   upstream and check [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Installation trust
+
+The Windows candidate is unsigned. Verify the exact asset and SHA-256 against
+trusted release metadata before launching. Do not bypass SmartScreen,
+execution policy or account permissions. The PowerShell install command
+trusts GitHub HTTPS and the official repository; a hash from the same
+compromised source would not independently establish publisher identity.
+Ollama's separately approved Windows download requires a valid Authenticode
+signature with an expected publisher identity. Model pulls use the local
+server's registry connection; inference stays on cloud-disabled loopback.
+User settings, recent paths, logs, prompt history, sessions and undo data
+are unencrypted. Treat the per-user application and data folders as private.
 
 The design and threat review are in [docs/DESIGN.md](docs/DESIGN.md).

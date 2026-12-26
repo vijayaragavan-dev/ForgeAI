@@ -1,4 +1,80 @@
-# Release checklist and notes: ForgeAI v0.1.0 — Experimental Preview
+# Release checklist and notes
+
+## ForgeAI v0.1.1 — Seamless Installation and Runtime Update
+
+**Experimental Preview · candidate only · publication blocked.** The
+`v0.1.0` tag and published assets remain the previous release. Source
+commits and CI do not authorize a new tag, GitHub prerelease or release,
+PyPI or WinGet publication, paid service or announcement.
+
+### Candidate notes
+
+The unsigned Windows x64 installer adds per-user setup, startup recovery,
+workspace selection and general chat. The private runtime needs no external
+Python to launch ForgeAI. Ollama and models remain separate. The default
+is `qwen3:1.7b` through cloud-disabled `http://127.0.0.1:11434`. Model
+quality varies and approved processes run with user privileges. See the
+[installation guide](INSTALLATION.md) for checksums, download consent,
+SmartScreen, optional external tools, upgrade, removal and recovery.
+
+### Build and evidence
+
+1. Review Git status and the complete diff. Inspect all eleven PNGs for
+   identifying content. The seven new Windows captures are `installer`,
+   `workspace`, `recovery`, `ollama`, `model`, `ready` and `chat`.
+   The absence scenarios are controlled inputs; never treat them as live
+   installation evidence.
+2. Run the [local gates and Windows build](DEVELOPMENT_SETUP.md#5-windows-x64-packaging).
+   Require the locked environment, lint, format, offline tests (≥80%),
+   scripted benchmark and evaluation, live metadata check, `uv build`,
+   `uv run --locked python scripts/build_windows_installer.py` and
+   `uv run --locked python scripts/verify_release.py --windows-installer --live`.
+   The separate `--tool-install` option uses isolated tool paths and can
+   download dependencies. Check the Windows, macOS, Ubuntu and installer CI
+   jobs on the exact proposed revision.
+3. Review the payload inventory, native redistribution terms and notices.
+   Record the exact commit, environment, artifact sizes and full SHA-256s
+   outside tracked source. Preserve these four files from the same build:
+
+   - `ForgeAI-Setup-v0.1.1-windows-x64.exe`
+   - `forgeai-0.1.1-py3-none-any.whl`
+   - `forgeai-0.1.1.tar.gz`
+   - `SHA256SUMS.txt` covering the three binaries/archives
+
+   The ignored build manifest identifies payload, uninstaller and freezer
+   versions. A rebuild invalidates prior hashes. Do not publish local logs,
+   inventories, build directories or intermediate ZIPs.
+
+### Required clean Windows x64 walkthrough
+
+**Pending A–J.** Use a genuinely clean disposable standard-user Windows x64
+host. Verify absence of ForgeAI, Python, uv, Ollama and weights before
+starting. A development account, redirected profile, simulated backend or
+hosted build runner does not qualify. Obtain permission for real installs,
+network use and model storage. Keep evidence private and redact captures.
+
+| Check | Evidence to collect |
+|---|---|
+| A | Record initial OS, architecture and missing prerequisites. Verify the exact installer hash and unsigned disclosure. |
+| B | Exercise cancellation, disk/permission failure and retry, then install per user. Check location, PATH, Start Menu, registration and launcher without developer tools. |
+| C | Launch from home and Start; verify first-run setup, safe exit and resume without treating home as a project. |
+| D | Decline, then separately approve the official Ollama download and launch; check signature, recovery and local-only readiness. |
+| E | Decline, interrupt, retry and verify a fresh `qwen3:1.7b` pull, checking observed progress, disk use and model reuse. |
+| F | Ask a real no-project question. Verify no file/command tools, Plan or Build; restart and check readiness again. |
+| G | Open, create and switch disposable projects, including spaces, Unicode, redirected folders and recent entries. Test containment, approvals and cross-project undo denial. |
+| H | Exercise stopped, conflicting, cloud-enabled and concurrent engine cases, invalid config and diagnostics without disturbing unrelated processes. |
+| I | On a separate disposable upgrade fixture check v0.1.0 launcher conflict, consented migration, locked files, repair, preserved sessions and unchanged model inventory. |
+| J | Check uninstall, preserved user data and optional deletion separately; verify other PATH entries, shortcuts, projects, Ollama and weights survive. |
+
+Before publication reconcile these observations, blockers, workflows and
+final hashes in one owner handoff. Obtain new explicit authorization for
+the exact revision and release actions. The release-metadata PowerShell
+command must fail closed before a release exists; check the positive hosted
+path against real assets only after authorized publication.
+
+---
+
+## Historical record: ForgeAI v0.1.0 — Experimental Preview
 
 This document records release-candidate status and the notes for the official
 repository, `https://github.com/vijayaragavan-dev/ForgeAI`. Phase 14 authorized
@@ -11,7 +87,7 @@ publication of tag `v0.1.0`, its prerelease and three release assets; that
 publication was executed and verified. PyPI publication, paid services and
 public announcements remain unauthorized.
 
-## Current status (2026-12-26)
+## v0.1.0 status (2026-12-26)
 
 **Status: `ForgeAI v0.1.0 — Experimental Preview` published as a GitHub
 prerelease; PyPI not published.**

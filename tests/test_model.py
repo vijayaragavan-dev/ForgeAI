@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -227,9 +228,14 @@ def test_catalog_rejects_cloud_and_bad_lists_and_limits_count(monkeypatch):
 
 def test_guided_download_requires_space_and_exact_consent(tmp_path, monkeypatch):
     monkeypatch.setenv("OLLAMA_MODELS", str(tmp_path))
-    monkeypatch.setattr(model.LocalModel, "models", staticmethod(list))
-    request = Mock(return_value={"status": "success"})
-    monkeypatch.setattr(model, "metadata", request)
+    installed = []
+    monkeypatch.setattr(
+        model.LocalModel, "models", staticmethod(lambda: list(installed))
+    )
+    pull = Mock(side_effect=lambda *a, **k: installed.append(model.DEFAULT_MODEL))
+    metadata = Mock()
+    monkeypatch.setattr(model, "pull_model", pull)
+    monkeypatch.setattr(model, "metadata", metadata)
     disk = SimpleNamespace(free=0)
     monkeypatch.setattr(model.shutil, "disk_usage", lambda p: disk)
     with pytest.raises(Blocked, match="free"):
@@ -237,10 +243,166 @@ def test_guided_download_requires_space_and_exact_consent(tmp_path, monkeypatch)
     disk.free = 3 * 1024**3
     with pytest.raises(Blocked, match="declined"):
         model.download_default(lambda action: False)
-    request.assert_not_called()
+    pull.assert_not_called()
+    metadata.assert_not_called()
     model.download_default(
         lambda action: "qwen3:1.7b" in action and "Apache-2.0" in action
     )
-    request.assert_called_once_with(
-        "pull", {"model": "qwen3:1.7b", "stream": False}, timeout=600
+    pull.assert_called_once()
+    assert pull.call_args.args == ("qwen3:1.7b",)
+    metadata.assert_not_called()
+    # An already installed model is reused without consent or downloading.
+    pull.reset_mock()
+    model.download_default(lambda action: False)
+    pull.assert_not_called()
+
+
+class FakePullResponse:
+    def __init__(self, lines=(), status=200, read_error=None):
+        self.status = status
+        self.lines = list(lines)
+        self.read_error = read_error
+        self.limits = []
+
+    def readline(self, limit=-1):
+        self.limits.append(limit)
+        if self.read_error:
+            raise self.read_error
+        return self.lines.pop(0) if self.lines else b""
+
+
+class FakePullConnection:
+    def __init__(self, response=None, connect_error=None):
+        self.response = response
+        self.connect_error = connect_error
+        self.requests = []
+        self.closed = False
+
+    def request(self, method, path, body, headers):
+        self.requests.append((method, path, body, headers))
+
+    def getresponse(self):
+        if self.connect_error:
+            raise self.connect_error
+        return self.response
+
+    def close(self):
+        self.closed = True
+
+
+def test_pull_model_streams_progress_and_bounds_updates(monkeypatch):
+    lines = [
+        json.dumps(
+            {
+                "status": "pulling manifest",
+                "digest": "sha256:abc",
+            }
+        ).encode()
+        + b"\n",
+        json.dumps(
+            {
+                "status": "pulling layer",
+                "total": 1_000,
+                "completed": 500,
+                "ignored": "secret",
+            }
+        ).encode()
+        + b"\n",
+        json.dumps({"status": "pulling layer", "total": -1, "completed": True}).encode()
+        + b"\n",
+        json.dumps({"status": "success"}).encode() + b"\n",
+    ]
+    response = FakePullResponse(lines)
+    connection = FakePullConnection(response)
+    monkeypatch.setattr(model, "HTTPConnection", lambda *a, **k: connection)
+    updates = []
+    model.pull_model("demo:1", progress=updates.append, timeout=30)
+    assert connection.closed
+    assert connection.requests[0][0:2] == ("POST", "/api/pull")
+    assert json.loads(connection.requests[0][2]) == {
+        "model": "demo:1",
+        "stream": True,
+    }
+    assert response.limits == [65537] * 5
+    assert updates == [
+        {"status": "pulling manifest", "digest": "sha256:abc"},
+        {"status": "pulling layer", "total": 1000, "completed": 500},
+        {"status": "pulling layer"},
+        {"status": "success"},
+    ]
+
+
+def test_pull_model_failures_cancel_and_timeout(monkeypatch):
+    def run(
+        response=None,
+        *,
+        progress=lambda update: None,
+        cancelled=lambda: False,
+        timeout=30,
+        error=None,
+    ):
+        connection = FakePullConnection(response, error)
+        monkeypatch.setattr(model, "HTTPConnection", lambda *a, **k: connection)
+        try:
+            model.pull_model(
+                "demo:1", progress=progress, cancelled=cancelled, timeout=timeout
+            )
+        finally:
+            assert connection.closed
+
+    connection = FakePullConnection(FakePullResponse(status=500))
+    monkeypatch.setattr(model, "HTTPConnection", lambda *a, **k: connection)
+    with pytest.raises(model.Unavailable, match="HTTP 500"):
+        model.pull_model("demo:1")
+    assert connection.closed
+
+    for line, message in (
+        (b"not-json\n", "Invalid Ollama pull response"),
+        (b"[]\n", "Invalid Ollama pull response"),
+        (json.dumps({"error": "no space"}).encode(), "rejected"),
+        (b"x" * 65537, "Invalid Ollama pull response"),
+    ):
+        with pytest.raises(model.Unavailable, match=message):
+            run(FakePullResponse([line]))
+
+    with pytest.raises(model.Unavailable, match="Download incomplete"):
+        run(FakePullResponse([json.dumps({"status": "pulling"}).encode()]))
+
+    with pytest.raises(KeyboardInterrupt):
+        run(FakePullResponse([b"{}\n"]), cancelled=lambda: True)
+
+    with pytest.raises(model.Unavailable, match="timed out"):
+        run(FakePullResponse([b"{}\n"]), timeout=-1)
+
+    with pytest.raises(model.Unavailable, match="interrupted"):
+        run(FakePullResponse(read_error=OSError("closed")))
+
+    with pytest.raises(model.Unavailable, match="interrupted"):
+        run(error=model.HTTPException("bad response"))
+
+
+def test_download_model_rejects_unsafe_location_and_verifies_install(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(model.LocalModel, "models", staticmethod(list))
+    monkeypatch.setattr(
+        model.shutil, "disk_usage", lambda p: SimpleNamespace(free=10**10)
     )
+    monkeypatch.setenv("OLLAMA_MODELS", "relative")
+    with pytest.raises(Blocked, match="model directory"):
+        model.download_model("custom:1", lambda action: True)
+
+    location = tmp_path / "weights"
+    location.mkdir()
+    monkeypatch.setenv("OLLAMA_MODELS", str(location))
+    prompts = []
+    monkeypatch.setattr(
+        model, "pull_model", lambda name, **kwargs: prompts.append((name, kwargs))
+    )
+    with pytest.raises(model.Unavailable, match="Download incomplete"):
+        model.download_model("custom:1", lambda action: True)
+    assert prompts[0][0] == "custom:1"
+    prompts.clear()
+    monkeypatch.setattr(model.LocalModel, "models", staticmethod(lambda: ["custom:1"]))
+    model.download_model("custom:1", lambda action: False)
+    assert prompts == []

@@ -28,6 +28,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
+from . import __version__
 from .config import Blocked, clean, linked
 
 MIN_RICH_WIDTH = 40
@@ -51,6 +52,7 @@ COMMANDS = (
     "/plan",
     "/build",
     "/model",
+    "/workspace",
     "/status",
     "/sessions",
     "/resume",
@@ -72,6 +74,7 @@ COMMANDS_WITH_ARGS = {
     "/plan",
     "/build",
     "/model",
+    "/workspace",
     "/resume",
     "/forget",
     "/undo",
@@ -85,6 +88,7 @@ HELP_TEXT = """Modes
 Conversation
   /status                       Show workspace, mode, model, runtime, context and session
   /model [name:tag]             List installed local models or select one (session-only)
+  /workspace [path]             Switch project workspace or continue without a project
   /diff                         Show read-only Git status/diff for visible files
   /clear                        Clear active conversation context (history is kept)
   /commands                     Compact command reference
@@ -111,6 +115,7 @@ COMMAND_HELP = (
     ("/build [task]", "switch to approval-gated Build; optionally run a task"),
     ("/status", "show workspace, mode, model, runtime, context and session"),
     ("/model [name:tag]", "list installed models or select one for this session"),
+    ("/workspace [path]", "switch project workspace or continue without a project"),
     ("/diff", "read-only Git status or diff for visible workspace files"),
     ("/sessions", "list recent local sessions in this workspace"),
     ("/resume ID [task]", "load session context read-only or continue as Ask"),
@@ -413,6 +418,26 @@ def _outcome_hint(state, reason):
 
 def _actionable_hint(message):
     text = clean(str(message or "")).lower()
+    if "another forgeai process" in text or "owns this workspace" in text:
+        return "Close the other ForgeAI session using this workspace, then retry."
+    if "private state" in text or "private forgeai" in text:
+        return (
+            "Choose a project folder outside ForgeAI's private state, or continue "
+            "without a project for general chat with workspace tools disabled."
+        )
+    if any(
+        marker in text
+        for marker in (
+            "workspace",
+            "user home",
+            "project folder",
+            "application files",
+        )
+    ):
+        return (
+            "Choose a valid project folder with /workspace, or continue without a "
+            "project for general chat with workspace tools disabled."
+        )
     if (
         "ollama" in text
         or "http " in text
@@ -1029,6 +1054,159 @@ class TerminalUI:
             typer.echo(clean(text), file=self.stdout)
         else:
             self.console.print(Text(clean(text)))
+
+    def status_line(self, label, detail=""):
+        """Print one honest setup/runtime status update without invented values."""
+        label = clean(str(label or "")).strip() or "Checking"
+        detail = clean(str(detail or "")).strip()
+        if self.plain:
+            self._out(f"[{label}]" + (f" {detail}" if detail else ""))
+            return
+        style_name = {
+            "Ready": "success",
+            "Not installed": "warning",
+            "Downloading": "accent",
+            "Installing": "accent",
+            "Starting": "accent",
+            "Waiting for approval": "warning",
+            "Failed": "error",
+            "Cancelled": "warning",
+        }.get(label, "accent")
+        self.console.print(
+            Text.assemble(
+                (f"[{label}]", self._style(style_name)),
+                (f" {detail}" if detail else "", ""),
+            )
+        )
+
+    def onboarding(self, version, title, detail=""):
+        """Concise branded setup or recovery heading."""
+        version = clean(str(version))
+        title = clean(str(title)).strip()
+        detail = clean(str(detail)).strip()
+        if self.plain:
+            self._out(f"ForgeAI {version} | experimental preview | local-only")
+            self._out(title)
+            if detail:
+                self._out(detail)
+            return
+        body = [Text(title, style="bold")]
+        if detail:
+            body.append(Text(detail, style=self._style("muted")))
+        if self.width >= 56:
+            self.console.print(
+                Panel(
+                    Group(*body),
+                    title=f"ForgeAI {version} | experimental preview | local-only",
+                    border_style=self._style("border"),
+                    box=box.ASCII if self.ascii_only else box.ROUNDED,
+                    padding=(0, 1),
+                )
+            )
+        else:
+            for line in (
+                f"ForgeAI {version} | experimental preview | local-only",
+                *body,
+            ):
+                self.console.print(line if isinstance(line, Text) else Text(line))
+        self.console.print()
+
+    def choose(self, title, options, *, intro="", allow_cancel=True):
+        """Show a numbered menu of valid choices only; return the selected key.
+
+        Returns ``None`` for explicit cancel, EOF, ``0`` or an empty answer.
+        The UI never performs an action; the caller decides what to do.
+        """
+        normalized = []
+        for option in options:
+            if isinstance(option, (tuple, list)):
+                if len(option) == 3:
+                    key, label, detail = option
+                elif len(option) == 2:
+                    key, label = option
+                    detail = ""
+                else:
+                    continue
+            else:
+                key, label, detail = option, str(option), ""
+            normalized.append((str(key), clean(str(label)), clean(str(detail))))
+        if not normalized:
+            return None
+        title = clean(str(title)).strip()
+        intro = clean(str(intro)).strip()
+        if self.plain:
+            self._out(title)
+            if intro:
+                self._out(intro)
+            for index, (_key, label, detail) in enumerate(normalized, 1):
+                self._out(f"  {index}. {label}" + (f" - {detail}" if detail else ""))
+        else:
+            self.console.print(Text(title, style=self._style("accent")))
+            if intro:
+                self.console.print(Text(intro, style=self._style("muted")))
+            for index, (_key, label, detail) in enumerate(normalized, 1):
+                self.console.print(
+                    Text.assemble(
+                        (f"  {index}. ", self._style("accent")),
+                        (label, "bold"),
+                        (f" - {detail}" if detail else "", self._style("muted")),
+                    )
+                )
+        prompt = f"Select [1-{len(normalized)}]"
+        prompt += " (0 cancels): " if allow_cancel else ": "
+        while True:
+            try:
+                raw = self.read(prompt, multiline=False, use_history=False)
+            except EOFError:
+                return None
+            if raw is None:
+                return None
+            answer = clean(str(raw)).strip().lower()
+            if answer in ("", "0", "cancel", "q"):
+                return None
+            if answer.isdigit():
+                number = int(answer)
+                if 1 <= number <= len(normalized):
+                    return normalized[number - 1][0]
+            if self.plain:
+                self._out(
+                    f"Enter a number from 1 to {len(normalized)}"
+                    + (", or 0 to cancel." if allow_cancel else ".")
+                )
+            else:
+                self.console.print(
+                    Text(
+                        f"Enter a number from 1 to {len(normalized)}"
+                        + (", or 0 to cancel." if allow_cancel else "."),
+                        style=self._style("warning"),
+                    )
+                )
+
+    def confirm(self, question):
+        """Ask a clear yes/no consent question; default is No."""
+        answer = self.read(
+            f"{clean(str(question))} [y/N]: ", multiline=False, use_history=False
+        )
+        return clean(str(answer or "")).strip().lower() in ("y", "yes")
+
+    def ask_path(self, prompt):
+        """Read one path verbatim (outer whitespace trimmed, spaces preserved)."""
+        answer = self.read(prompt, multiline=False, use_history=False)
+        return clean(str(answer or "")).strip()
+
+    def diagnostics(self, lines):
+        """Render read-only diagnostic lines."""
+        if self.plain:
+            self._out("Diagnostics")
+            for line in lines:
+                self._out(f"  {clean(str(line))}")
+            return
+        self.console.print(Text("Diagnostics", style=self._style("accent")))
+        for line in lines:
+            self.console.print(
+                Text(f"  {clean(str(line))}", style=self._style("muted"))
+            )
+        self.console.print()
 
     def _can_prompt(self):
         if self._force_prompt is not None:
@@ -2735,15 +2913,24 @@ class TerminalUI:
             return "No file edits recorded by ForgeAI; commands may have other effects."
         return "No file changes recorded by ForgeAI."
 
-    def evidence(self, report):
+    def evidence(self, report, *, general=False):
         self.end_stream()
         text = clean(report.evidence())
         metrics = format_metrics(report)
         if metrics:
             self._last_metrics = metrics
         state = str(getattr(report, "state", ""))
-        changes = self._changes_line(report)
+        changes = (
+            "No project: file and command tools were disabled."
+            if general
+            else self._changes_line(report)
+        )
         hint = _outcome_hint(state, getattr(report, "reason", ""))
+        if general and state == "COMPLETED":
+            hint = (
+                "General chat only. Use /workspace to open or create a project; "
+                "/help lists commands."
+            )
         if self.plain:
             typer.echo("\n" + text, file=self.stdout)
             self._out(f"Changes: {changes}")
@@ -2877,7 +3064,7 @@ class TerminalUI:
     def about(self, info=None):
         if info is not None:
             self._last_info = info
-        version = clean(info.version) if info is not None else "0.1.0"
+        version = clean(info.version) if info is not None else clean(__version__)
         workspace = clean(str(info.workspace)) if info is not None else ""
         if self.plain:
             self._out(f"ForgeAI {version} | experimental preview | local-only")

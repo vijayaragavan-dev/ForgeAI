@@ -18,6 +18,10 @@ class Unavailable(Failure):
         super().__init__(message, 3)
 
 
+class ModelMissing(Unavailable):
+    """The local server is reachable but the selected model is not installed."""
+
+
 GENERATION_LIMIT = 512
 
 
@@ -59,9 +63,109 @@ def metadata(route, body=None, *, timeout=5):
         raise Unavailable() from None
 
 
-def download_default(approve):
-    """Setup-only action; never exposed to the agent as a tool."""
-    if DEFAULT_MODEL in LocalModel.models():
+def pull_model(
+    model=DEFAULT_MODEL,
+    *,
+    progress=lambda update: None,
+    cancelled=lambda: False,
+    timeout=600.0,
+):
+    """Stream progress from Ollama's supported pull API with cancellation."""
+
+    start = time.monotonic()
+    connection = HTTPConnection("127.0.0.1", 11434, timeout=30)
+    succeeded = False
+    try:
+        body = json.dumps({"model": model, "stream": True})
+        connection.request(
+            "POST",
+            "/api/pull",
+            body,
+            {"Content-Type": "application/json", "Accept": "application/x-ndjson"},
+        )
+        response = connection.getresponse()
+        if response.status != 200:
+            raise Unavailable(
+                f"Ollama pull failed (HTTP {response.status}). Check the local server."
+            )
+        while True:
+            if cancelled():
+                raise KeyboardInterrupt
+            if time.monotonic() - start > timeout:
+                raise Unavailable(
+                    "Model download timed out. Check forgeai models and retry."
+                )
+            raw = response.readline(65537)
+            if not raw:
+                break
+            if len(raw) > 65536:
+                raise Unavailable("Invalid Ollama pull response.")
+            try:
+                update = json.loads(raw.decode("utf-8"))
+            except (ValueError, UnicodeError):
+                raise Unavailable("Invalid Ollama pull response.") from None
+            if not isinstance(update, dict):
+                raise Unavailable("Invalid Ollama pull response.")
+            if update.get("error"):
+                raise Unavailable("Ollama rejected the model download. Check Ollama.")
+            safe = {}
+            status = update.get("status")
+            if isinstance(status, str):
+                safe["status"] = status[:120]
+            for key in ("digest",):
+                if isinstance(update.get(key), str):
+                    safe[key] = update[key][:100]
+            for key in ("total", "completed"):
+                value = update.get(key)
+                if type(value) is int and value >= 0:
+                    safe[key] = value
+            progress(safe)
+            if safe.get("status") == "success":
+                succeeded = True
+        if not succeeded:
+            raise Unavailable(
+                "Download incomplete. Check forgeai models before retrying."
+            )
+    except (KeyboardInterrupt, Failure):
+        raise
+    except TimeoutError:
+        raise Unavailable(
+            "Model download interrupted or timed out. Check forgeai models and retry."
+        ) from None
+    except (OSError, HTTPException, ValueError):
+        raise Unavailable(
+            "Model download interrupted. Check the local Ollama service and retry; "
+            "no other model was downloaded."
+        ) from None
+    finally:
+        connection.close()
+
+
+def download_model(
+    model_name,
+    approve,
+    *,
+    progress=lambda update: None,
+    cancelled=lambda: False,
+):
+    """Setup-only guided install through local Ollama; never a model tool.
+
+    Only the configured local model is requested. ForgeAI never downloads
+    alternatives, deletes other models, or starts a download without explicit
+    approval.
+    """
+    name = str(model_name)
+    if name == DEFAULT_MODEL:
+        description = (
+            "About 1.36 GB, tested variant Apache-2.0. "
+            "https://ollama.com/library/qwen3:1.7b"
+        )
+    else:
+        description = (
+            "Size depends on the model variant; verify free disk space and "
+            "internet access first."
+        )
+    if name in LocalModel.models():
         return
     location = Path(
         os.environ.get("OLLAMA_MODELS") or Path.home() / ".ollama" / "models"
@@ -72,20 +176,26 @@ def download_default(approve):
     if not volume or shutil.disk_usage(volume).free < 2 * 1024**3:
         raise Blocked("Model download requires at least 2 GiB free.")
     if not approve(
-        f"Ask local Ollama to download {DEFAULT_MODEL} from its registry? "
-        "About 1.36 GB, tested variant Apache-2.0. "
-        "https://ollama.com/library/qwen3:1.7b\n"
+        f"Ask local Ollama to download {name} from its registry? {description}\n"
         f"Confirm the server uses this model directory: {location}"
     ):
         raise Blocked("Download declined.")
-    if DEFAULT_MODEL not in LocalModel.models():
-        result = metadata(
-            "pull", {"model": DEFAULT_MODEL, "stream": False}, timeout=600
-        )
-        if result.get("status") != "success":
+    if name not in LocalModel.models():
+        pull_model(name, progress=progress, cancelled=cancelled)
+        if name not in LocalModel.models():
             raise Unavailable(
                 "Download incomplete. Check forgeai models before retrying."
             )
+
+
+def download_default(
+    approve,
+    *,
+    progress=lambda update: None,
+    cancelled=lambda: False,
+):
+    """Setup-only action; never exposed to the agent as a tool."""
+    download_model(DEFAULT_MODEL, approve, progress=progress, cancelled=cancelled)
 
 
 @dataclass
@@ -175,7 +285,7 @@ class LocalModel:
     def check(self):
         name = self.settings.model
         if name not in self.models():
-            raise Unavailable(
+            raise ModelMissing(
                 "Model missing. Use forgeai models and specify an installed name:tag."
             )
         info = metadata("show", {"model": name})

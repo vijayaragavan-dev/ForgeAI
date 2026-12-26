@@ -4,6 +4,27 @@ All notable changes are recorded here. The project follows semantic versioning
 once releases are published; while unreleased, version numbers identify
 candidate snapshots only.
 
+## 0.1.1 — Seamless Installation and Runtime Update (unreleased)
+
+Experimental Preview. The latest published prerelease remains v0.1.0.
+
+- Added an unsigned, per-user Windows x64 installer with a private runtime,
+  disk and launcher checks, staged replacement, repair, shortcut, PATH and
+  uninstall support. User data is preserved by default.
+- Added resumable first launch, local engine discovery, cloud-disabled
+  startup, diagnostics, a verified Ollama installer flow and confirmed model
+  pulls with observed progress. Chat opens only after readiness checks.
+- Replaced home-directory startup errors with workspace selection and
+  general chat. Added `--workspace`, `/workspace`, validated recents and
+  confirmed project creation. Switching clears active context and approvals;
+  undo uses the selected project.
+- Added schema 1 settings, consented migration of v0.1.0 model preferences,
+  invalid-file recovery and atomic updates. Existing projects, models and
+  session storage are reused.
+- Added offline tests, Windows packaging CI, reviewed screenshots and
+  installation and recovery instructions. Clean-host validation and a real
+  fresh download remain pending.
+
 ## 0.1.0 - 2026-12-26 (ForgeAI v0.1.0 — Experimental Preview)
 
 First supervised-use candidate, published as a GitHub prerelease

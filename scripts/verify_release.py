@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import sysconfig
@@ -22,17 +23,144 @@ from packaging.requirements import Requirement
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text("utf8"))["project"]
 VERSION = PROJECT["version"]
+INSTALLER_NAME = f"ForgeAI-Setup-v{VERSION}-windows-x64.exe"
 SCREENSHOTS = {
     f"docs/screenshots/{name}.png"
-    for name in ("welcome", "conversation", "approval", "interruption")
+    for name in (
+        "welcome",
+        "conversation",
+        "approval",
+        "interruption",
+        "installer",
+        "workspace",
+        "ready",
+        "chat",
+        "recovery",
+        "ollama",
+        "model",
+    )
 }
 STEM = f"forgeai-{VERSION}"
+CHECKSUM_NAME = "SHA256SUMS.txt"
+PE_MACHINE_AMD64 = 0x8664
 PRIVATE = re.compile(
     rb"(?i)(?:[a-z]:[\\/]+users[\\/]+[^%<]|/(?:home|Users)/[a-z0-9_-]+/|"
     rb"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|"
     rb"(?:github_pat_|gh[pousr]_|sk-|AKIA)[a-z0-9_-]{16,}|"
     rb"https?://[^/\s:@]+:[^/\s@]+@)"
 )
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def read_checksums(directory):
+    path = directory / CHECKSUM_NAME
+    check(path.is_file(), f"missing {CHECKSUM_NAME}")
+    entries = {}
+    for line in path.read_text("utf8").splitlines():
+        match = re.fullmatch(r"([0-9a-f]{64})  ([^/\\]+)", line)
+        check(match is not None, f"invalid checksum line: {line[:30]}")
+        digest, name = match.groups()
+        check(name not in entries, f"duplicate checksum entry: {name}")
+        entries[name] = digest
+    return entries
+
+
+def verify_checksums(directory, *, require_installer=False):
+    expected = {
+        f"{STEM}-py3-none-any.whl",
+        f"{STEM}.tar.gz",
+    }
+    if require_installer or (directory / INSTALLER_NAME).exists():
+        expected.add(INSTALLER_NAME)
+    checksum_file = directory / CHECKSUM_NAME
+    if not checksum_file.exists():
+        if require_installer:
+            raise SystemExit(f"FAIL: missing {CHECKSUM_NAME}")
+        return {}
+    entries = read_checksums(directory)
+    check(
+        set(entries) == expected,
+        f"checksum entries do not match artifacts: {set(entries) ^ expected}",
+    )
+    for name, digest in entries.items():
+        artifact = directory / name
+        check(artifact.is_file(), f"checksum lists a missing artifact: {name}")
+        actual = sha256_file(artifact)
+        check(actual == digest, f"checksum mismatch: {name}")
+    return entries
+
+
+def pe_machine(path):
+    with path.open("rb") as stream:
+        header = stream.read(64)
+        check(len(header) == 64 and header[:2] == b"MZ", f"not a PE file: {path.name}")
+        offset = struct.unpack_from("<I", header, 0x3C)[0]
+        stream.seek(offset)
+        coff = stream.read(6)
+    check(len(coff) == 6 and coff[:4] == b"PE\0\0", f"missing PE header: {path.name}")
+    return struct.unpack_from("<H", coff, 4)[0]
+
+
+def verify_windows_installer(directory, *, required):
+    installer = directory / INSTALLER_NAME
+    if not installer.exists():
+        if required:
+            raise SystemExit(f"FAIL: missing Windows installer {INSTALLER_NAME}")
+        return
+    entries = verify_checksums(directory, require_installer=True)
+    check(INSTALLER_NAME in entries, "installer is not in SHA256SUMS.txt")
+    check(
+        installer.stat().st_size > 10 * 1024 * 1024, "installer is suspiciously small"
+    )
+    check(pe_machine(installer) == PE_MACHINE_AMD64, "installer is not x64 PE")
+    manifest_file = ROOT / "build" / "installer" / "artifact-manifest.json"
+    if directory.resolve() == (ROOT / "dist").resolve():
+        check(manifest_file.is_file(), "missing installer build manifest")
+        manifest = json.loads(manifest_file.read_text("utf8"))
+        check(manifest.get("schema_version") == 1, "unexpected build manifest schema")
+        check(manifest.get("version") == VERSION, "build manifest version mismatch")
+        check(manifest.get("unsigned") is True, "build manifest unsigned flag missing")
+        artifact = manifest.get("artifact", {})
+        check(artifact.get("name") == INSTALLER_NAME, "build manifest name mismatch")
+        check(
+            artifact.get("sha256") == entries[INSTALLER_NAME],
+            "build manifest sha256 mismatch",
+        )
+        check(
+            artifact.get("size") == installer.stat().st_size,
+            "build manifest size mismatch",
+        )
+        payload = manifest.get("payload", {})
+        check(
+            isinstance(payload.get("files"), int) and payload["files"] > 2,
+            "build manifest payload missing",
+        )
+    if sys.platform != "win32":
+        check(not required, "run --windows-installer verification on Windows")
+        return
+    process = subprocess.run(
+        [str(installer), "--version"],
+        cwd=directory,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf8",
+        timeout=180,
+    )
+    check(process.returncode == 0, "installer --version failed")
+    check(process.stdout.strip() == VERSION, "installer reported the wrong version")
+    print(
+        f"PASS: unsigned Windows x64 installer {INSTALLER_NAME} "
+        f"sha256={entries[INSTALLER_NAME]} size={installer.stat().st_size} "
+        "version probe and checksums verified"
+    )
 
 
 def check(condition, message):
@@ -103,10 +231,11 @@ def tracked_sources():
     return sources
 
 
-def inspect(directory):
+def inspect(directory, *, require_installer=False):
     sources = tracked_sources()
     archive = directory / (STEM + ".tar.gz")
     wheel = directory / (STEM + "-py3-none-any.whl")
+    verify_windows_installer(directory, required=require_installer)
     with tarfile.open(archive, "r:gz") as tar:
         files = {}
         for item in tar:
@@ -470,8 +599,15 @@ if __name__ == "__main__":
         help="also test an isolated online uv tool install (needs network)",
     )
     parser.add_argument("--directory", type=Path, default=ROOT / "dist")
+    parser.add_argument(
+        "--windows-installer",
+        action="store_true",
+        help="require and verify the Windows x64 installer and SHA256SUMS.txt",
+    )
     options = parser.parse_args()
-    wheel = inspect(options.directory.resolve())
+    wheel = inspect(
+        options.directory.resolve(), require_installer=options.windows_installer
+    )
     smoke(wheel, options.live)
     if options.tool_install:
         tool_smoke(wheel)

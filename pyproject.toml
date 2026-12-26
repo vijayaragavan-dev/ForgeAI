@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "forgeai"
-version = "0.1.0"
+version = "0.1.1"
 description = "A terminal coding agent for local Ollama models with per-action approvals"
 readme = "README.md"
 license = "MIT"
@@ -42,6 +42,7 @@ forgeai = "forgeai.cli:main"
 [dependency-groups]
 dev = [
     "packaging>=26.4",
+    "pyinstaller>=6.16",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.8",

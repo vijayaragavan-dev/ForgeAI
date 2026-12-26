@@ -2,120 +2,75 @@
 
 **Local intelligence. Your control.**
 
-ForgeAI is a terminal coding agent for small Python and text projects. Ask
-about your code, review a plan, then approve a specific diff or test command.
-Inference runs on your machine through Ollama. No API key, subscription,
-hosted model or telemetry is required.
+Ask coding questions in your terminal, explore a project, or review a proposed
+change line by line. ForgeAI runs inference on your machine through Ollama.
+No API key, subscription, hosted inference or telemetry is required.
 
-> **ForgeAI v0.1.0 — Experimental Preview**
-> For supervised use. Small local models can choose the wrong file or produce
-> incorrect code. Approved commands run with your account's privileges.
-> The [v0.1.0 GitHub prerelease](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
-> provides the wheel, source archive and checksums. No PyPI package is
-> published.
+**[Download ForgeAI from GitHub Releases](https://github.com/vijayaragavan-dev/ForgeAI/releases)**
+· [Windows install guide](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/INSTALLATION.md)
+· [Troubleshooting](#troubleshooting)
 
-![ForgeAI startup in a Windows console: version, workspace, read-only Ask mode, local Ollama status and shortcuts](https://raw.githubusercontent.com/vijayaragavan-dev/ForgeAI/main/docs/screenshots/welcome.png)
+> **Experimental Preview · v0.1.1 — Seamless Installation and Runtime Update**
+>
+> This branch contains the **unreleased** Windows x64 installer candidate.
+> The [latest published preview, v0.1.0](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0),
+> has a wheel and source archive. Follow the
+> [published wheel instructions](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/INSTALLATION.md#from-the-published-github-wheel)
+> for that version. Clean-machine validation of v0.1.1 is pending.
+>
+> Use ForgeAI with supervision. Local models can be wrong. Review each change
+> and command before approving it.
 
-[Installation](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/INSTALLATION.md) ·
-[Using the terminal](#using-the-terminal) ·
-[Security](#permissions-and-privacy) ·
-[Evaluation](#what-we-tested) ·
-[Changelog](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/CHANGELOG.md)
+![ForgeAI v0.1.1 ready for general chat on Windows](https://raw.githubusercontent.com/vijayaragavan-dev/ForgeAI/main/docs/screenshots/ready.png)
 
-## Get started
+## Get started on Windows x64
 
-You need **64-bit Python 3.12**, [uv](https://docs.astral.sh/uv/getting-started/installation/),
-Git and [Ollama](https://ollama.com/download). Live validation used Windows 11
-x64, CPU inference, 32 GiB RAM and Ollama 0.40.19. The default
-[`qwen3:1.7b`](https://ollama.com/library/qwen3:1.7b) Q4_K_M was about
-1.36 GB on disk and 1.89 GB loaded, in addition to runtime and OS memory.
-These are observations, not minimum system requirements.
+The v0.1.1 installer includes a private runtime. You can start ForgeAI without
+installing Python, uv or Git. Project commands that use external tools still
+need those tools installed separately.
 
-### 1. Install the published wheel (recommended)
+1. **Verify the download.** For a trusted candidate build or once v0.1.1 is
+   published, compare the complete SHA-256 of
+   `ForgeAI-Setup-v0.1.1-windows-x64.exe` with the trusted build record or
+   official release. The installer is **unsigned**. Windows may show a
+   SmartScreen warning. Respect local security policy.
+2. **Install for your account.** Review the folder, disk space, PATH and
+   shortcut options. Click **Install ForgeAI**. Launch from Start or run
+   `forgeai` in a new terminal.
+3. **Choose where to work.** From your home folder choose **Continue without
+   a project** or open or create a project. An ordinary project directory
+   can open directly. Switch later with `/workspace`.
+4. **Check local inference.** Reuse a ready local Ollama server or choose
+   **Start local Ollama**. If needed, review the official installer and
+   approve the download and launch separately. Cloud access must be off.
+5. **Choose a model.** Reuse an installed tag or approve the requested
+   download. The tested [qwen3:1.7b](https://ollama.com/library/qwen3:1.7b)
+   variant is about 1.36 GB. After **Ready**, try
+   `Explain the difference between a list and a tuple.`
 
-The [v0.1.0 GitHub prerelease](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
-provides `forgeai-0.1.0-py3-none-any.whl`, `forgeai-0.1.0.tar.gz` and
-`SHA256SUMS.txt`. Compare the **entire** SHA-256 before installing and stop if
-it differs.
+[Verified PowerShell command and first-run recovery](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/INSTALLATION.md#one-command-windows-install)
+· [Upgrade or uninstall](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/INSTALLATION.md#upgrade-and-uninstall)
+· [Development setup](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/DEVELOPMENT_SETUP.md)
 
-Windows PowerShell:
+![Windows setup showing a masked launcher conflict, destination and install choices](https://raw.githubusercontent.com/vijayaragavan-dev/ForgeAI/main/docs/screenshots/installer.png)
 
-```powershell
-Invoke-WebRequest -Uri https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/forgeai-0.1.0-py3-none-any.whl -OutFile .\forgeai-0.1.0-py3-none-any.whl
-Invoke-WebRequest -Uri https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/SHA256SUMS.txt -OutFile .\SHA256SUMS.txt
-(Get-FileHash -Algorithm SHA256 .\forgeai-0.1.0-py3-none-any.whl).Hash.ToLower()
-# Compare the printed hash to the wheel line in SHA256SUMS.txt, then:
-uv tool install --python 3.12 .\forgeai-0.1.0-py3-none-any.whl
-forgeai --version
-```
+![First launch from home with general chat and project choices](https://raw.githubusercontent.com/vijayaragavan-dev/ForgeAI/main/docs/screenshots/workspace.png)
 
-Linux or macOS:
+## Chat without a project
 
-```sh
-curl -fLO https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/forgeai-0.1.0-py3-none-any.whl
-curl -fLO https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/SHA256SUMS.txt
-sha256sum forgeai-0.1.0-py3-none-any.whl    # macOS: shasum -a 256 forgeai-0.1.0-py3-none-any.whl
-# Compare the printed hash to the wheel line in SHA256SUMS.txt, then:
-uv tool install --python 3.12 ./forgeai-0.1.0-py3-none-any.whl
-forgeai --version
-```
+Run `forgeai --workspace none` for explanations, code examples and technical
+help. File tools, commands, Plan and Build are off. The previous exchange can
+inform a follow-up. A separate per-user input history may remember what you
+type. Use `/clear` to drop active context.
 
-Package installation can fetch dependencies. No PyPI package is published, so
-`uv tool install forgeai` is not the installation command and similarly named
-projects on PyPI are unrelated. To install a different trusted wheel, verify
-its full SHA-256 against the checksum supplied with it or your own build first.
+![A real response from local Ollama with file and command tools disabled](https://raw.githubusercontent.com/vijayaragavan-dev/ForgeAI/main/docs/screenshots/chat.png)
 
-### Install from source (development)
+*Actual Windows console capture. The answer is unverified: a tuple can still
+contain a mutable object.*
 
-For a OneDrive checkout, first follow the
-[external environment instructions](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/DEVELOPMENT_SETUP.md#2-one-environment-per-checkout).
-
-```sh
-git clone --branch v0.1.0 https://github.com/vijayaragavan-dev/ForgeAI.git
-cd ForgeAI
-uv sync --locked
-uv build
-uv tool install --python 3.12 ./dist/forgeai-0.1.0-py3-none-any.whl
-forgeai --version
-```
-
-A local rebuild can have different bytes; use it only if you built or trust
-it. For development, run `uv run forgeai` in the checkout.
-
-### 2. Start local Ollama
-
-Use a single server on **`http://127.0.0.1:11434`**. The server itself must
-report cloud access disabled. For a dedicated PowerShell terminal:
-
-```powershell
-$env:OLLAMA_NO_CLOUD = '1'
-$env:OLLAMA_HOST = '127.0.0.1:11434'
-ollama serve
-```
-
-On a POSIX shell, use `OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11434 ollama serve`.
-If a tray app or service is already running, configure that instance and
-restart it instead of starting a second one.
-
-### 3. Choose a model and open your project
-
-```sh
-forgeai models --details
-forgeai setup
-forgeai doctor --json
-cd path/to/your/project
-forgeai
-```
-
-`setup` checks installed tags. Use `forgeai setup --model qwen3:1.7b --save`
-to confirm creation of a new user configuration, or select an installed
-tag inside the prompt with `/model`. Selection there lasts only for that
-session. Build requires advertised native tools. The picker shows size,
-quantization, family and capabilities from the local server.
-
-If the default is missing, `forgeai setup --download` offers a separately
-confirmed download of that model only. Check the tag, license and free
-space first. ForgeAI never downloads weights automatically.
+Open a project with `forgeai --workspace "D:\Projects\Example app"` or enter
+`/workspace` in the prompt. Switching clears active context, plans and
+approvals and returns to Ask. Use `/workspace none` to leave the project.
 
 ## Using the terminal
 
@@ -128,11 +83,7 @@ by itself changes mode; adding a task runs it in that mode.
 | **Plan** | `/plan Add input validation to parse.py` | Proposes numbered steps without changing files. |
 | **Build** | `/build Fix add in calc.py and run the existing tests` | Drafts a plan, then asks separately about each file change and command. |
 
-![Multiline Ask, syntax-highlighted Python, measured usage and the input toolbar](https://raw.githubusercontent.com/vijayaragavan-dev/ForgeAI/main/docs/screenshots/conversation.png)
-
-*Real Windows console captures from disposable workspaces, cropped with the
-startup path masked. The model's example above omits an import. A completed
-answer means the request finished; check the code before using it.*
+The following approval example is from the v0.1.0 preview.
 
 ### Review a change
 
@@ -168,6 +119,7 @@ input; use `/exit` when EOF or modifier keys are intercepted.
 | Commands | Purpose |
 |---|---|
 | `/ask` · `/plan` · `/build` | Set mode, optionally followed by a task |
+| `/workspace [path]` | Choose, create or switch projects; `/workspace none` returns to general chat |
 | `/model [name:tag]` | Pick a numbered installed model or select an exact tag |
 | `/status` · `/doctor` | Refresh workspace and model status or diagnose local readiness |
 | `/diff` · `/undo CHECKPOINT_ID` | Inspect visible unstaged Git changes or review a checkpoint reversal |
@@ -219,23 +171,14 @@ and the [security policy](https://github.com/vijayaragavan-dev/ForgeAI/blob/main
 
 ## What we tested
 
-| Evidence | Result |
-|---|---|
-| Windows offline tests | 222 passed, 92.16% package coverage (80% gate) |
-| Scripted controller and evaluation | 7/7 tasks and 11/11 cases, 90/90 evaluation assertions |
-| Hosted CI | [Windows, Ubuntu and macOS](https://github.com/vijayaragavan-dev/ForgeAI/actions/workflows/ci.yml): offline suite, builds, archive and isolated install checks |
-| Interactive Windows console | 40, 60, 80, 100 and 120 columns; local model, editing, approval, rejection, tests, cancellation and recovery |
-| Earlier independent live evaluation | Default model passed 7/11 cases; one later calculator sample passed 2/3 attempts |
-
-The scripted checks exercise the software with deterministic replies.
-They do not predict model success. During the preview walkthrough, a reviewed
-Build passed one existing unittest; separate attempts proposed the wrong file
-or made an invalid directory request. Keep tasks narrow. The default
-generation limit is 512 tokens per response. Live Linux and macOS operation,
-GPU performance and the optional download were not verified.
-
-[Benchmark methodology and measured costs](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/BENCHMARKS.md) ·
-[Actual interrupted response](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/screenshots/interruption.png)
+The Windows development host passed the offline suite and scripted
+[benchmarks](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/BENCHMARKS.md).
+The screenshots above show the actual installer and terminal with temporary
+state. General chat used the installed local model. See the
+[release checklist](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/RELEASING.md)
+for clean-host requirements and the
+[CI runs](https://github.com/vijayaragavan-dev/ForgeAI/actions/workflows/ci.yml)
+for platform results. Scripted results measure the controller, not model quality.
 
 ## Troubleshooting
 
@@ -248,24 +191,11 @@ GPU performance and the optional download were not verified.
 | Clipped terminal after resize | Reopen at the desired width, or use plain mode. |
 | Windows upgrade: access denied | Exit ForgeAI and close only the identified tool processes. Follow the [upgrade guide](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/INSTALLATION.md#upgrade-and-uninstall). |
 
-## Architecture and development
+## Development
 
-```text
-Terminal (Rich + prompt-toolkit) → CLI → Agent → loopback Ollama
-                                        ├── Registry → workspace / edits / commands
-                                        └── SQLite → session events and checkpoints
-```
-
-The UI presents decisions. The controller and registry enforce them.
-See the [design contract](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/DESIGN.md)
-and [contributing guide](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/CONTRIBUTING.md).
-After `uv sync --locked`, start with `uv run pytest`, `uv run ruff check .`
-and `uv run ruff format --check .`.
-
-**Roadmap:** evaluate stronger local models and GPU hosts, measure tool-call
-reliability before capability-based routing, improve context selection and
-test integrity, and profile startup and inference. Any future MCP integration
-would need a separate permission and privacy review.
+[Contributing](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/CONTRIBUTING.md)
+· [Design](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/DESIGN.md)
+· [Changelog](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/CHANGELOG.md)
 
 ## License
 

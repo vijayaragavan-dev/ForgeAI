@@ -3,7 +3,46 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current · 2026-12-26:** Phase 18 terminal experience is verified on `main`
+**Current · 2026-12-26:** Phase 20, **ForgeAI v0.1.1 — Seamless Installation
+and Runtime Update**, is an **unpublished Experimental Preview candidate**.
+Clean Windows x64 testing and an authorized fresh model download are pending.
+See the [release gate](RELEASING.md#required-clean-windows-x64-walkthrough).
+`v0.1.0` remains the latest published prerelease. No new publication is
+authorized.
+
+## Phase 20 · installation, first launch and recovery
+
+- Added per-user Windows x64 setup, repair, upgrade and uninstall. The
+  unsigned installer carries a private Python runtime and notices. It checks
+  the target and space, stages files, handles existing launchers and records
+  ownership of user integration. Removal preserves user data by default.
+  Unknown files block app-tree removal; optional data deletion targets known
+  files only. The wheel retains its separate Python 3.12 installation route.
+- Added startup states, consented official Ollama acquisition, local-only
+  managed startup, streamed model pulls, configuration recovery and a
+  validated schema 1 migration path. Home launch offers a project choice
+  or tool-free general chat. `/workspace` resets active context and approvals;
+  regression tests cover undo after switching away from the launch folder.
+- Added seven reviewed Windows captures to the [install guide](INSTALLATION.md)
+  and README. The installer window was inspected before installation. Home
+  startup and chat used temporary state and an installed local model.
+  Runtime and model absence were simulated for the real UI menus. No fresh
+  model pull or clean-host installation is claimed.
+- Windows development-host checks: Python 3.12.16, locked sync and dependency
+  check, Ruff lint/format, **414 passed, 1 skipped, 84.33% coverage** (80%
+  gate). The skipped ZIP backslash fixture is normalized on Windows. The
+  deliberate duplicate-member fixture triggers a warning. Scripted benchmark
+  **7/7**, scripted evaluation **11/11** (90/90 assertions), environment
+  readiness and cloud-disabled loopback metadata passed.
+- Added the Windows installer CI job alongside the three-platform matrix.
+  Build and archive checks cover executable versions, PE architecture,
+  metadata, tracked files, screenshots and SHA-256s. Keep exact final build
+  hashes, run IDs and test logs in the external handoff. CI and local mock
+  testing cannot satisfy the required clean-host A–J checks.
+
+## Published baseline
+
+**2026-12-26:** Phase 18 terminal experience is verified on `main`
 (commit `8024b52`, hosted CI run `51907476567`). Phase 19 prepared
 **ForgeAI v0.1.0 — Experimental Preview** documentation, screenshots and
 release checks; final candidate commit `a91df2d` passed hosted CI run

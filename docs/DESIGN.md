@@ -22,6 +22,31 @@ An approved process has user privileges; this is not an OS or network sandbox.
 Reject ambiguous paths and stale changes. Stop on denial, cancellation, unknown
 execution outcome or exhausted budget. No implicit Git changes or publication.
 
+## Startup, workspace and installer contract
+
+- `startup.py` coordinates `FIRST_RUN`, `SETUP_REQUIRED`,
+  `WORKSPACE_SELECTION_REQUIRED`, `RECOVERY_REQUIRED`, `RUNTIME_UNAVAILABLE`,
+  `MODEL_MISSING`, `CANCELLED` and `READY`. Completion state is a convenience,
+  never authority to skip checks. Only verified readiness admits a prompt.
+- `runtime.py` checks the fixed loopback service, serializes managed startup,
+  probes again under the lock and passes cloud-disabled settings to the child.
+  An ownership record alone never authorizes termination. Downloads are
+  separate setup decisions; status and progress reflect observed events.
+- `config.py` validates schema 1 and previous flat TOML. `setup_state.py`
+  stores completion and bounded recents outside projects. Revalidate paths on
+  selection. Deny home, roots, protected locations and private-state overlap.
+- No-project Ask uses no workspace, project session, snippets or tool schemas.
+  A bounded previous exchange is untrusted input. A successful switch clears
+  task context, plans and approvals, resets mode and rebinds session and undo
+  operations to the new root. Shared input recall grants no permissions.
+- `installer.py` stages application files and tracks per-user integration
+  independently of `installer_gui.py`. Refuse unrecognized app tree contents.
+  Match ownership before removing registration, PATH or shortcut entries.
+  Optional data cleanup targets known files only, with separate consent.
+  See `test_startup.py`, `test_runtime.py`, `test_config.py`, `test_cli.py`,
+  `test_workspace.py` and `test_installer*.py`. Real Windows installation
+  remains a separate release check.
+
 ## Terminal contract
 
 - `cli.py` owns the command loop, mode and selected tag. Startup checks

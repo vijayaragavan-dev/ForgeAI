@@ -8,8 +8,15 @@ from forgeai.workspace import Workspace
 
 
 @pytest.fixture(autouse=True)
-def isolated_config(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "USER_CONFIG", tmp_path / "user.toml")
+def isolated_config(tmp_path_factory, monkeypatch):
+    base = tmp_path_factory.mktemp("forgeai-config")
+    monkeypatch.setattr(config, "APP_DIR", base)
+    monkeypatch.setattr(config, "USER_CONFIG", base / "user.toml")
+    monkeypatch.setattr(config, "DATA", base / "state")
+    monkeypatch.setattr(config, "LOGS", base / "logs")
+    monkeypatch.setattr(config, "RUNTIME", base / "runtime")
+    monkeypatch.setattr(config, "SETUP_FILE", base / "setup.json")
+    monkeypatch.setattr(config, "WORKSPACES_FILE", base / "workspaces.json")
 
 
 @pytest.fixture

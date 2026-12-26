@@ -5,13 +5,172 @@ import fnmatch
 import hashlib
 import os
 import re
+import sys
 from pathlib import Path, PureWindowsPath
 
 from pathspec import GitIgnoreSpec
 
+from . import config as _config
 from .config import SECRET, Blocked, Failure, clean, linked
 
 CAP = 128 * 1024
+
+# Resolve protected locations at call time so per-user/private-state checks stay
+# accurate when tests or future installers relocate local data.
+PROTECTED_POSIX = (
+    "/etc",
+    "/usr",
+    "/bin",
+    "/sbin",
+    "/lib",
+    "/lib64",
+    "/proc",
+    "/sys",
+    "/dev",
+    "/boot",
+    "/run",
+    "/System",
+    "/Library",
+    "/Applications",
+    "/private/etc",
+)
+
+
+def workspace_policy_issue(path) -> str | None:
+    """Return a policy reason if ``path`` must not be used as a project.
+
+    Expected existing ordinary directories have already been checked by the
+    caller. Home itself, ancestors of home, filesystem roots, system
+    directories and anything overlapping ForgeAI private state are refused.
+    """
+    resolved = Path(path).resolve()
+    home = Path.home().resolve()
+    if resolved == home:
+        return (
+            "The user home directory is not a project workspace. "
+            "Choose a project folder or continue without a project."
+        )
+    if resolved.parent == resolved:
+        return "A filesystem root is not a project workspace. Choose a project folder."
+    if resolved in home.parents:
+        return (
+            "A parent of the user home directory is not a project workspace. "
+            "Choose a project folder."
+        )
+    if os.name == "nt":
+        bases = {
+            os.environ.get(name)
+            for name in (
+                "SystemRoot",
+                "ProgramFiles",
+                "ProgramFiles(x86)",
+                "ProgramData",
+            )
+        }
+        for base in bases:
+            if not base:
+                continue
+            try:
+                protected = Path(base).resolve()
+            except OSError:
+                continue
+            if resolved == protected or resolved.is_relative_to(protected):
+                return "A protected Windows system directory cannot be a project workspace."
+    else:
+        for base in PROTECTED_POSIX:
+            candidate = Path(base)
+            if not candidate.exists():
+                continue
+            try:
+                protected = candidate.resolve()
+            except OSError:
+                continue
+            if resolved == protected or resolved.is_relative_to(protected):
+                return "A protected system directory cannot be a project workspace."
+    private_paths = [
+        Path(_config.APP_DIR),
+        Path(_config.DATA),
+        Path(_config.USER_CONFIG),
+        Path(_config.SETUP_FILE),
+        Path(_config.WORKSPACES_FILE),
+        Path(_config.LOGS),
+        Path(_config.RUNTIME),
+    ]
+    install_dir = os.environ.get("FORGEAI_INSTALL_DIR")
+    if install_dir and Path(install_dir).is_absolute():
+        private_paths.append(Path(install_dir))
+    executable_dir = getattr(sys, "executable", "")
+    if getattr(sys, "frozen", False) and executable_dir:
+        # Bundled application files live next to the packaged executable.
+        try:
+            private_paths.append(Path(executable_dir).resolve().parent)
+        except OSError:
+            pass
+    for private in private_paths:
+        try:
+            private_abs = private.absolute()
+            private_resolved = private_abs.resolve()
+        except OSError:
+            continue
+        for candidate in (private_abs, private_resolved):
+            if (
+                resolved == candidate
+                or resolved.is_relative_to(candidate)
+                or candidate.is_relative_to(resolved)
+            ):
+                return (
+                    "Private ForgeAI state and application files must stay outside "
+                    "the workspace. Choose a separate project folder."
+                )
+    return None
+
+
+def workspace_name_issue(resolved: Path) -> str | None:
+    """Refuse obvious credential, VCS and dependency directories as project roots."""
+    name = resolved.name.casefold()
+    if not name:
+        return "A filesystem root is not a project workspace. Choose a project folder."
+    if name in EXCLUDE or name.startswith(".env"):
+        return (
+            "That folder is reserved for private configuration, dependencies or "
+            "version-control metadata. Choose a separate project folder."
+        )
+    return None
+
+
+def prepare_new_workspace(value) -> Path:
+    """Validate a proposed new project folder without creating anything."""
+    text = str(value).strip()
+    if not text or "\x00" in text:
+        raise Blocked("Enter a project folder path.")
+    raw = Path(text).expanduser()
+    if not raw.is_absolute():
+        raw = Path.cwd() / raw
+    if str(raw).startswith(("\\\\", "//")):
+        raise Blocked("Choose an ordinary local folder on a local drive.")
+    try:
+        resolved = raw.resolve(strict=False)
+    except OSError:
+        raise Blocked("Check the project folder path and permissions.") from None
+    if resolved.parent == resolved or resolved.name in ("", ".", ".."):
+        raise Blocked(
+            "Choose a new folder inside a drive or home directory, not a root."
+        )
+    if os.path.lexists(resolved):
+        raise Blocked(
+            "That path already exists. Choose Open an existing project or a new path."
+        )
+    parent = resolved.parent
+    if not parent.is_dir() or linked(parent):
+        raise Blocked("The parent folder must be an existing ordinary directory.")
+    if not os.access(parent, os.W_OK | os.X_OK):
+        raise Blocked("The parent folder is not writable.")
+    issue = workspace_policy_issue(resolved) or workspace_name_issue(resolved)
+    if issue:
+        raise Blocked(issue)
+    return resolved
+
+
 EXCLUDE = {
     ".git",
     ".hg",
@@ -118,9 +277,29 @@ def text(data):
 class Workspace:
     def __init__(self, root):
         root = Path(root).absolute()
-        if str(root).startswith(("\\\\", "//")) or not root.is_dir() or linked(root):
+        if str(root).startswith(("\\\\", "//")):
             raise Blocked("Choose an ordinary workspace directory.")
-        self.root = root.resolve(strict=True)
+        if not os.path.lexists(root):
+            raise Blocked("Workspace directory not found.")
+        if linked(root):
+            raise Blocked("Choose an ordinary workspace directory.")
+        if not root.is_dir():
+            raise Blocked("Choose an ordinary workspace directory.")
+        try:
+            resolved = root.resolve(strict=True)
+        except OSError:
+            raise Blocked("Check workspace permissions and path.") from None
+        issue = workspace_policy_issue(resolved) or workspace_name_issue(resolved)
+        if issue:
+            raise Blocked(issue)
+        if not os.access(resolved, os.R_OK | os.X_OK):
+            raise Blocked("Workspace directory is not readable.")
+        try:
+            with os.scandir(resolved):
+                pass
+        except OSError:
+            raise Blocked("Workspace directory is not readable.") from None
+        self.root = resolved
         self.identity = self.root.stat()
         self.ignores = {}
         self.cache = {}

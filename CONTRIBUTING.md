@@ -8,7 +8,8 @@ The official repository is
 `https://github.com/vijayaragavan-dev/ForgeAI`. ForgeAI's original code is
 released under the [MIT License](LICENSE); third-party dependencies retain
 their own licenses (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
-The `v0.1.0` GitHub prerelease is published; no PyPI package is published yet.
+The `v0.1.0` GitHub prerelease is published. `v0.1.1` is an unpublished
+Experimental Preview candidate. No PyPI or WinGet package is published.
 Do not submit proprietary or unauthorized code, and keep model weights, private
 files and secrets out of commits and artifacts.
 
@@ -38,6 +39,9 @@ uv run forgeai doctor
 - Add offline tests with temporary workspaces and fake adapters for behaviour
   changes. Unit tests must not require network, a live Ollama server or real
   credentials. Use synthetic data only.
+- Use fake OS integration for installer tests, temporary private state and
+  synthetic projects. Never mutate a contributor's PATH, registration, models
+  or history as a test. Keep no-project chat free of project tools.
 - Keep commands, timeouts, context and output bounded. Preserve exact
   approvals, stale-file checks and fail-closed denial paths.
 - Update relevant docs and [CHANGELOG.md](CHANGELOG.md). Do not include real
@@ -64,6 +68,9 @@ For an external environment substitute its path for `.venv`. Check terminal
 changes at 40, 60, 80, 100 and 120 columns, including plain output and
 redirected input. Use a disposable workspace for interactive checks. Review
 captures for paths, history and other private data before staging them.
+For Windows packaging changes, also run the
+[installer build checks](docs/DEVELOPMENT_SETUP.md#5-windows-x64-packaging).
+Keep `build/`, `dist/`, local manifests and verification logs out of Git.
 
 Add `--live` to the release verifier only with an idle local Ollama service
 and the tested model installed; the live benchmark is also opt-in. See

@@ -2,6 +2,7 @@ import json
 import sqlite3
 from contextlib import closing
 from functools import partial
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -104,7 +105,14 @@ def test_setup_and_private_diagnostics(ui, monkeypatch, tmp_path):
     assert not config.USER_CONFIG.exists()
     assert ui.invoke(app, args, input="yes\n").exit_code == 0
     assert config.load(tmp_path).model == "demo:local"
-    assert ui.invoke(app, args, input="yes\n").exception.code == 4
+    config.USER_CONFIG.write_text('model = "old:1"\ncontext = 8192\n', encoding="utf8")
+    assert ui.invoke(app, args, input="no\n").exception.code == 4
+    assert "schema_version" not in config.USER_CONFIG.read_text("utf8")
+    saved = ui.invoke(app, args, input="yes\n")
+    assert saved.exit_code == 0 and "Updated the user configuration" in saved.stdout
+    assert config.load(None).model == "demo:local"
+    assert config.load(None).context == 8192
+    assert "schema_version = 1" in config.USER_CONFIG.read_text("utf8")
 
 
 def test_setup_service_down(ui, monkeypatch):
@@ -261,10 +269,20 @@ def test_interactive_build_approvals_and_undo(ui, repo, tmp_path, monkeypatch):
     assert row is not None
     checkpoint = row["id"]
 
+    other = tmp_path / "other"
+    other.mkdir()
+    attempt = ui.invoke(
+        app,
+        ["--no-color"],
+        input=(f"/workspace {other}\n/build\n/undo {checkpoint}\nyes\n/exit\n"),
+    )
+    assert "Restored ok.py" not in attempt.stdout
+    assert (repo.root / "ok.py").is_file()
+    monkeypatch.chdir(other)
     undo = ui.invoke(
         app,
         ["--no-color"],
-        input=f"/build\n/undo {checkpoint}\nyes\n/exit\n",
+        input=f"/workspace {repo.root}\n/build\n/undo {checkpoint}\nyes\n/exit\n",
     )
     assert undo.exit_code == 0
     assert "Mode set to build." in undo.stdout
@@ -394,7 +412,7 @@ def test_interactive_new_commands_plain(ui, monkeypatch):
     out = result.stdout
     assert "Commands (details with /help):" in out
     assert "/doctor" in out and "re-check Ollama" in out
-    assert "ForgeAI 0.1.0 | experimental preview | local-only" in out
+    assert "ForgeAI 0.1.1 | experimental preview | local-only" in out
     assert "Source: https://github.com/vijayaragavan-dev/ForgeAI" in out
     assert "ForgeAI doctor (interactive):" in out
     assert "[OK] Local Ollama + model - ready" in out
@@ -453,9 +471,11 @@ def test_interactive_startup_errors_and_unavailable_runtime(ui, repo, monkeypatc
     with monkeypatch.context() as isolated:
         isolated.setattr(cli, "Workspace", blocked)
         result = ui.invoke(app, ["--no-color"], input="")
-    assert result.exit_code == 4
-    assert "Error: Choose an ordinary workspace directory." in result.stdout
-    assert "Next:" in result.stdout
+    assert result.exit_code == 0
+    assert "Choose a workspace" in result.stdout
+    assert "Choose an ordinary workspace directory." in result.stdout
+    assert "1. Continue without a project" in result.stdout
+    assert "Open current directory" not in result.stdout
     assert "ask>" not in result.stdout
 
     monkeypatch.setattr(
@@ -465,8 +485,13 @@ def test_interactive_startup_errors_and_unavailable_runtime(ui, repo, monkeypatc
     )
     result = ui.invoke(app, ["--no-color"], input="/status\n/exit\n")
     assert result.exit_code == 0
-    assert "Runtime: unavailable - Start Ollama" in result.stdout
-    assert "Next: Start local Ollama" in result.stdout
+    assert "[Failed] Start Ollama" in result.stdout
+    assert "Local Ollama is not ready" in result.stdout
+    assert "1. Start local Ollama" in result.stdout
+    assert "2. Retry check" in result.stdout
+    assert "3. Diagnostics" in result.stdout
+    assert "4. Exit" in result.stdout
+    assert "ask>" not in result.stdout
 
 
 def test_perform_wires_ui_cancellation(ui, repo, monkeypatch):
@@ -582,3 +607,143 @@ def test_global_no_color_is_scoped_to_invocation(ui, monkeypatch):
     for options in (["--no-color"], []):
         assert ui.invoke(app, [*options, "run", "explain"]).exit_code == 0
     assert calls == [True, None]
+
+
+def test_perform_without_project_answers_without_repo_or_tools(ui, repo, monkeypatch):
+    import io
+
+    from forgeai.ui import TerminalUI
+
+    (repo.root / "private_sentinel.py").write_text("VALUE = 'workspace-only'\n")
+    out = io.StringIO()
+    term = TerminalUI(plain=True, stdout=out, stdin=io.StringIO(), history=False)
+    seen = {}
+
+    def chat(
+        messages, tools=(), emit=lambda text: None, cancelled=lambda: False, schema=None
+    ):
+        seen["tools"] = tools
+        seen["messages"] = messages
+        emit("A local model runs on your own computer.")
+        return Reply("A local model runs on your own computer.")
+
+    monkeypatch.setattr(LocalModel, "chat", staticmethod(chat))
+    _, report = cli.perform(
+        "What is a local model?", None, None, "ask", ui=term, keep=True
+    )
+    assert report.code == 0 and report.state == "COMPLETED"
+    assert seen["tools"] == []
+    assert "workspace-only" not in json.dumps(seen["messages"])
+    text = out.getvalue()
+    assert "No project: file and command tools were disabled." in text
+    assert "General chat only. Use /workspace" in text
+
+    for mode in ("plan", "build"):
+        with pytest.raises(config.Blocked, match="require a project workspace"):
+            cli.perform("Explain", None, None, mode, ui=term)
+
+
+def test_interactive_workspace_switch_no_project_and_guards(ui, tmp_path, monkeypatch):
+    from forgeai import setup_state
+
+    monkeypatch.setattr(cli, "terminal", lambda: True)
+    result = ui.invoke(
+        app,
+        ["--no-color"],
+        input=(
+            "/workspace none\n/plan\n/build\n/diff\n/undo abc\n"
+            "/sessions\n/resume abc\n/forget abc\n/status\n/exit\n"
+        ),
+    )
+    assert result.exit_code == 0
+    out = result.stdout
+    assert "Continuing without a project (general chat)." in out
+    assert out.count("requires a project workspace") == 2
+    assert "No project workspace. Use /workspace to open or create one." in out
+    assert "No project (general chat)" in out
+    assert "ask> " in out
+    assert all(
+        "No project" not in value for value in setup_state.load_recent_workspaces()
+    )
+
+
+def test_interactive_workspace_switch_path_unicode_and_recent(
+    ui, tmp_path, monkeypatch
+):
+    from forgeai import setup_state
+
+    monkeypatch.setattr(cli, "terminal", lambda: True)
+    other = tmp_path / "projet caf\u00e9 \u65e5\u672c"
+    other.mkdir()
+    result = ui.invoke(
+        app,
+        ["--no-color"],
+        input=f"/workspace {other}\n/status\n/workspace\n0\n/exit\n",
+    )
+    assert result.exit_code == 0
+    out = result.stdout
+    assert f"Workspace set to {other.resolve()}" in out
+    assert "Context, plans and approvals were cleared; mode reset to ask." in out
+    assert f"Workspace: {other.resolve()}" in out
+    assert "Workspace unchanged." in out
+    assert setup_state.load_recent_workspaces()[0] == str(other.resolve())
+
+
+def test_interactive_workspace_option_path_no_project_and_invalid(
+    ui, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(cli, "terminal", lambda: True)
+    other = tmp_path / "explicit project"
+    other.mkdir()
+    result = ui.invoke(
+        app, ["--no-color", "--workspace", str(other)], input="/status\n/exit\n"
+    )
+    assert result.exit_code == 0
+    assert f"Workspace: {other.resolve()}" in result.stdout
+    assert "Choose a workspace" not in result.stdout
+
+    result = ui.invoke(
+        app, ["--no-color", "--workspace", "none"], input="/status\n/exit\n"
+    )
+    assert result.exit_code == 0
+    assert "No project (general chat)" in result.stdout
+    assert "ask> " in result.stdout
+    assert "Choose a workspace" not in result.stdout
+
+    missing = tmp_path / "missing-workspace"
+    result = ui.invoke(app, ["--no-color", "--workspace", str(missing)], input="")
+    assert result.exit_code == 4
+    assert "Workspace directory not found." in result.stdout
+    assert "ask> " not in result.stdout
+
+    home = Path.home()
+    result = ui.invoke(app, ["--no-color", "--workspace", str(home)], input="")
+    assert result.exit_code == 4
+    assert "user home directory is not a project workspace" in result.stdout.lower()
+    assert "ask> " not in result.stdout
+
+
+def test_interactive_general_chat_through_prompt(ui, monkeypatch):
+    monkeypatch.setattr(cli, "terminal", lambda: True)
+    seen = []
+
+    def chat(
+        messages, tools=(), emit=lambda text: None, cancelled=lambda: False, schema=None
+    ):
+        seen.append((messages, tools))
+        emit("Use a small function with a clear name.")
+        return Reply("Use a small function with a clear name.")
+
+    monkeypatch.setattr(LocalModel, "chat", staticmethod(chat))
+    result = ui.invoke(
+        app,
+        ["--no-color", "--workspace", "none"],
+        input="/ask How should I name a helper?\nGive an example\n/clear\nNext task\n/exit\n",
+    )
+    assert result.exit_code == 0
+    assert len(seen) == 3 and all(not tools for _, tools in seen)
+    assert "How should I name a helper?" in str(seen[1][0])
+    assert "How should I name a helper?" not in str(seen[2][0])
+    assert "No project: file and command tools were disabled." in result.stdout
+    assert "Use a small function with a clear name." in result.stdout
+    assert "ask> " in result.stdout

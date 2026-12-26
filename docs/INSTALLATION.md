@@ -1,15 +1,161 @@
-# Install ForgeAI v0.1.0 — Experimental Preview
+# Install ForgeAI — Experimental Preview
 
-Use **64-bit Python 3.12**, [uv](https://docs.astral.sh/uv/getting-started/installation/)
-and Git. [Hosted CI](https://github.com/vijayaragavan-dev/ForgeAI/actions)
-covers offline tests, builds and isolated tool installation on Windows,
-Ubuntu and macOS. Windows 11 x64 is the only live-verified platform for
-interactive sessions and local inference. The preview is published as the
-[`v0.1.0` GitHub prerelease](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
-with the wheel, source archive and `SHA256SUMS.txt`; no PyPI package is
-published.
+**v0.1.1 — Seamless Installation and Runtime Update** is an unreleased
+candidate. Its Windows installer and startup menus are described below.
+The [published v0.1.0 preview](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
+offers a [wheel](#from-the-published-github-wheel) and source, with the
+earlier manual Ollama setup. Use only the official repository and verified
+files. There is no ForgeAI PyPI or WinGet release.
 
-## From the published GitHub wheel (recommended)
+## Windows x64 installer
+
+1. Get `ForgeAI-Setup-v0.1.1-windows-x64.exe` and `SHA256SUMS.txt` from
+   the **same** [official release](https://github.com/vijayaragavan-dev/ForgeAI/releases)
+   when available. For a local candidate, use a build you trust and its
+   independently recorded SHA-256. In the download folder run:
+
+   ```powershell
+   Get-FileHash -Algorithm SHA256 -LiteralPath .\ForgeAI-Setup-v0.1.1-windows-x64.exe
+   ```
+
+   Compare **all 64 hexadecimal characters** with the trusted value. Stop if
+   the file, digest or release is missing, ambiguous or different. This is an
+   **unsigned** preview; a checksum alone cannot authenticate a publisher.
+   SmartScreen or organization policy may block the file. Do not disable
+   protections, unblock by script, elevate or bypass policy.
+2. Open the verified installer. Check the version, license notice, location,
+   free space and any existing launcher. Keep the default folder or choose
+   a dedicated local folder outside projects, private data and system
+   locations. Spaces and Unicode are supported. Do not use the home folder,
+   a drive root, network share or linked folder. The preflight checks for
+   the unpacked app plus 32 MiB of working space; allow additional space for
+   temporary extraction, Ollama and models.
+3. Choose whether to create a Start Menu shortcut and launch after setup.
+   Click **Install ForgeAI**. The installer stages files next to the target,
+   registers an uninstaller in your account and places the app folder at
+   the front of your **user** PATH. It does not edit the machine PATH.
+   Cancel during copying to discard staging. If setup fails, read the
+   reported status, inspect any remaining backup and retry after resolving
+   the cause. Recovery from OS or power failures is best effort.
+4. Open **ForgeAI** from Start or a **new** terminal. Run `forgeai --version`
+   (expected `0.1.1`), then `forgeai`. If the launcher isn't found, try
+   `& "$env:LOCALAPPDATA\Programs\ForgeAI\forgeai.exe"` for the default install.
+
+![Windows installer with a masked pre-existing launcher path](screenshots/installer.png)
+
+### One-command Windows install
+
+After publication, paste the following **single PowerShell command** as a
+normal user. Read it first. It trusts the official repository's release
+metadata over HTTPS and checks the exact uploaded asset, URL, size and
+GitHub SHA-256 digest. It does not execute downloaded script text. It asks
+before downloading the binary and again before opening the installer.
+Until the release exists it must stop at the metadata request.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $repo = 'vijayaragavan-dev/ForgeAI'
+    $tag = 'v0.1.1'
+    $name = "ForgeAI-Setup-$tag-windows-x64.exe"
+    $url = "https://github.com/$repo/releases/download/$tag/$name"
+    $r = Invoke-RestMethod -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 30 -Uri "https://api.github.com/repos/$repo/releases/tags/$tag"
+    $a = @($r.assets | Where-Object { $_.name -ceq $name })
+    if ($r.tag_name -cne $tag -or $r.draft -ne $false -or $a.Count -ne 1) { throw 'Release or asset unavailable' }
+    $asset = $a[0]
+    if ($asset.state -cne 'uploaded' -or $asset.browser_download_url -cne $url -or $asset.size -le 0 -or $asset.digest -cnotmatch '^sha256:[0-9a-f]{64}$') { throw 'Untrusted asset metadata' }
+    if ((Read-Host "Download unsigned $name ($($asset.size) bytes) from GitHub? Type yes") -cne 'yes') { return }
+    $dir = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+    $file = Join-Path $dir.FullName $name
+    try {
+        Invoke-WebRequest -UseBasicParsing -TimeoutSec 300 -Uri $url -OutFile $file
+        $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLowerInvariant()
+        if ((Get-Item -LiteralPath $file).Length -ne $asset.size -or "sha256:$hash" -cne $asset.digest) { throw 'Installer integrity check failed' }
+        if ((Read-Host "SHA-256 $hash verified. Open the unsigned installer? Type yes") -ceq 'yes') {
+            Start-Process -FilePath $file -Wait
+        }
+    } finally {
+        if (Test-Path -LiteralPath $file -PathType Leaf) { Remove-Item -LiteralPath $file }
+        Remove-Item -LiteralPath $dir.FullName -ErrorAction SilentlyContinue
+    }
+}
+```
+
+If the API is unavailable or rate limited, stop and use the manual
+verification steps with a trusted checksum. The command changes no execution
+policy. The installer still presents its normal choices.
+
+## First launch on v0.1.1
+
+From home, choose **Continue without a project**, **Open an existing
+project**, **Create a new project** or **Exit**. Recent projects appear only
+when valid. A normal project directory opens directly. Use `/workspace` to
+choose again, including the current directory when allowed.
+
+![Welcome and project choices from the Windows home folder](screenshots/workspace.png)
+
+- `forgeai --workspace none` starts general chat. Ask for explanations or code
+  examples without giving file or command access. Plan, Build, project
+  sessions, Git, edits and undo require a project.
+- `forgeai --workspace "D:\Projects\Example app"` selects an existing folder.
+  Inside ForgeAI use `/workspace D:\Projects\Example app` (without shell
+  quotes), `/workspace` for the menu or `/workspace none` for chat. Relative
+  paths start at the launch directory. New folders need an existing parent
+  and your confirmation. Use a dedicated local project, including an ordinary
+  folder under a redirected Desktop. Keep OneDrive files available locally.
+  Links, junctions and reparse points can be refused.
+- Switching returns to Ask and clears active context, plans and approvals.
+  Each project's saved sessions and checkpoints remain scoped to it.
+- ForgeAI checks **local Ollama and the selected model** before entering
+  `ask>`. It records completion only on readiness and checks again next time.
+  Exit or cancel to resume setup later.
+
+### If Ollama isn't ready
+
+![Runtime recovery choices](screenshots/recovery.png)
+
+Choose **Start local Ollama** to reuse or start a local-only engine, **Retry
+check** after correcting a problem, **Diagnostics** to inspect readiness,
+or **Exit**. A conflicting listener, enabled cloud or missing status support
+must be addressed before continuing. ForgeAI never stops another server.
+An app-started server may remain available after the terminal exits.
+
+If Ollama isn't installed, ForgeAI offers the [official download page](https://ollama.com/download).
+On Windows you can approve downloading `OllamaSetup.exe` to the private runtime
+folder. ForgeAI checks its Windows Authenticode signature and publisher, then
+asks separately before launching. Finish Ollama's installer yourself. It
+installs a separate application and may start the tray service. Only proceed
+if you want that change. If verification fails, retry or visit the official
+site. Never run a rejected file. If the tray service has cloud enabled, use
+the [local setup steps](#set-up-local-inference) before retrying.
+
+![Official Ollama setup choices](screenshots/ollama.png)
+
+### If the selected model is missing
+
+Choose an already installed model for the session, retry, exit or approve
+the displayed tag's download from Ollama's registry. Check its license,
+internet access, storage location and available space. The default
+`qwen3:1.7b` was about 1.36 GB; a 2 GiB free-space check is a floor, not a
+guarantee for other tags. Progress comes from Ollama and can refer to one
+layer. Some steps report only a status. Ctrl+C interrupts the request.
+The server may retain partial data. Check installed models and retry; ForgeAI
+verifies the result before chat and never removes models or fetches a substitute.
+
+![Model requirements and download approval options](screenshots/model.png)
+![Ready with an installed local model](screenshots/ready.png)
+
+These are Windows captures of the actual interface with temporary ForgeAI
+state. The recovery, Ollama installation and missing-model screens used
+controlled absence responses. The ready screen and [chat](screenshots/chat.png)
+used an installed local model. The installer capture shows preflight only.
+They do not establish a clean installation or a fresh model pull.
+
+## From the published GitHub wheel
+
+For this route use **64-bit Python 3.12** and
+[uv](https://docs.astral.sh/uv/getting-started/installation/). For v0.1.0,
+start in a dedicated project directory and configure Ollama manually.
 
 Download `forgeai-0.1.0-py3-none-any.whl` and `SHA256SUMS.txt` from the
 [v0.1.0 release](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0).
@@ -96,6 +242,7 @@ forgeai doctor --json
 `setup` checks the local runtime and in a terminal lets you select an
 installed tag. It does not persist settings by default. `forgeai setup
 --model qwen3:1.7b --save` offers to create a user config if none exists.
+On v0.1.1 it can also update an existing valid file with explicit consent.
 To switch later, edit the file, use `--model` with `run` or `/model` in
 the prompt. Chat-only models cannot Build.
 
@@ -125,6 +272,24 @@ model_timeout = 120
 retention_days = 30
 color = true
 ```
+
+v0.1.1 accepts the v0.1.0 format above as schema 1. Saving writes
+`schema_version = 1` to the user file, preserving validated settings but
+reformatting the file and dropping comments. Keep a backup if you plan to
+return to v0.1.0. Interactive recovery can move an invalid config aside
+with permission. Inspect the backup privately. An unsafe file or invalid
+project configuration needs manual correction.
+
+| Windows location | Contents |
+|---|---|
+| `%LOCALAPPDATA%\Programs\ForgeAI` | Default standalone app, private runtime, licenses and uninstaller |
+| `%LOCALAPPDATA%\ForgeAI` | `config.toml`, `setup.json`, `workspaces.json`, `prompt_history` |
+| `%LOCALAPPDATA%\ForgeAI\state` | Workspace history and locks |
+| `%LOCALAPPDATA%\ForgeAI\logs` | Installer and managed Ollama logs; can include local paths |
+| `%LOCALAPPDATA%\ForgeAI\runtime` | Runtime lock, ownership record and approved installer downloads |
+| `%TEMP%` | Temporary setup and uninstaller extraction |
+| `%USERPROFILE%\.ollama\models` | Typical Ollama store; server `OLLAMA_MODELS` can override it |
+| A project directory you choose | Project files; keep app and private state outside this tree |
 
 Use a flat UTF-8 TOML file under 8 KiB. Unknown keys fail. Project settings
 cannot increase context, step/retry limits or timeouts, alter history
@@ -170,6 +335,28 @@ terminal-specific paste and EOF behavior can vary.
 
 ## Upgrade and uninstall
 
+**Standalone Windows installer.** Close ForgeAI and run a verified installer
+against the registered folder. The same version repairs it; a newer one
+upgrades it. Downgrades, unrecognized files or a different registered folder
+stop the operation. Move your own files out of the application folder before
+retrying. For removal use **Settings → Apps → Installed apps → ForgeAI →
+Uninstall**. The per-user entry is under
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\ForgeAI`.
+Removal targets managed app files, the owned shortcut, matching registration
+and the PATH entry added by the installer. By default it preserves settings,
+sessions, history, projects, Ollama and model weights. Optional deletion of
+known ForgeAI data files needs separate confirmation and discards undo history.
+Check remaining backups and unrelated files yourself.
+
+**Moving from v0.1.0.** Run `Get-Command forgeai -All` and `uv tool list`.
+The preview wheel and source checkout aren't managed Windows installations.
+Keep them separate. Setup asks before proceeding past a conflicting launcher;
+it does not delete that launcher, source, sessions or weights. Decline to
+leave it in place without installing. If you continue, check the resolved
+command and version in a fresh terminal. A shell alias or machine PATH entry
+can still take precedence. Remove the old uv tool only if you choose to.
+
+**Wheel upgrades.** The following uses the published wheel as an example.
 Exit ForgeAI with `/exit` in every terminal using this tool. Let approved
 tests and scripts finish. Open a fresh terminal **outside** the uv tool
 directory, download and verify the new wheel using the steps above (or use a
@@ -202,7 +389,7 @@ This identifies reproducible causes, not the original lock holder.
    and local security policy with the system administrator. Do not bypass
    security software, change permissions or manually delete tool directories.
 
-### Remove the tool
+### Remove the uv tool
 
 Only when you intend to remove the installation:
 
@@ -218,12 +405,23 @@ entire application directory that may also hold development or private data.
 
 ForgeAI's original code is licensed under the [MIT License](../LICENSE),
 Copyright (c) 2026 Vijayaragavan. Third-party Python dependencies retain their
-own licenses; see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). Ollama,
-Python, uv, Git and model weights are separate installations and are not
-distributed with ForgeAI. Inspect the exact model tag and license before
-downloading weights.
+own licenses; see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). The
+Windows installer carries a private Python runtime, without a Python command,
+uv, Git, Ollama or model weights. Install project tools separately only for
+commands you need. Inspect the exact model tag and license before downloading.
 
 ## Troubleshooting
+
+- **Home directory or private state error:** check `forgeai --version` and
+  `Get-Command forgeai -All`. On v0.1.1 use `forgeai --workspace none` or a
+  separate project. On v0.1.0 change to the project first.
+- **Engine not ready:** check the actual server, port and cloud setting.
+  Don't start a second server on an occupied port. Use `forgeai doctor --json`
+  after fixing the issue. For a failed download, check network access and
+  available space; a model stored by a different user may not be visible.
+- **PATH or permission errors:** reopen your shell, review the user PATH and
+  [upgrade guidance](#upgrade-and-uninstall), and inspect the private installer
+  log. Leave processes and security controls you don't own alone.
 
 Exit 1: task incomplete, execution or history failure; inspect the evidence.
 2: invalid arguments/configuration. 3: check the local server, cloud status,

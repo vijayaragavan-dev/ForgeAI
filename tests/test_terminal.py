@@ -26,6 +26,15 @@ def test_block(reg, argv):
     assert reg.dispatch(request("run_command", argv=argv)).status == "denied"
 
 
+def test_frozen_runtime_requires_external_python(repo, monkeypatch):
+    from forgeai import terminal
+
+    monkeypatch.setattr(terminal.sys, "frozen", True, raising=False)
+    monkeypatch.setenv("PATH", str(repo.root))
+    with pytest.raises(terminal.Failure, match="Missing external executable"):
+        terminal.executable("python", repo.root)
+
+
 def test_command(reg, monkeypatch):
     monkeypatch.setenv("PRIVATE_TEST_VAR", "present")
     f = reg.repo.root / "example.py"

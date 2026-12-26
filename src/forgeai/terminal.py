@@ -26,7 +26,7 @@ class Process:
 
 
 def executable(name, root):
-    if name in ("python", "python3"):
+    if name in ("python", "python3") and not getattr(sys, "frozen", False):
         return sys.executable
     for directory in os.get_exec_path():
         base = Path(directory)

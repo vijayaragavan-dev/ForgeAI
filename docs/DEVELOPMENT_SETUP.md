@@ -1,7 +1,9 @@
 # ForgeAI development setup
 
 This guide builds the experimental terminal agent and verifies local inference.
-For wheel installation see [installation](INSTALLATION.md).
+For end-user installation and startup see [installation](INSTALLATION.md).
+The Windows v0.1.1 candidate bundles a private runtime. These development
+requirements apply to working from source.
 The required tools and local evaluation need **no paid software, API key,
 subscription or hosted inference**. Initial package and model downloads need
 internet access and disk space.
@@ -128,8 +130,8 @@ Unit tests are offline. `uv build` produces a source archive and wheel in `dist/
 The release verifier uses a temporary installation target outside the checkout
 and the existing interpreter, without creating a second development environment.
 It installs the wheel offline with `--no-deps` and supplies version-matched
-locked runtime dependencies from the current environment (31 packages on
-Windows; 30 on POSIX because `colorama` is locked only for `win32`); it does
+locked dependencies from the current environment (including the applicable
+development group and platform markers); it does
 not validate online package-index resolution by default. `--tool-install`
 also exercises installation from the wheel with temporary tool, bin and
 cache directories, forced reinstall and uninstall. Its `--live` flag requires
@@ -148,6 +150,38 @@ compares Python syntax without executing it, verifies JSON and, when advertised,
 validates a native call to an in-memory addition mock. Text resembling a call
 does not count. A failed probe exits nonzero. No repository or shell access
 is granted to the model.
+
+## 5. Windows x64 packaging
+
+Use the same 64-bit Python 3.12 environment with Tk available. PyInstaller is
+a locked development dependency for freezing the app, setup and uninstaller.
+It is not a wheel runtime dependency. In a OneDrive checkout set the external
+environment variable above in **every** PowerShell session.
+
+```powershell
+uv sync --locked
+uv lock --check
+uv run --locked pytest -q --cov=forgeai --cov-fail-under=80
+uv build
+uv run --locked python scripts/build_windows_installer.py
+uv run --locked python scripts/verify_release.py --windows-installer
+```
+
+The builder freezes a console app folder, a windowed single-file uninstaller,
+then a windowed setup executable carrying the validated payload ZIP. It
+includes the private Python runtime, local notices and application libraries,
+without a developer toolchain or weights. The build checks PE architecture
+and version output. `dist/` contains the wheel, sdist, unsigned installer and
+`SHA256SUMS.txt`; `build/installer/artifact-manifest.json` records sizes,
+digests and runtime versions. Keep these generated files untracked. The
+verifier compares archives with **tracked** files, including reviewed PNGs;
+stage intended additions before running it. Rebuild all outputs together
+after changing bundled files. Binaries need not be byte-reproducible.
+
+The Windows CI job exercises the packaging path alongside the three-OS
+offline matrix. A build, fake backend, isolated wheel target or developer
+desktop is not a clean Windows host. Follow the [release gate](RELEASING.md)
+for that separate check. Never remove existing tools or models to simulate it.
 
 ## Troubleshooting
 

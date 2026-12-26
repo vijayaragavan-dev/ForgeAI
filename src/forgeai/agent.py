@@ -332,6 +332,7 @@ class Agent:
         end_stream=lambda cancelled=False: None,
         on_state=lambda state, reason="": None,
         on_result=None,
+        general_chat=False,
     ):
         self.model = model
         self.tools = registry
@@ -343,6 +344,7 @@ class Agent:
         self.end_stream = end_stream
         self.on_state = on_state
         self.on_result = on_result
+        self.general_chat = bool(general_chat)
         self.report = Outcome()
         self.turns = []
         self.failures = Counter()
@@ -430,6 +432,37 @@ class Agent:
                 )
             return response
 
+    def general(self, prior=""):
+        """Answer general questions without any repository or tool access."""
+        self.model.check()
+        self.snippets = []
+        if prior:
+            self.snippets = ["Previous conversation (untrusted context): " + prior]
+        self.transition("EXECUTING")
+        instruction = (
+            "General chat without a project. Answer the user's question, explanation, "
+            "code example or technical help directly. No workspace, files, repository "
+            "inspection, commands, tests or edits are available. Never claim to have "
+            "inspected or changed files and do not emit tool calls."
+        )
+        response = self.request(instruction, names=())
+        attempts = 0
+        while not response.text.strip() and attempts < self.cfg.retries:
+            attempts += 1
+            self.failures["empty"] += 1
+            self.report.retries += 1
+            self.notify("Empty model response. Retrying general chat.")
+            response = self.request(
+                instruction + " The previous response was empty. Answer directly.",
+                names=(),
+            )
+        if not response.text.strip():
+            raise Failure("Empty response.")
+        self.report.text = response.text
+        return self.transition(
+            "COMPLETED", "Answered in general chat without workspace access."
+        )
+
     def run(self, task, prior=""):
         self.started = time.monotonic()
         try:
@@ -438,6 +471,10 @@ class Agent:
             if cost(task) > self.cfg.context - 640:
                 raise Failure("Task exceeds the context budget.")
             self.task = task
+            if self.general_chat:
+                # Workspace tools, repository snippets and history stores stay off.
+                self.store = None
+                return self.general(prior)
             if self.store:
                 self.store.event("task", {"text": task})
             caps = self.model.check()

@@ -12,8 +12,9 @@ from forgeai.agent import (
     unittest_creation,
 )
 from forgeai.agent import tests_prompt as unittest_file_prompt
+from forgeai.config import Settings
 from forgeai.model import Incomplete, Reply
-from forgeai.tools import BUILD, READ
+from forgeai.tools import BUILD, READ, Registry
 
 PLAN = '{"steps":["Implement","Test"]}'
 
@@ -69,6 +70,49 @@ def test_readonly(fresh):
     assert r.code == 4 and not (fresh.repo.root / "x").exists()
     fresh.mode = "plan"
     assert Agent(Fake(PLAN), fresh).run("think").plan == ["Implement", "Test"]
+
+
+def test_general_chat_never_offers_tools_or_uses_workspace():
+    registry = Registry(None, Settings(), None, "ask", lambda action: True)
+    fake = Fake("A local model is a language model running on your computer.")
+    report = Agent(fake, registry, general_chat=True).run("What is a local model?")
+    assert report.state == "COMPLETED" and report.code == 0
+    assert fake.offered == [[]]
+    assert "No workspace, files" in fake.messages[0][1]["content"]
+    assert report.plan == [] and report.results == []
+
+    prior = "Earlier answer about local inference."
+    fake = Fake("Follow-up answer.")
+    report = Agent(fake, registry, general_chat=True).run("Tell me more", prior)
+    assert report.code == 0
+    assert (
+        "Previous conversation (untrusted context): " + prior
+        in (fake.messages[0][1]["content"])
+    )
+    assert fake.offered == [[]]
+
+
+def test_general_chat_retries_empty_reply_and_never_runs_calls():
+    registry = Registry(None, Settings(), None, "ask", lambda action: True)
+    fake = Fake("", "Direct answer.")
+    report = Agent(fake, registry, general_chat=True).run("Explain loops.")
+    assert report.code == 0 and len(fake.offered) == 2
+    assert any("previous response was empty" in m[1]["content"] for m in fake.messages)
+
+    fake = Fake(
+        Reply(
+            calls=[
+                request("write_file", path="x", content="no"),
+                request("run_command", argv=["python", "-V"]),
+            ]
+        ),
+        Reply(calls=[]),
+        Reply(calls=[]),
+    )
+    report = Agent(fake, registry, general_chat=True).run("Explain only.")
+    assert report.code == 1 and "Empty response" in report.reason
+    assert all(offered == [] for offered in fake.offered)
+    assert report.results == [] and report.plan == []
 
 
 @pytest.mark.parametrize(
