@@ -369,9 +369,9 @@ class InstallerWindow:
         ttk.Label(
             footer,
             text=(
-                "ForgeAI original code is MIT licensed and this standalone build "
-                "carries a private embedded Python runtime. Ollama, model weights, "
-                "uv and Git are separate and not bundled."
+                "ForgeAI: MIT. Installing accepts the Microsoft runtime conditions "
+                "in Third-party notices on the official repository. Private Python "
+                "included; Ollama and model weights are separate."
             ),
             style="Muted.TLabel",
             font=_font(8),

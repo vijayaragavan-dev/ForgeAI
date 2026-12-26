@@ -58,6 +58,7 @@ packages = ["src/forgeai"]
 include = [
     "src/forgeai/*.py", "tests/*.py", "scripts/*.py",
     "README.md", "THIRD_PARTY_NOTICES.md", "docs/*.md", "docs/screenshots/*.png",
+    "licenses/windows/LICENSE.*.txt",
     "SECURITY.md", "CHANGELOG.md", "CONTRIBUTING.md",
     "pyproject.toml", "uv.lock", ".python-version",
 ]

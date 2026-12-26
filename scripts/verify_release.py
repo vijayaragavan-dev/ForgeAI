@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import importlib.metadata
+import io
 import json
 import os
 import re
@@ -142,6 +143,32 @@ def verify_windows_installer(directory, *, required):
             isinstance(payload.get("files"), int) and payload["files"] > 2,
             "build manifest payload missing",
         )
+        from PyInstaller.archive.readers import CArchiveReader
+
+        executable = CArchiveReader(str(installer))
+        archive = executable.extract("payload\\" + payload["name"])
+        check(
+            hashlib.sha256(archive).hexdigest() == payload["sha256"],
+            "embedded payload mismatch",
+        )
+        with zipfile.ZipFile(io.BytesIO(archive)) as app:
+            check(
+                len(app.namelist()) == payload["files"] and app.testzip() is None,
+                "corrupt installer payload",
+            )
+            for notice in (ROOT / "licenses" / "windows").glob("LICENSE.*.txt"):
+                check(
+                    app.read(notice.relative_to(ROOT).as_posix())
+                    == notice.read_bytes(),
+                    "native notice mismatch",
+                )
+            check(
+                any(
+                    n.startswith("licenses/packaging-") and n.endswith("/LICENSE.BSD")
+                    for n in app.namelist()
+                ),
+                "missing packaging license",
+            )
     if sys.platform != "win32":
         check(not required, "run --windows-installer verification on Windows")
         return
@@ -209,7 +236,9 @@ def tracked_sources():
         if path.startswith("tests/") or path == "scripts/verify_release.py":
             data = data.replace(b"-----BEGIN PRIVATE KEY-----", b"<synthetic marker>")
         check(not PRIVATE.search(data), f"review possible private data in {path}")
-        if path in SCREENSHOTS:
+        if re.fullmatch(r"licenses/windows/LICENSE\.[a-z0-9-]+\.txt", path):
+            sources[path] = data
+        elif path in SCREENSHOTS:
             check(data.startswith(b"\x89PNG\r\n\x1a\n"), f"invalid capture: {path}")
             sources[path] = data
         elif path in {

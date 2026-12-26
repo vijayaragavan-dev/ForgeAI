@@ -75,8 +75,17 @@ def pe_machine(path: Path) -> int:
 
 
 def run(args: list[str], *, timeout: int = 900) -> None:
+    # Never collect DLLs from unrelated development tools on the host PATH.
+    system = Path(os.environ["SystemRoot"])
+    search_path = (
+        Path(sys.base_prefix),
+        Path(sys.base_prefix) / "DLLs",
+        system / "System32",
+        system,
+    )
     process = subprocess.run(
         args,
+        env={**os.environ, "PATH": os.pathsep.join(map(str, search_path))},
         cwd=ROOT,
         check=False,
         capture_output=True,
@@ -217,9 +226,15 @@ def runtime_licenses() -> dict[str, Path]:
         "licenses/python/LICENSE.txt": prefix / "LICENSE.txt",
         "licenses/tk/license.terms": prefix / "tcl" / "tk8.6" / "license.terms",
     }
+    native = (
+        "bzip2 expat libffi liblzma libuuid mpdecimal openssl-3 sqlite tcl tix zlib"
+    )
+    for component in native.split():
+        relative = f"licenses/windows/LICENSE.{component}.txt"
+        files[relative] = ROOT / relative
     packages = (
         "annotated-doc annotated-types anyio certifi colorama h11 httpcore httpx idna "
-        "markdown-it-py mdurl ollama pathspec platformdirs prompt-toolkit pydantic "
+        "markdown-it-py mdurl ollama packaging pathspec platformdirs prompt-toolkit pydantic "
         "pydantic-core pygments rich shellingham typer typing-extensions "
         "typing-inspection wcwidth pyinstaller pyinstaller-hooks-contrib"
     )

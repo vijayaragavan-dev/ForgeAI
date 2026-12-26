@@ -104,7 +104,23 @@ def main():
     require(runtime.probe_server().kind == "unreachable", "Occupied port")
     require(shutil.disk_usage(".").free > 9 * 1024**3, "Insufficient free space")
     ui = Choices(mode)
-    with patch.object(os, "startfile", install_verified):
+    verify = runtime._powershell_signature
+
+    def report_signature(path):
+        result = verify(path)
+        print(
+            "Windows signature:",
+            result["Status"],
+            "expected publisher:",
+            result["Subject"].startswith("CN=Ollama Inc.,"),
+            flush=True,
+        )
+        return result
+
+    with (
+        patch.object(os, "startfile", install_verified),
+        patch.object(runtime, "_powershell_signature", report_signature),
+    ):
         outcome = startup.StartupCoordinator(ui).run()
     require(
         not ui.choices and not ui.confirmations and outcome.repo is None,

@@ -693,7 +693,7 @@ def download_official_installer(
         linked(target) or not target.is_file() or target.stat().st_nlink != 1
     ):
         raise Blocked("Unsafe existing Ollama installer path; nothing was saved.")
-    part = folder / "OllamaSetup.exe.part"
+    part = folder / "OllamaSetup.part.exe"
     _remove_quietly(part)
     if os.path.lexists(part):
         raise Blocked("Unsafe temporary Ollama installer path.")
@@ -775,9 +775,10 @@ def download_official_installer(
     signature = _powershell_signature(part)
     if not _official_signer(signature):
         _remove_quietly(part)
+        status = clean(str(signature.get("Status") or "Unverifiable"))[:36]
         raise Blocked(
-            "The Ollama installer signature could not be verified as Ollama; "
-            "nothing was run."
+            f"The Ollama installer signature could not be verified as Ollama "
+            f"({status}). Check Windows certificate trust or retry; nothing was run."
         )
     try:
         os.replace(part, target)

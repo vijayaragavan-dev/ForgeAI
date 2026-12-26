@@ -35,6 +35,15 @@ v0.1.1 GitHub prerelease only after the mandatory checks pass.
   Separately, a live disposable project test rejected a wrong file proposal,
   approved a corrected single-line create and `unittest` separately, observed
   one passing test and verified checkpoint undo.
+- Windows run `51989632941` then reached the official 2.11 GB download and
+  matched the published digest. Windows publisher verification failed, so
+  setup stopped before launch. Keep the executable extension on the private
+  staging file and report the Windows status on failure. All 23 runtime
+  regression tests passed locally.
+- The frozen import inventory also included `packaging`. Include its notices
+  and the 11 relevant native notices from the hash-verified CPython Windows
+  build. Restrict the freezer's PATH to Python and Windows directories and
+  check the embedded ZIP, CRCs and notices inside the actual setup executable.
 - Added per-user Windows x64 setup, repair, upgrade and uninstall. The
   unsigned installer carries a private Python runtime and notices. It checks
   the target and space, stages files, handles existing launchers and records

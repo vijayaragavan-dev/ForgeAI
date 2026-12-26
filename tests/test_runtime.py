@@ -837,7 +837,7 @@ def test_download_official_installer_verifies_and_saves(monkeypatch, tmp_path):
     assert result["sha256"] == hashlib.sha256(b"abcdef").hexdigest()
     assert result["signer"] == "CN=Ollama Inc."
     assert progress == [(3, 6), (6, 6)]
-    assert not (target.parent / "OllamaSetup.exe.part").exists()
+    assert not (target.parent / "OllamaSetup.part.exe").exists()
     assert response.closed
     assert captured["request"].full_url == runtime.OFFICIAL_WINDOWS_INSTALLER
     assert "ForgeAI-Setup/" in captured["request"].get_header("User-agent")
@@ -880,7 +880,7 @@ def test_download_official_installer_rejects_unsafe_conditions(monkeypatch, tmp_
         lambda path: {"Status": "Valid", "Subject": "CN=Ollama Inc."},
     )
     dest = tmp_path / "installers"
-    part = dest / "OllamaSetup.exe.part"
+    part = dest / "OllamaSetup.part.exe"
     target = dest / "OllamaSetup.exe"
 
     # Non-Windows refuses before touching the network.
