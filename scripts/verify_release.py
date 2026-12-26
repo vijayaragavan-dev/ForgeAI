@@ -14,14 +14,18 @@ import tarfile
 import tempfile
 import tomllib
 import zipfile
+from email.parser import BytesParser
 from pathlib import Path
 
 from packaging.requirements import Requirement
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text("utf8"))["project"][
-    "version"
-]
+PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text("utf8"))["project"]
+VERSION = PROJECT["version"]
+SCREENSHOTS = {
+    f"docs/screenshots/{name}.png"
+    for name in ("welcome", "conversation", "approval", "interruption")
+}
 STEM = f"forgeai-{VERSION}"
 PRIVATE = re.compile(
     rb"(?i)(?:[a-z]:[\\/]+users[\\/]+[^%<]|/(?:home|Users)/[a-z0-9_-]+/|"
@@ -77,7 +81,10 @@ def tracked_sources():
         if path.startswith("tests/") or path == "scripts/verify_release.py":
             data = data.replace(b"-----BEGIN PRIVATE KEY-----", b"<synthetic marker>")
         check(not PRIVATE.search(data), f"review possible private data in {path}")
-        if path in {
+        if path in SCREENSHOTS:
+            check(data.startswith(b"\x89PNG\r\n\x1a\n"), f"invalid capture: {path}")
+            sources[path] = data
+        elif path in {
             "LICENSE",
             "README.md",
             "THIRD_PARTY_NOTICES.md",
@@ -92,6 +99,7 @@ def tracked_sources():
             r"(?:scripts|src/forgeai|tests)/[^/]+\.py|docs/[^/]+\.md", path
         ):
             sources[path] = source.read_bytes()
+    check(SCREENSHOTS <= sources.keys(), "missing reviewed terminal captures")
     return sources
 
 
@@ -115,9 +123,38 @@ def inspect(directory):
         for name, data in sources.items():
             check(files[name] == data, f"source mismatch: {name}")
         check(not PRIVATE.search(files["PKG-INFO"]), "review PKG-INFO")
-        pkg_info = files["PKG-INFO"].decode("utf8")
-        check("License-Expression: MIT" in pkg_info, "missing MIT metadata")
-        check("License-File: LICENSE" in pkg_info, "missing LICENSE metadata")
+        metadata = BytesParser().parsebytes(files["PKG-INFO"], headersonly=True)
+        for key, value in {
+            "Name": "forgeai",
+            "Version": VERSION,
+            "Summary": PROJECT["description"],
+            "License-Expression": "MIT",
+            "License-File": "LICENSE",
+            "Description-Content-Type": "text/markdown",
+        }.items():
+            check(metadata.get_all(key) == [value], f"unexpected metadata: {key}")
+        check(
+            set(metadata["Requires-Python"].split(",")) == {">=3.12", "<3.13"},
+            "unexpected Python range",
+        )
+        check(
+            set(metadata.get_all("Classifier", [])) == set(PROJECT["classifiers"]),
+            "classifier mismatch",
+        )
+        check(
+            set(metadata["Keywords"].split(",")) == set(PROJECT["keywords"]),
+            "keyword mismatch",
+        )
+        check(
+            set(metadata.get_all("Project-URL", []))
+            == {f"{key}, {url}" for key, url in PROJECT["urls"].items()},
+            "project URL mismatch",
+        )
+        check(
+            sorted(metadata.get_all("Requires-Dist", []))
+            == sorted(PROJECT["dependencies"]),
+            "dependency metadata mismatch",
+        )
     expected = {
         name.removeprefix("src/"): data
         for name, data in sources.items()
@@ -137,6 +174,11 @@ def inspect(directory):
         for name, data in expected.items():
             check(z.read(name) == data, f"wheel mismatch: {name}")
         check(z.read(meta + "METADATA") == files["PKG-INFO"], "metadata mismatch")
+        check(
+            z.read(meta + "entry_points.txt").decode().splitlines()
+            == ["[console_scripts]", "forgeai = forgeai.cli:main"],
+            "unexpected console entry point",
+        )
         for name in names - set(expected):
             check(not PRIVATE.search(z.read(name)), f"review {name}")
     for artifact in (archive, wheel):

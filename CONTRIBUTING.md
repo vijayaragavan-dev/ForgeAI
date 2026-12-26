@@ -50,6 +50,7 @@ Run the local gates before opening a change:
 ```sh
 uv sync --locked
 uv lock --check
+uv pip check --python .venv
 uv run pytest -q --cov=forgeai --cov-fail-under=80
 uv run ruff check .
 uv run ruff format --check .
@@ -58,6 +59,11 @@ uv run python scripts/evaluate.py
 uv build
 uv run python scripts/verify_release.py
 ```
+
+For an external environment substitute its path for `.venv`. Check terminal
+changes at 40, 60, 80, 100 and 120 columns, including plain output and
+redirected input. Use a disposable workspace for interactive checks. Review
+captures for paths, history and other private data before staging them.
 
 Add `--live` to the release verifier only with an idle local Ollama service
 and the tested model installed; the live benchmark is also opt-in. See
@@ -77,9 +83,7 @@ version-verified locked dependencies from the current environment.
   not in a public issue with exploit details or secrets.
 - Hosted CI runs offline checks, scripted evaluation, builds and an isolated
   tool-install smoke test (including forced reinstall/upgrade) on Windows, Linux
-  and macOS with pinned actions and read-only permissions; it passed for source
-  revision `5664c28` (run `51888395580`: Windows 168 tests at 92.14% coverage;
-  Ubuntu and macOS 167 passed, 1 skipped at 92.22%). The first macOS job was
-  cancelled before acquiring a runner due to hosted capacity constraints and
-  passed on rerun. Check the Actions tab for the latest results; live Ollama
-  inference is verified only on Windows.
+  and macOS with pinned actions and read-only permissions. Check
+  [Actions](https://github.com/vijayaragavan-dev/ForgeAI/actions) for the
+  revision under review. Live Ollama and console checks are separate; only
+  Windows has live evidence.

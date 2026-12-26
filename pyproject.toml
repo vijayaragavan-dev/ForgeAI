@@ -5,17 +5,19 @@ build-backend = "hatchling.build"
 [project]
 name = "forgeai"
 version = "0.1.0"
-description = "A local-first, permissioned terminal coding agent"
+description = "A terminal coding agent for local Ollama models with per-action approvals"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
-keywords = ["cli", "coding", "ollama", "local-inference"]
+keywords = ["cli", "coding-agent", "ollama", "local-inference", "terminal"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.12",
     "Topic :: Software Development",
+    "Topic :: Software Development :: Code Generators",
 ]
 dependencies = [
     "ollama>=0.6.5",
@@ -30,6 +32,7 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/vijayaragavan-dev/ForgeAI"
 Repository = "https://github.com/vijayaragavan-dev/ForgeAI"
+Documentation = "https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/INSTALLATION.md"
 Issues = "https://github.com/vijayaragavan-dev/ForgeAI/issues"
 Changelog = "https://github.com/vijayaragavan-dev/ForgeAI/blob/main/CHANGELOG.md"
 
@@ -53,7 +56,7 @@ packages = ["src/forgeai"]
 [tool.hatch.build.targets.sdist]
 include = [
     "src/forgeai/*.py", "tests/*.py", "scripts/*.py",
-    "README.md", "THIRD_PARTY_NOTICES.md", "docs/*.md",
+    "README.md", "THIRD_PARTY_NOTICES.md", "docs/*.md", "docs/screenshots/*.png",
     "SECURITY.md", "CHANGELOG.md", "CONTRIBUTING.md",
     "pyproject.toml", "uv.lock", ".python-version",
 ]

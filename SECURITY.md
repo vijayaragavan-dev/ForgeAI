@@ -9,15 +9,15 @@ local history databases, private source or logs.
 
 | Version | Status |
 |---|---|
-| 0.1.x experimental source preview | Security fixes are best effort; no SLA or bug bounty |
+| 0.1.0 Experimental Preview | Security fixes are best effort; no SLA or bug bounty |
 | Earlier/unpublished snapshots | Unsupported |
 
 ## Reporting a vulnerability
 
 The source is published at
 `https://github.com/vijayaragavan-dev/ForgeAI`. There is no tagged release or
-package-index publication yet, and GitHub private vulnerability reporting has
-not been confirmed enabled. Until a private reporting channel is verified and
+package-index publication yet. GitHub private vulnerability reporting was
+disabled at the preview check. Until a private reporting channel is verified and
 documented here, use the private channel already established with the project
 owner. Do not open a public issue containing exploit details, tokens or private
 data. After a private channel is enabled, update this policy before relying on
@@ -37,6 +37,8 @@ coordinated before public disclosure.
   project configuration weakening permissions, limits or retention.
 - Reuse or spoofing of approvals, stale hash checks, undo restoring over user
   changes, or session resume replaying previous actions.
+- Consent recalled from history, unseen edits being approved, disclosure of
+  private prompt history or terminal controls affecting an approval decision.
 - ForgeAI accidentally sending prompts or repository content to a hosted
   inference service, ignoring the local-only Ollama boundary, or leaking
   secrets into generated artifacts or release archives.

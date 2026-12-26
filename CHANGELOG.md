@@ -4,21 +4,37 @@ All notable changes are recorded here. The project follows semantic versioning
 once releases are published; while unreleased, version numbers identify
 candidate snapshots only.
 
-## 0.1.0 - 2026-12-26 (experimental source preview)
+## 0.1.0 - 2026-12-26 (ForgeAI v0.1.0 — Experimental Preview)
 
-Experimental first candidate. Windows 11 x64 / Python 3.12 is the only locally
-live-verified platform. Original code is MIT licensed; the verified source is
-published on GitHub at `vijayaragavan-dev/ForgeAI` with no release tag, GitHub
-release or PyPI package. Hosted CI passed offline checks, builds, exact release
-verification and isolated tool-install smoke tests (including forced
-reinstall/upgrade) on Windows, Ubuntu and macOS for source revision `5664c28`
-(run `51888395580`); Phase 15/16 changes and the Phase 17 acceptance-defect fix
-are recorded below. The first macOS job in that run was cancelled before
-acquiring a runner due to hosted capacity constraints and passed on rerun.
-Live inference on Linux/macOS is not verified.
+First candidate for supervised terminal use. Windows 11 x64 / Python 3.12 is
+the only locally live-verified platform. Original code is MIT licensed; the
+verified source is published on GitHub at `vijayaragavan-dev/ForgeAI` on
+`main`. There is no release tag, GitHub prerelease or PyPI package yet;
+publication requires separate explicit owner authorization. Hosted CI verifies
+offline tests, scripted evaluation, builds, exact archive checks and isolated
+tool install/forced reinstall/uninstall on Windows, Ubuntu and macOS. Live
+inference on Linux/macOS, GPU performance and package-index installation are
+not verified. Final-tree verification results and artifact SHA-256 hashes are
+recorded in the external release handoff, not in tracked files.
 
 ### Added
 
+- Phase 18 terminal workspace: custom wordmark and status welcome panel,
+  responsive prompt-toolkit composer with width-aware toolbar truncation,
+  dark/light/plain themes and plain/ASCII/reduced-color fallbacks (including
+  scoped `--no-color`), numbered `/model` picker from verified local Ollama
+  metadata, richer sanitized Markdown, readable plan drafts with optional step
+  replacement before approval, paged syntax-highlighted exact diffs, bounded
+  tool output, explicit tool lifecycle states, measured token rates,
+  human-readable session IDs/context, `/commands`, `/theme`, `/verbose`,
+  `/doctor` and `/about` alongside the existing workflow commands.
+- Phase 19 preview preparation: `ForgeAI v0.1.0 — Experimental Preview`
+  README and release guidance, four genuine masked Windows console screenshots
+  included in the source archive, trusted-wheel and upgrade/removal guidance
+  including Windows `uv tool` upgrade errors, updated security, contributing
+  and development documentation, refined package description, classifiers and
+  URLs, and release-verifier coverage for package metadata, console entry point
+  and reviewed terminal captures.
 - Validated local-only CLI with `setup`, `doctor [--json]`, `models`, `config`,
   `run`, interactive mode, `undo`, `sessions`, `resume` and `forget`.
 - Loopback Ollama adapter enforcing `127.0.0.1:11434`, local-only status
@@ -68,9 +84,35 @@ Live inference on Linux/macOS is not verified.
 - Documentation for installation, configuration, upgrades/removal, security,
   contributing, benchmarks, threat boundaries and the local release checklist.
 
+### Changed
+
+- Phase 18 terminal behavior: `ui.py` remains presentation-only while `cli.py`
+  owns mode/model routing and refreshes cached local status; the Ollama SDK now
+  loads on first chat so startup imports are lighter. Plan approval still grants
+  nothing beyond the accepted steps; exact writes, commands and undo each keep
+  their own approvals, hash/path containment and reviewed-AST gates. Approval
+  history recall is disabled. Model replies that look like raw protocol or
+  tool calls are rejected before dispatch, and streaming cancellation restores
+  signal handlers and terminal state. Ctrl+C cancels the active task where
+  possible without promising reversal of prior writes.
+- Updated Windows upgrade guidance to exit ForgeAI and close processes holding
+  the tool installation before `uv tool install --force`. Reproduced os error 5
+  (tool Python running) and os error 32 (working directory inside Scripts) in
+  disposable uv 0.13.10 tool installations; documented safe recovery without
+  bypassing permissions or security controls.
+
 ### Fixed
 
-- Build acceptance defect: the exact filename-less calculator task failed
+- Phase 18 console walkthrough fixes: composer/status toolbar truncation at
+  narrow widths, numbered model choices in plain and Rich modes, diff parsing
+  that ignores header-like text inside open hunks, syntax highlighting that
+  preserves source rows, explicit confirmation when `1` is entered at an
+  approval, suppression of a misleading `Changes` line when path results
+  already provide detail, an indeterminate `Working locally...  Ctrl+C
+  cancels` state, token-rate reporting only from measured timed counts, scoped
+  `--no-color` through a `ContextVar`, and cleanup of live streams and signal
+  handlers in `finally` paths for both `perform` and `execute`.
+- Phase 17 acceptance defect: the exact filename-less calculator task failed
   after plan approval with `Incomplete model output; no pending calls used.`
   The model adapter now raises actionable `Incomplete` errors for non-stop
   `done_reason` values (including the 512-token generation limit), and
@@ -90,7 +132,36 @@ Live inference on Linux/macOS is not verified.
 
 ### Verification
 
-- Acceptance defect validation (2026-12-26): `uv sync --locked`, `uv lock
+- Phase 18/19 local Windows 11 x64 / Python 3.12.16 (Ollama 0.40.19, cloud
+  disabled): `uv sync --locked`, `uv lock --check`, `uv pip check` (32
+  packages compatible), Ruff lint/format, **222 tests passed at 92.16%
+  coverage** against the 80% gate (`ui.py` 93%, `cli.py` 89%, `agent.py` 95%,
+  `tools.py` 95%, `storage.py` 91%), scripted `benchmark.py` 7/7 and scripted
+  `evaluate.py` 11/11 (90/90 assertions) passed on revision `8024b52`.
+  Matched measurements on the same host improved `forgeai.cli` import from
+  686.92 to 407.92 ms and first plain prompt from 984.12 to 696.18 ms; the
+  richer Rich 80-column diff moved from 3.78 to 8.25 ms. Genuine Windows
+  console sessions used disposable Git workspaces and installed
+  `qwen3:1.7b` at 40/60/80/100/120 columns, covering welcome/status,
+  completion, multiline/paste/history, model picker and invalid choice
+  recovery, Markdown and measured usage, Plan, Build draft replacement,
+  separate plan/write/command/test approvals, an observed passing unittest,
+  diff, rejected then approved undo, sessions/resume, clear, confirmed forget,
+  Enter rejection, exit/EOF, plain/reduced/`NO_COLOR` paths and real Ctrl+C
+  interruption of streaming and an approved script. One forced mid-session
+  console-buffer resize left stale text visible; fresh launches at each tested
+  width were readable. Live model quality remained variable: alongside the
+  successful bounded Build there were a wrong proposed filename, a blocked
+  invalid directory request and an incomplete Markdown example. Linux/macOS
+  live inference and GPU performance remain unverified.
+- Hosted CI run `51907476567` on revision `8024b52` passed all three
+  `verify` jobs (Windows, Ubuntu and macOS), including locked sync, Ruff
+  lint/format, offline tests with the 80% coverage gate, scripted benchmark and
+  evaluation, build, exact archive/release verification and isolated tool
+  install, forced reinstall/upgrade and uninstall. Final Phase 19 tree
+  verification, artifact hashes and CI run details are recorded in the
+  external release handoff rather than tracked files.
+- Phase 17 acceptance-defect validation (2026-12-26): `uv sync --locked`, `uv lock
   --check`, `uv pip check` (32 packages compatible), 168 offline tests with
   92.14% coverage against the 80% gate, Ruff lint/format, scripted benchmark
   7/7 (10 observed test passes, 8/8 valid calls, 22 approvals, 0.81–0.89 s per
@@ -207,21 +278,22 @@ Live inference on Linux/macOS is not verified.
 ### Known limitations and pending work
 
 - Live Ollama inference, interactive terminal use and guided local setup have
-  been exercised only on Windows 11 x64. Hosted CI passed offline tests, builds,
+  been exercised only on Windows 11 x64. Hosted CI covers offline tests, builds,
   release checks and isolated `uv tool install`/forced reinstall/uninstall on
-  Windows, Ubuntu and macOS for source revision `5664c28` (run `51888395580`);
-  live inference on Linux/macOS remains unverified, and one Windows-only ignore
-  test is skipped on POSIX (167 passed, 1 skipped there at 92.22% coverage
-  versus 168 passed at 92.14% on Windows).
+  Windows, Ubuntu and macOS; live inference on Linux/macOS remains unverified.
+  See [progress](docs/PROGRESS.md) and Actions for recorded runs.
 - No release tag, GitHub release or PyPI package exists. Installation from a
   published package index (`uv tool install forgeai`) and `pipx` were not
   live-tested; the optional guided model download was mock-tested only.
   Isolated `uv tool install` from a freshly built wheel with a fresh cache passed
   locally on Windows and in hosted CI on Windows, Ubuntu and macOS.
 - Interactive unit tests cover partial-stream recovery, cancellation and
-  non-TTY fallback, and the Windows Terminal smoke test exercised the prompt
-  and command flows; interrupting an in-flight live model stream or running
-  shell tool with a keystroke was not conclusively verified live.
+  non-TTY fallback. Genuine Windows console sessions in Phase 18 exercised live
+  streaming cancellation and interruption of an approved command. One forced
+  mid-session console-buffer resize left stale text visible; fresh launches at
+  the tested widths were readable. Interruption cannot undo effects that have
+  already occurred, and descendant cleanup is best effort and not verified on
+  every OS.
 - Live model evidence remains a small, fixture-informed sample; larger
   multi-file tasks and unattended repair are unsupported. The Phase 16
   `qwen3:1.7b` live evaluation passed 7/11 cases with genuine model/tool

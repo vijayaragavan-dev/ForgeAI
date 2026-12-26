@@ -1,20 +1,19 @@
-# Install and run ForgeAI 0.1.0 locally
+# Install ForgeAI v0.1.0 — Experimental Preview
 
-Experimental, live-tested on Windows 11 x64 with Python 3.12. Hosted CI passed
-offline checks, builds, release verification and isolated tool installation on
-Windows, Ubuntu and macOS for source revision `5664c28` (run `51888395580`);
-see Actions for the latest revision. Live Ollama inference is verified only on
-Windows. The source is published at
+Use **64-bit Python 3.12**, [uv](https://docs.astral.sh/uv/getting-started/installation/)
+and Git. [Hosted CI](https://github.com/vijayaragavan-dev/ForgeAI/actions)
+covers offline tests, builds and isolated tool installation on Windows,
+Ubuntu and macOS. Windows 11 x64 is the only live-verified platform for
+interactive sessions and local inference. The source is published at
 [`vijayaragavan-dev/ForgeAI`](https://github.com/vijayaragavan-dev/ForgeAI);
 there is no tagged release or PyPI package yet. The steps below cover the
 verified local wheel and source-checkout installation.
 
 ## From a source checkout
 
-Clone the official repository and build the local wheel (live-tested on
-Windows; hosted CI passed build and isolated tool-install smoke tests on
-Windows, Ubuntu and macOS for source revision `5664c28`; see Actions for the
-latest revision):
+Clone the official repository and build a wheel. For a OneDrive checkout,
+set [the external environment](DEVELOPMENT_SETUP.md#2-one-environment-per-checkout)
+before the first uv command in each PowerShell session.
 
 ```sh
 git clone https://github.com/vijayaragavan-dev/ForgeAI.git
@@ -26,9 +25,29 @@ forgeai --version
 forgeai --help
 ```
 
-For development, use `uv run forgeai --help` instead. To install the wheel
-without cloning first, use a trusted copy of `dist/` and the same commands.
-The rest of this guide assumes the `forgeai` command is on your PATH.
+For development, use `uv run forgeai --help` in the checkout. The rest of
+this guide assumes the `forgeai` command is on your PATH.
+
+## From a trusted wheel
+
+Use only a verified wheel from the official project. If a trusted release
+or handoff supplies a `SHA256SUMS.txt`, compare the **entire** SHA-256 to
+its entry and stop if it differs. If you built the wheel yourself, use that
+local output as the reference. In the directory containing the wheel:
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\forgeai-0.1.0-py3-none-any.whl
+```
+
+On Linux use `sha256sum forgeai-0.1.0-py3-none-any.whl`; on macOS use
+`shasum -a 256 forgeai-0.1.0-py3-none-any.whl`. A local rebuild can have
+different bytes. Install the same file you verified:
+
+```sh
+uv tool install --python 3.12 ./forgeai-0.1.0-py3-none-any.whl
+forgeai --version
+forgeai --help
+```
 
 Check that the tool executable directory reported by uv is on your PATH.
 Use `uv tool list` to check for conflicting installations. Installing a wheel
@@ -124,21 +143,59 @@ non-TTY behavior.
 
 Use `forgeai models --details` to print installed local model name, size,
 quantization, family/parameters and capabilities from verified local Ollama
-metadata. Inside the prompt, `/model` lists the same catalog and
-`/model NAME:TAG` selects a model for that session only without changing your
-config files.
+metadata. Inside the prompt, `/model` opens a numbered picker; Enter keeps
+the current model. `/model NAME:TAG` selects one for that session only.
+`/status` refreshes local metadata. `/doctor` includes terminal and workspace
+details; `forgeai doctor --json` is the compact CLI diagnostic.
+
+`/theme` reports the current theme. Choose `/theme dark`, `/theme light`
+or `/theme plain`. `FORGEAI_THEME`, `FORGEAI_REDUCED_COLOR=1` and
+`FORGEAI_ASCII=1` also work at startup. Use a fresh terminal if a console
+buffer resize leaves stale text. The single-line fallback accepts `/exit`;
+terminal-specific paste and EOF behavior can vary.
 
 ## Upgrade and uninstall
 
-For an upgrade from a trusted local wheel, substitute its actual filename:
+Exit ForgeAI with `/exit` in every terminal using this tool. Let approved
+tests and scripts finish. Open a fresh terminal **outside** the uv tool
+directory, verify the new wheel, and run from the directory containing
+`dist/` (substitute the actual filename):
 
 ```sh
+uv tool list
 uv tool install --python 3.12 --force ./dist/forgeai-0.1.0-py3-none-any.whl
+forgeai --version
 forgeai doctor
+```
+
+### Windows: `failed to remove directory ...\forgeai\Scripts` (os error 5)
+
+In a disposable Windows tool installation with uv 0.13.10, keeping the
+tool's `Scripts\python.exe` running reproduced **Access is denied (os error
+5)**. A process with its working directory inside `Scripts` instead produced
+**os error 32**. Both upgrades succeeded after the respective process exited.
+This identifies reproducible causes, not the original lock holder.
+
+1. Check `Get-Command forgeai -All`, `uv tool list` and `uv tool dir`.
+   Verify that the failing path belongs to that user tool installation.
+2. Close the corresponding ForgeAI session, test runner or editor task
+   normally. Move any shell out of the tool directory. In Resource Monitor,
+   search **CPU → Associated Handles** for the specific tool path if needed.
+   Preserve unrelated Python jobs and unsaved work.
+3. Retry the verified `--force` command above from a fresh terminal. A
+   failed upgrade can leave a partial installation, so verify the launcher,
+   version and doctor again. If the error persists, check file ownership
+   and local security policy with the system administrator. Do not bypass
+   security software, change permissions or manually delete tool directories.
+
+### Remove the tool
+
+Only when you intend to remove the installation:
+
+```sh
 uv tool uninstall forgeai
 ```
 
-The last command uninstalls the tool; run it only when removing the tool.
 Review and forget unwanted sessions before uninstall. The command does not
 remove projects, user state, Ollama or shared weights. Do not remove an
 entire application directory that may also hold development or private data.

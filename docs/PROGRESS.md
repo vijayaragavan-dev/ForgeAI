@@ -3,11 +3,46 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current · 2026-12-26:** Phase 18 terminal implementation and Windows
-acceptance checks are complete. Phase 19 prepares **ForgeAI v0.1.0 —
-Experimental Preview**. Source: [official repository](https://github.com/vijayaragavan-dev/ForgeAI),
-branch `main`. MIT covers original code. Public release operations require
-explicit owner authorization.
+**Current · 2026-12-26:** Phase 18 terminal experience is verified on `main`
+(commit `8024b52`, hosted CI run `51907476567`). Phase 19 prepares
+**ForgeAI v0.1.0 — Experimental Preview** documentation, screenshots and
+release checks. Source: [official repository](https://github.com/vijayaragavan-dev/ForgeAI),
+branch `main`. MIT covers original code. There is no tag, GitHub release or
+PyPI package; public release operations require explicit owner authorization.
+Final Phase 19 commit/CI evidence, clean-tree archive hashes and verification
+logs are recorded in the external release handoff rather than tracked files.
+
+## Phase 19 · Experimental Preview preparation
+
+- Reworked README and installation guide for **ForgeAI v0.1.0 — Experimental
+  Preview**, including source and verified-wheel setup, trusted-wheel SHA-256
+  steps, numbered model picker, themes and fallbacks, session/privacy limits
+  and upgrade/removal. Documented safe recovery from reproduced Windows `uv
+  tool` upgrade errors (uv 0.13.10, isolated tool dirs: os error 5 while the
+  tool's `Scripts\python.exe` ran; os error 32 with a working directory inside
+  `Scripts`; both succeeded after exit) without bypassing security controls.
+- Added four cropped/masked genuine Windows console captures under
+  `docs/screenshots/` (`welcome`, `conversation`, `approval`, `interruption`),
+  linked from README and included in the source archive. Updated security
+  policy scope, contributing guidance, development setup, release checklist and
+  draft GitHub prerelease notes; refined package description, keywords,
+  classifiers and project URLs.
+- Extended `scripts/verify_release.py` to validate parsed core metadata,
+  dependency/license/classifier/URL fields, the exact console entry point and
+  expected PNG signatures/reviewed capture paths in archives. No runtime
+  dependency, model, permission, approval, containment or gate changed.
+- Local gates on the staged Windows 11 x64 / Python 3.12.16 preview tree:
+  `uv lock --check`, Ruff lint/format, **222 tests at 92.16% coverage** (80%
+  gate), scripted benchmark **7/7** (10 observed test passes, 8/8 valid calls,
+  22 approvals), scripted evaluation **11/11** (90/90 assertions, 15/15 valid
+  calls, 28 approvals), `uv build`, and `verify_release.py --live
+  --tool-install` passed (exact archives/metadata/captures, 31 locked
+  dependencies, clean offline wheel target, isolated CLI, non-TTY denial, live
+  local setup/doctor and isolated clean tool install through forced
+  reinstall/uninstall). The final clean commit, its three-OS hosted CI run,
+  rebuilt archive SHA-256 hashes and verification logs are recorded in the
+  external release handoff and Actions; no tag, GitHub release, PyPI package or
+  public announcement was created.
 
 ## Phase 18 · terminal experience
 
@@ -270,9 +305,7 @@ rebuild follow `5664c28`.
   external release handoff, not in tracked files.
 - A verified private vulnerability reporting channel is pending; use the
   owner's private channel until `SECURITY.md` names another process.
-- Next action: after the final documentation commit and its hosted CI check,
-  rebuild and verify wheel/sdist from that clean commit through
-  `verify_release.py --live --tool-install`, record their SHA-256 checksums in
-  the external release handoff (not in tracked files, which would change the
-  archive bytes), then stop at the owner authorization gate for release tags,
-  GitHub releases, PyPI publication or announcements.
+- Next action: present the final commit, hosted CI result, verified clean-tree
+  wheel/sdist and external SHA-256 handoff at the owner authorization checkpoint.
+  Do not create tag `v0.1.0`, a GitHub prerelease, a PyPI package or public
+  announcement until the owner explicitly authorizes each public action.
