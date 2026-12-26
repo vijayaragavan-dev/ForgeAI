@@ -2,6 +2,7 @@ import errno
 import hashlib
 import json
 import os
+import socket
 import ssl
 import subprocess
 import sys
@@ -60,6 +61,14 @@ def test_ollama_candidates_and_find_ollama(monkeypatch, tmp_path):
     monkeypatch.setattr(runtime, "ollama_candidates", lambda: [str(executable)])
     monkeypatch.setattr(runtime.os, "access", lambda path, mode: False)
     assert runtime.find_ollama() is None
+
+
+def test_non_listening_loopback_is_unreachable(monkeypatch):
+    # A real local refusal, including Windows' delayed connect rejection.
+    with socket.socket() as reserved:
+        reserved.bind(("127.0.0.1", 0))
+        monkeypatch.setattr(runtime, "PORT", reserved.getsockname()[1])
+        assert runtime.probe_server().kind == "unreachable"
 
 
 def test_probe_server_classifies_endpoint_states():

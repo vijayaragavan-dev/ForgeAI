@@ -26,6 +26,15 @@ v0.1.1 GitHub prerelease only after the mandatory checks pass.
   and opt-in hosted Windows acceptance checks. Interactive Windows testing
   from home with temporary ForgeAI state returned a real Java example and a
   follow-up through the existing cloud-disabled `qwen3:1.7b` server.
+- Hosted Windows run `51952442804` installed and repaired the standalone
+  build, checked HKCU, shortcut and persisted PATH, and resolved `0.1.1`
+  in fresh PowerShell. First launch then failed: an empty port timed out
+  before Windows reported refusal. Local reproduction measured 2.06 seconds
+  to refuse versus a 1.5-second timeout. Allow four seconds on Windows; test
+  a real non-listening loopback socket without relaxing the conflict guard.
+  Separately, a live disposable project test rejected a wrong file proposal,
+  approved a corrected single-line create and `unittest` separately, observed
+  one passing test and verified checkpoint undo.
 - Added per-user Windows x64 setup, repair, upgrade and uninstall. The
   unsigned installer carries a private Python runtime and notices. It checks
   the target and space, stages files, handles existing launchers and records

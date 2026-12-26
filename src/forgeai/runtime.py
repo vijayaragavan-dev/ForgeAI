@@ -129,7 +129,11 @@ def _managed_record():
 
 def probe_server():
     """Classify the endpoint without starting or stopping any process."""
-    kind, version = _json_request("GET", "version", timeout=1.5)
+    # Winsock can take just over two seconds to return WSAECONNREFUSED.
+    # Never interpret a genuine timeout as permission to start a server.
+    kind, version = _json_request(
+        "GET", "version", timeout=4.0 if os.name == "nt" else 1.5
+    )
     if kind == "refused":
         return RuntimeStatus(
             "unreachable", detail="No local Ollama server is listening."
