@@ -1747,7 +1747,11 @@ def _remove_user_files(root: Path) -> None:
         ),
         "logs": ("installer.log", "ollama-managed.log", "ollama-managed.log.1"),
         "runtime": ("ollama-managed.json", "ollama.lock"),
-        "runtime/installers": ("OllamaSetup.exe", "OllamaSetup.exe.part"),
+        "runtime/installers": (
+            "OllamaSetup.exe",
+            "OllamaSetup.part.exe",
+            "OllamaSetup.exe.part",
+        ),
     }
     folders = []
     for key, names in groups.items():
@@ -1779,6 +1783,71 @@ def _uninstall_owned_registry(
     if not location:
         return False
     return _norm_compare(location) == _norm_compare(target)
+
+
+def _defer_uninstaller_cleanup(root: Path) -> None:
+    """Retry only the locked executable and its empty parent after exit."""
+    env = dict(os.environ)
+    env["FORGEAI_CLEAN_DIR"] = str(root)
+    shell = (
+        Path(env.get("SystemRoot", r"C:\Windows"))
+        / "System32"
+        / "WindowsPowerShell"
+        / "v1.0"
+        / "powershell.exe"
+    )
+    # No command interpolation, wildcards, recursion or changes to permissions.
+    script = (
+        "$dir = $env:FORGEAI_CLEAN_DIR; "
+        "$exe = [IO.Path]::Combine($dir, 'ForgeAI-Uninstall.exe'); "
+        "for ($i=0; $i -lt 60; $i++) { try { "
+        "if (([IO.File]::GetAttributes($dir) -band 1024) -or "
+        "([IO.File]::GetAttributes($exe) -band 1024)) { exit 1 }; "
+        "[IO.File]::Delete($exe); [IO.Directory]::Delete($dir); exit 0 "
+        "} catch { [Threading.Thread]::Sleep(200) } }; exit 1"
+    )
+    subprocess.Popen(
+        [str(shell), "-NoProfile", "-NonInteractive", "-Command", script],
+        env=env,
+        cwd=str(shell.parent),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        close_fds=True,
+    )
+
+
+def _remove_staged_app(trash: Path, env: Mapping[str, str]) -> None:
+    # A quiet invocation waits for the relocated child to return its real exit
+    # status, so Windows can still hold the original executable open.
+    locked = trash / UNINSTALLER_NAME
+    deferred = False
+
+    def on_error(function, path, error):
+        nonlocal deferred
+        if (
+            Path(path) == locked
+            and isinstance(error, PermissionError)
+            and _is_windows()
+            and env.get(RELOCATED_ENV) == "1"
+            and not _linked(locked)
+            and locked.is_file()
+        ):
+            deferred = True
+            return
+        if (
+            deferred
+            and function is os.rmdir
+            and Path(path) == trash
+            and not _linked(trash)
+            and list(trash.iterdir()) == [locked]
+        ):
+            _defer_uninstaller_cleanup(trash)
+            return
+        raise error
+
+    shutil.rmtree(trash, onexc=on_error)
 
 
 def uninstall_forgeai(
@@ -1926,7 +1995,7 @@ def uninstall_forgeai(
             shortcut_backup = None
         if trash is not None:
             try:
-                shutil.rmtree(trash)
+                _remove_staged_app(trash, env)
                 trash = None
             except OSError:
                 warnings.append(
@@ -2063,6 +2132,9 @@ def _relocate_uninstaller(
                 child_argv,
                 env=child_env,
                 stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                cwd=temp_root,
                 timeout=300,
                 check=False,
             )
@@ -2082,6 +2154,9 @@ def _relocate_uninstaller(
             child_argv,
             env=child_env,
             stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            cwd=temp_root,
             creationflags=flags,
             close_fds=True,
         )
@@ -2114,24 +2189,8 @@ def _schedule_temp_cleanup(env: Mapping[str, str] | None = None) -> None:
             return
     except OSError:
         return
-    clean_env = dict(os.environ)
-    clean_env["FORGEAI_CLEAN_EXE"] = str(executable)
-    clean_env["FORGEAI_CLEAN_DIR"] = str(root)
-    command = (
-        "ping -n 2 127.0.0.1 >nul & "
-        'del /f /q "%FORGEAI_CLEAN_EXE%" >nul 2>nul & '
-        'rmdir "%FORGEAI_CLEAN_DIR%" >nul 2>nul'
-    )
     try:
-        subprocess.Popen(
-            ["cmd.exe", "/d", "/c", command],
-            env=clean_env,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            close_fds=True,
-        )
+        _defer_uninstaller_cleanup(root)
     except OSError:
         pass
 
@@ -2246,7 +2305,12 @@ def main(argv: list[str] | None = None, *, backend: Backend | None = None) -> in
     paths = paths_from_env(env, install_dir=inferred_install)
     real_backend = backend if backend is not None else WindowsBackend()
     if mode == "uninstall" and backend is None:
-        relocated = _relocate_uninstaller(argv, paths, env)
+        try:
+            relocated = _relocate_uninstaller(argv, paths, env)
+        except InstallerError as exc:
+            if sys.stderr is not None:
+                print(str(exc), file=sys.stderr)
+            return exc.code
         if relocated is not None:
             return relocated
     if args.silent or args.quiet:

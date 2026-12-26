@@ -3,7 +3,7 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current · 2026-12-26:** Phase 20, **ForgeAI v0.1.1 — Seamless Installation
+**Current · 2026-12-27:** Phase 20, **ForgeAI v0.1.1 — Seamless Installation
 and Runtime Update**, is an **unpublished Experimental Preview candidate**.
 Windows acceptance and redistribution checks are in progress.
 See the [release gate](RELEASING.md#required-clean-windows-x64-walkthrough).
@@ -54,6 +54,19 @@ v0.1.1 GitHub prerelease only after the mandatory checks pass.
   confirmed automatic restart, cloud-disabled status and a real response
   with client connections restricted to `127.0.0.1:11434`. Both launches
   used the actual coordinator with scripted choices. The host stayed online.
+- Hosted Windows run `51991747433` passed both publisher checks, installed
+  the official 2,109,369,192-byte Ollama setup and verified a cloud-disabled
+  local server with an empty catalog. No model was downloaded. This test
+  used scripted decisions and silent installation. macOS stalled on the
+  still-bound test socket; release it before testing the closed port.
+- Both `51991747433` and `51991747457` stopped at a quiet uninstall dialog.
+  Reproduced on Windows: the waiting parent locked its executable and a
+  warning to an invalid error stream raised `OSError`. Give the child valid
+  streams and defer only the locked uninstaller and its empty directory.
+  A frozen disposable test removed the app with no staging leftovers (exit
+  0) and refused a second tree containing an unrelated file (exit 1).
+  Check both legacy and current temporary download names during optional
+  cleanup. Hosted migration now also checks refused and accepted schema saves.
 - Added per-user Windows x64 setup, repair, upgrade and uninstall. The
   unsigned installer carries a private Python runtime and notices. It checks
   the target and space, stages files, handles existing launchers and records

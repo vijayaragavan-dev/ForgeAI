@@ -68,7 +68,8 @@ def test_non_listening_loopback_is_unreachable(monkeypatch):
     with socket.socket() as reserved:
         reserved.bind(("127.0.0.1", 0))
         monkeypatch.setattr(runtime, "PORT", reserved.getsockname()[1])
-        assert runtime.probe_server().kind == "unreachable"
+    # Probe a closed port, not a still-bound socket (which can stall on macOS).
+    assert runtime.probe_server().kind == "unreachable"
 
 
 def test_probe_server_classifies_endpoint_states():

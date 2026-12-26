@@ -826,6 +826,10 @@ def test_consent_removes_only_known_data_and_owned_registration(setup):
     (root / "venv").mkdir()
     (root / "venv" / "pyvenv.cfg").write_bytes(b"developer")
     (root / "prompt_history").write_bytes(b"private")
+    downloads = root / "runtime" / "installers"
+    downloads.mkdir(parents=True, exist_ok=True)
+    (downloads / "OllamaSetup.part.exe").write_bytes(b"partial download")
+    (downloads / "other.exe").write_bytes(b"not managed")
     result = installer.uninstall_forgeai(
         setup.paths,
         setup.backend,
@@ -834,6 +838,8 @@ def test_consent_removes_only_known_data_and_owned_registration(setup):
         approve_data_delete=lambda _: True,
     )
     assert result.data_removed and not (root / "prompt_history").exists()
+    assert not (downloads / "OllamaSetup.part.exe").exists()
+    assert (downloads / "other.exe").read_bytes() == b"not managed"
     assert (root / "venv" / "pyvenv.cfg").read_bytes() == b"developer"
     assert setup.backend.path_value == str(setup.paths.install_dir)
     assert shortcut.read_bytes() == b"user replacement"
@@ -1725,6 +1731,9 @@ def test_frozen_detection_and_relocation(tmp_path, monkeypatch):
     assert child_args[1:4] == ["--install-dir", str(paths.install_dir), "--quiet"]
     assert child_kwargs["env"][installer.RELOCATED_ENV] == "1"
     assert child_kwargs["env"][installer.TEMP_DIR_ENV] == str(temp_root)
+    assert (
+        child_kwargs["stdout"] == child_kwargs["stderr"] == installer.subprocess.DEVNULL
+    )
     assert not temp_root.exists()
 
     temp_root.mkdir()
@@ -1783,6 +1792,33 @@ def test_frozen_detection_and_relocation(tmp_path, monkeypatch):
     assert not temp_root.exists()
 
 
+def test_quiet_cleanup_defers_only_the_running_uninstaller(tmp_path, monkeypatch):
+    monkeypatch.setattr(installer, "_is_windows", lambda: True)
+    root = tmp_path / ".ForgeAI-uninstall-test"
+    root.mkdir()
+    running = root / installer.UNINSTALLER_NAME
+    running.write_bytes(b"locked")
+    other = root / installer.APP_EXE
+    other.write_bytes(b"locked app")
+    deferred = []
+    monkeypatch.setattr(installer, "_defer_uninstaller_cleanup", deferred.append)
+    env = {installer.RELOCATED_ENV: "1"}
+
+    def locked_remove(path, *, onexc):
+        onexc(os.unlink, running, PermissionError("running"))
+        onexc(os.rmdir, root, OSError("not empty"))
+
+    monkeypatch.setattr(installer.shutil, "rmtree", locked_remove)
+    with pytest.raises(PermissionError, match="running"):
+        installer._remove_staged_app(root, {})
+    with pytest.raises(OSError, match="not empty"):
+        installer._remove_staged_app(root, env)
+    assert deferred == []
+    other.unlink()
+    installer._remove_staged_app(root, env)
+    assert deferred == [root]
+
+
 def test_schedule_temp_cleanup(tmp_path, monkeypatch):
     monkeypatch.setattr(installer, "_is_windows", lambda: True)
     monkeypatch.setattr(installer.tempfile, "gettempdir", lambda: str(tmp_path))
@@ -1808,10 +1844,10 @@ def test_schedule_temp_cleanup(tmp_path, monkeypatch):
     installer._schedule_temp_cleanup(env)
     assert len(created) == 1
     args, kwargs = created[0]
-    assert args[0] == "cmd.exe"
-    assert args[1] == "/d"
-    assert args[2] == "/c"
-    assert args[3].startswith("ping -n 2")
+    assert Path(args[0]).name == "powershell.exe"
+    assert args[1:4] == ["-NoProfile", "-NonInteractive", "-Command"]
+    assert "[IO.Directory]::Delete($dir)" in args[4]
+    assert str(root) not in args[4]
     assert kwargs["creationflags"] >= 0
     assert kwargs["env"]["FORGEAI_CLEAN_DIR"] == str(root)
     created.clear()

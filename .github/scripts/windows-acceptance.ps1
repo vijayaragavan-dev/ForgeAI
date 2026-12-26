@@ -68,7 +68,13 @@ function Remove-Installation($expectedPath) {
     }
     Require ($p.ExitCode -eq 0) "registered uninstall exit $($p.ExitCode)"
     Require (!(Test-Path $root) -and !(Test-Path $link) -and !(Test-Path $key)) 'registration, shortcut and application removed'
-    Require (!(Get-ChildItem -LiteralPath (Split-Path $root) -Force -Filter '.ForgeAI-uninstall-*')) 'no application files left in staging'
+    # Windows holds the original executable until the waiting parent exits.
+    $deadline = [DateTime]::UtcNow.AddSeconds(15)
+    while (Get-ChildItem -LiteralPath (Split-Path $root) -Force -Filter '.ForgeAI-uninstall-*') {
+        if ([DateTime]::UtcNow -gt $deadline) { throw 'Staged app files left after uninstall' }
+        Start-Sleep -Milliseconds 200
+    }
+    Write-Host 'PASS: no application files left in staging'
     Require ((UserPath) -eq $expectedPath) 'other PATH entries preserved'
 }
 $env:PATH = $basePath
@@ -97,7 +103,7 @@ $project = New-Item -ItemType Directory -Path "$HOME\Demo café"
 Set-Content "$project\sample.py" 'answer = 4'
 $config = Join-Path $state 'config.toml'
 if (Test-Path $config) { throw 'Unexpected settings before migration' }
-Set-Content -LiteralPath $config -Value 'model = "qwen3:1.7b"' -Encoding ascii
+Set-Content -LiteralPath $config -Value @('model = "qwen3:1.7b"', 'color = false') -Encoding ascii
 Push-Location $project
 try {
     Require ((& $legacy --version) -eq '0.1.0') 'legacy version'
@@ -119,6 +125,28 @@ Invoke-Setup @('--silent','--no-launch') $false
 Require (!(Test-Path $root) -and (UserPath) -eq $withLegacy) 'conflict leaves old installation intact'
 Invoke-Setup @('--silent','--no-launch','--accept-existing-launcher')
 Check-Install
+foreach ($saved in $before) {
+    if ((Get-FileHash -LiteralPath $saved.Path).Hash -ne $saved.Hash) { throw 'Upgrade changed a preserved file' }
+}
+# Exercise the actual settings migration with a scripted decision on this VM.
+@'
+import tomllib
+from forgeai import config
+path = config.USER_CONFIG
+original = path.read_bytes()
+assert config.load(None).color is False
+try:
+    config.update_user_model(config.DEFAULT_MODEL, lambda _: False)
+except config.Blocked:
+    pass
+else:
+    raise RuntimeError("Refusal was ignored")
+assert path.read_bytes() == original
+config.update_user_model(config.DEFAULT_MODEL, lambda text: "schema_version = 1" in text)
+assert tomllib.loads(path.read_text("utf8")) == {"model": "qwen3:1.7b", "color": False, "schema_version": 1}
+'@ | uv run --locked python -
+Require ($LASTEXITCODE -eq 0) 'v0.1.0 configuration read, refusal and consented schema migration'
+$before = Get-FileHash -LiteralPath $preserve
 Remove-Installation $withLegacy
 foreach ($saved in $before) {
     if ((Get-FileHash -LiteralPath $saved.Path).Hash -ne $saved.Hash) { throw 'Preservation failure' }
