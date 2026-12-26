@@ -49,7 +49,7 @@ def test_offline_and_missing(monkeypatch):
 def test_stream(monkeypatch):
     client = Mock()
     factory = Mock(return_value=client)
-    monkeypatch.setattr(model.ollama, "Client", factory)
+    monkeypatch.setattr("ollama.Client", factory)
     local = model.LocalModel(Settings())
     local.capabilities = {"completion"}
     monkeypatch.setattr(local, "check", lambda: local.capabilities)
@@ -86,7 +86,7 @@ def test_split_stream_redaction():
 
 def test_timeout_and_incomplete_calls(monkeypatch):
     client = Mock()
-    monkeypatch.setattr(model.ollama, "Client", Mock(return_value=client))
+    monkeypatch.setattr("ollama.Client", Mock(return_value=client))
     local = model.LocalModel(Settings())
     monkeypatch.setattr(local, "check", lambda: {"completion"})
     client.chat.side_effect = TimeoutError("private payload")
@@ -116,7 +116,7 @@ def test_timeout_and_incomplete_calls(monkeypatch):
 
 def test_excessive_tool_calls_rejected(monkeypatch):
     client = Mock()
-    monkeypatch.setattr(model.ollama, "Client", Mock(return_value=client))
+    monkeypatch.setattr("ollama.Client", Mock(return_value=client))
     local = model.LocalModel(Settings())
     monkeypatch.setattr(local, "check", lambda: {"completion"})
     call = SimpleNamespace(function=SimpleNamespace(name="read_file", arguments={}))

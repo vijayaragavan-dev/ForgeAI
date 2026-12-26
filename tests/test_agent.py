@@ -1043,3 +1043,68 @@ def test_incomplete_retry_budget_bounded(fresh):
     assert agent.failures["incomplete"] == 2
     assert len(agent.model.messages) == 3
     assert ended == [True, True, True]
+
+
+def test_report_metrics_and_tool_lifecycle_notifications(fresh):
+    fresh.mode = "ask"
+    notes = []
+    fresh.notify = notes.append
+    agent = Agent(Fake(Incomplete("length"), "answer"), fresh, notify=notes.append)
+    result = agent.run("explain")
+    assert result.code == 0 and result.retries == 1
+    assert result.elapsed >= 0.0
+    assert any("generation limit" in note for note in notes)
+
+    fresh.mode = "ask"
+    notes.clear()
+    fake = Fake(request("list_files"), "answer")
+    result = Agent(fake, fresh, notify=notes.append).run("explain")
+    assert result.code == 0
+    assert "Pending: list_files" in notes
+    assert "Running: list_files" in notes
+    assert notes.index("Pending: list_files") < notes.index("Running: list_files")
+
+    fresh.mode = "ask"
+    notes.clear()
+
+    # Cancelling during the tool (after Pending, before Running) skips execution.
+    def cancel_after_pending(message):
+        notes.append(message)
+        fresh.cancelled = lambda: True
+
+    cancelled_agent = Agent(
+        Fake(request("list_files", id="cancel-1")),
+        fresh,
+        notify=cancel_after_pending,
+    )
+    result = cancelled_agent.run("explain")
+    assert result.code == 130 and result.state == "CANCELLED"
+    assert "Cancelled: list_files" in notes
+    assert "Running: list_files" not in notes
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "<think>private notes</think>\nanswer",
+        '{"name":"read_file",\n"arguments":{"path":"hidden.py"}}',
+        '<tool_call>{"name":"list_files"}</tool_call>',
+        '{"answer": 42}',
+    ],
+)
+def test_answer_protocol_is_never_rendered_or_replayed(fresh, content):
+    fresh.mode = "ask"
+
+    class Stream(Fake):
+        def chat(self, messages, *, emit, **kwargs):
+            for chunk in content:
+                emit(chunk)
+            return Reply(content)
+
+    output = []
+    report = Agent(Stream(), fresh, emit=output.append).run("explain")
+    if "42" in content:
+        assert report.code == 0 and "".join(output) == content
+    else:
+        assert report.state == "FAILED" and "protocol" in report.reason
+        assert not output and not report.results and not report.text

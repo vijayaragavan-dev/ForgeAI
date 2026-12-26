@@ -177,9 +177,11 @@ class Registry:
         mode="ask",
         approve=lambda action: False,
         cancelled=lambda: False,
+        notify=lambda message: None,
     ):
         self.repo, self.settings, self.store = repo, settings, store
         self.mode, self.approve, self.cancelled = mode, approve, cancelled
+        self.notify = notify
         self.plan = []
         self.seen = set()
         self.hashes = {}
@@ -222,9 +224,18 @@ class Registry:
         result = Result(call.id, call.name, "ok")
         if self.store:
             self.store.event("request", {"name": call.name}, call.id)
+        deferred = {
+            "write_file",
+            "edit_file",
+            "restore_checkpoint",
+            "run_command",
+            "run_tests",
+        }
         try:
             if self.cancelled():
                 raise KeyboardInterrupt
+            if call.name not in deferred:
+                self.notify(f"Running: {call.name}")
             self._perform(args, result)
         except Blocked as exc:
             result.status, result.output = "denied", str(exc)
@@ -260,20 +271,34 @@ class Registry:
         elif isinstance(a, (Write, Edit)):
             edit = isinstance(a, Edit)
             expected = a.expected or (self.hashes.get(a.path) if edit else None)
+
+            def confirm_write(action):
+                approved = self.confirm(action)
+                if approved:
+                    self.notify(f"Running: {r.name}")
+                return approved
+
             r.checkpoint = changes.change(
                 repo,
                 self.store,
                 a.path,
                 expected,
                 a.new if edit else a.content,
-                self.confirm,
+                confirm_write,
                 a.old if edit else None,
             )
             r.path = a.path
             self.hashes.pop(a.path, None)
             r.output = f"Changed {a.path}. Checkpoint {r.checkpoint}"
         elif isinstance(a, Restore):
-            r.path = changes.undo(repo, self.store, a.checkpoint, self.confirm)
+
+            def confirm_restore(action):
+                approved = self.confirm(action)
+                if approved:
+                    self.notify(f"Running: {r.name}")
+                return approved
+
+            r.path = changes.undo(repo, self.store, a.checkpoint, confirm_restore)
             r.output = f"Restored {r.path}"
         elif isinstance(a, Update):
             if a.step > len(self.plan):
@@ -304,6 +329,7 @@ class Registry:
                 raise Blocked("Command declined.")
             if (vector, directory, script_hash) != terminal.validate(repo, argv, a.cwd):
                 raise Blocked("Command changed.")
+            self.notify(f"Running: {r.name}")
             p = terminal.execute(vector, directory, timeout, self.cancelled)
             r.status, r.exit_code, r.output = p.status, p.exit_code, p.output
             if isinstance(a, Tests):

@@ -242,9 +242,14 @@ def test_interactive_build_approvals_and_undo(ui, repo, tmp_path, monkeypatch):
     assert result.exit_code == 0
     out = result.stdout
     assert out.count("--- ForgeAI approval request ---") == 3
-    assert 'Plan:\n["Create ok.py", "Verify"]' in out
+    assert "Action: Approve plan" in out
+    assert "Steps (exact approved order):" in out
+    assert "  1. Create ok.py" in out and "  2. Verify" in out
+    assert "Planned files: ok.py" in out
+    assert '["Create ok.py", "Verify"]' not in out
     assert "+answer = 4" in out
     assert "Observed passing tests: 1" in out
+    assert "tests passed: 1" in out and "exit 0" in out
     assert "COMPLETED" in out
     assert (repo.root / "ok.py").read_text(encoding="utf-8") == "answer = 4\n"
 
@@ -367,3 +372,213 @@ def test_interactive_oserror_and_history_error(ui, monkeypatch):
     assert (
         "Error: Local history is locked or invalid. Check local state." in result.stdout
     )
+
+
+def test_interactive_new_commands_plain(ui, monkeypatch):
+    monkeypatch.setattr(cli, "terminal", lambda: True)
+    lines = [
+        "/commands",
+        "/about",
+        "/doctor",
+        "/verbose",
+        "/status",
+        "/verbose off",
+        "/verbose maybe",
+        "/theme",
+        "/theme light",
+        "/theme bogus",
+        "/exit",
+    ]
+    result = ui.invoke(app, ["--no-color"], input="\n".join(lines) + "\n")
+    assert result.exit_code == 0
+    out = result.stdout
+    assert "Commands (details with /help):" in out
+    assert "/doctor" in out and "re-check Ollama" in out
+    assert "ForgeAI 0.1.0 | experimental preview | local-only" in out
+    assert "Source: https://github.com/vijayaragavan-dev/ForgeAI" in out
+    assert "ForgeAI doctor (interactive):" in out
+    assert "[OK] Local Ollama + model - ready" in out
+    assert "[OK] Model capabilities - tools" in out
+    assert "Verbose diagnostics on." in out
+    assert "Display: plain | verbose: on" in out
+    assert "Verbose diagnostics off." in out
+    assert "Usage: /verbose [on|off]" in out
+    assert "Theme: plain. Usage: /theme dark|light|plain." in out
+    assert "Error: Theme unchanged: plain mode is active" in out
+    assert "Error: Usage: /theme dark|light|plain (current: plain)." in out
+    assert "\x1b" not in out
+
+
+def test_interactive_model_picker_selects_and_keeps_on_cancel(ui, monkeypatch):
+    monkeypatch.setattr(cli, "terminal", lambda: True)
+    from forgeai import ui as ui_mod
+
+    choices = iter(["test:1", None])
+    calls = []
+
+    def picker(self, infos, current, **kwargs):
+        calls.append(([model.name for model in infos], current, kwargs))
+        return next(choices)
+
+    monkeypatch.setattr(ui_mod.TerminalUI, "pick_model", picker)
+    result = ui.invoke(
+        app,
+        ["--no-color"],
+        input="/model\n/status\n/model\n/status\n/exit\n",
+    )
+    assert result.exit_code == 0
+    assert calls[0][0] == ["test:1"] and calls[0][1] == config.DEFAULT_MODEL
+    assert calls[1][1] == "test:1"
+    out = result.stdout
+    assert "Session model: test:1 (tools)." in out
+    assert "Model: test:1" in out
+    assert out.count("Model: test:1") == 2
+    assert "Model: qwen3:1.7b" not in out
+
+
+def test_interactive_startup_errors_and_unavailable_runtime(ui, repo, monkeypatch):
+    monkeypatch.setattr(cli, "terminal", lambda: True)
+    (repo.root / ".forgeai.toml").write_text("bogus = 1\n", encoding="utf-8")
+    result = ui.invoke(app, ["--no-color"], input="")
+    assert result.exit_code == 2
+    assert "Error: Unknown or invalid option: check configuration keys" in result.stdout
+    assert "Next: Check .forgeai.toml" in result.stdout
+    assert "ask>" not in result.stdout
+
+    (repo.root / ".forgeai.toml").unlink()
+
+    def blocked(path):
+        raise config.Blocked("Choose an ordinary workspace directory.")
+
+    with monkeypatch.context() as isolated:
+        isolated.setattr(cli, "Workspace", blocked)
+        result = ui.invoke(app, ["--no-color"], input="")
+    assert result.exit_code == 4
+    assert "Error: Choose an ordinary workspace directory." in result.stdout
+    assert "Next:" in result.stdout
+    assert "ask>" not in result.stdout
+
+    monkeypatch.setattr(
+        LocalModel,
+        "check",
+        lambda self: (_ for _ in ()).throw(Unavailable("Start Ollama")),
+    )
+    result = ui.invoke(app, ["--no-color"], input="/status\n/exit\n")
+    assert result.exit_code == 0
+    assert "Runtime: unavailable - Start Ollama" in result.stdout
+    assert "Next: Start local Ollama" in result.stdout
+
+
+def test_perform_wires_ui_cancellation(ui, repo, monkeypatch):
+    import io
+
+    from forgeai.ui import TerminalUI
+
+    out = io.StringIO()
+    term = TerminalUI(plain=True, stdout=out, stdin=io.StringIO(), history=False)
+    seen = {}
+
+    def chat(
+        messages, tools=(), emit=lambda text: None, cancelled=lambda: False, schema=None
+    ):
+        seen["before"] = cancelled()
+        term.cancel()
+        seen["after"] = cancelled()
+        return Reply("late answer")
+
+    monkeypatch.setattr(LocalModel, "chat", staticmethod(chat))
+    _, report = cli.perform("explain", None, repo.root, "ask", ui=term, keep=True)
+    assert seen == {"before": False, "after": True}
+    assert report.state == "CANCELLED" and report.code == 130
+    assert term.cancelled() is True
+    text = out.getvalue()
+    assert "CANCELLED: Interrupted. Inspect recorded effects before resuming." in text
+    assert "No automatic retry was attempted." not in text
+    assert "Inspect files and recorded effects before resuming" in text
+
+
+def test_interactive_task_signal_cancellation_and_reset(ui, monkeypatch):
+    monkeypatch.setattr(cli, "terminal", lambda: True)
+    handlers = []
+    signal_calls = []
+
+    def fake_getsignal(signum):
+        return "previous-handler"
+
+    def fake_signal(signum, handler):
+        signal_calls.append(handler)
+        if callable(handler):
+            handlers.append(handler)
+
+    monkeypatch.setattr(cli.signal, "getsignal", fake_getsignal)
+    monkeypatch.setattr(cli.signal, "signal", fake_signal)
+    calls = []
+
+    def chat(
+        messages, tools=(), emit=lambda text: None, cancelled=lambda: False, schema=None
+    ):
+        calls.append(cancelled())
+        if len(calls) == 1:
+            handler = handlers[-1]
+            with pytest.raises(KeyboardInterrupt):
+                handler(cli.signal.SIGINT, None)
+            assert cancelled() is True
+            raise KeyboardInterrupt
+        assert cancelled() is False
+        emit("second reply")
+        return Reply("second reply")
+
+    monkeypatch.setattr(LocalModel, "chat", staticmethod(chat))
+    result = ui.invoke(app, ["--no-color"], input="/ask first\n/ask second\n/exit\n")
+    assert result.exit_code == 0
+    assert calls == [False, False]
+    assert len(handlers) == 2
+    assert signal_calls[-1] == "previous-handler"
+    assert "CANCELLED" in result.stdout and "COMPLETED" in result.stdout
+    assert "second reply" in result.stdout
+
+
+def test_toolbar_reuses_metadata_and_clear_drops_active_id(ui, monkeypatch):
+    from forgeai.ui import TerminalUI
+
+    checks = []
+
+    def check(self):
+        checks.append(self.settings.model)
+        return {"completion", "tools"}
+
+    commands = iter(
+        ["/about", "/plan", "/ask hello", "/status", "/clear", "/status", "/exit"]
+    )
+
+    def read(self, *args, **kwargs):
+        before = len(checks)
+        assert self._toolbar_text() == self._toolbar_text()
+        assert len(checks) == before
+        return next(commands)
+
+    monkeypatch.setattr(cli, "terminal", lambda: True)
+    monkeypatch.setattr(LocalModel, "check", check)
+    monkeypatch.setattr(TerminalUI, "read", read)
+    result = ui.invoke(app, ["--no-color"])
+    assert result.exit_code == 0
+    assert len(checks) == 4  # welcome, task, two explicit refreshes
+    before, after = result.stdout.split("Active context cleared.")
+    assert "Session:" in before and "Last task: elapsed" in before
+    assert "Session:" not in after and "Active prior context: none" in after
+
+
+def test_global_no_color_is_scoped_to_invocation(ui, monkeypatch):
+    from forgeai import ui as presentation
+
+    calls = []
+    real = presentation.TerminalUI
+
+    def record(*, plain=None):
+        calls.append(plain)
+        return real(plain=plain)
+
+    monkeypatch.setattr(presentation, "TerminalUI", record)
+    for options in (["--no-color"], []):
+        assert ui.invoke(app, [*options, "run", "explain"]).exit_code == 0
+    assert calls == [True, None]

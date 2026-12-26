@@ -138,12 +138,17 @@ class Store:
             (self.root,),
         ).fetchall()
 
-    def summary(self, sid):
+    def details(self, sid):
         row = self.db.execute(
-            "SELECT status FROM sessions WHERE id=? AND workspace=?", (sid, self.root)
+            "SELECT id,model,mode,status,updated_at FROM sessions WHERE id=? AND workspace=?",
+            (sid, self.root),
         ).fetchone()
         if not row:
             raise Blocked("Session not found in this workspace.")
+        return row
+
+    def summary(self, sid):
+        row = self.details(sid)
         lines = [row["status"] + "; no actions replayed."]
         if row["status"] == "UNKNOWN":
             lines.append(
@@ -181,7 +186,8 @@ class Store:
             )
 
     def start(self, model, mode):
-        self.sid = uuid4().hex
+        stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+        self.sid = f"{stamp}-{uuid4().hex[:8]}"
         with self.db:
             self.db.execute(
                 "INSERT INTO sessions VALUES(?,?,?,?,?,?,?)",

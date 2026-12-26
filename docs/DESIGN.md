@@ -22,6 +22,33 @@ An approved process has user privileges; this is not an OS or network sandbox.
 Reject ambiguous paths and stale changes. Stop on denial, cancellation, unknown
 execution outcome or exhausted budget. No implicit Git changes or publication.
 
+## Terminal contract
+
+- `cli.py` owns the command loop, mode and selected tag. Startup checks
+  local metadata once; repainting the composer only reads cached state.
+  `/status` and `/doctor` refresh it. The model adapter checks again at
+  inference time. A status indicator cannot grant access.
+- `ui.py` owns prompt editing, themes, sanitized Markdown, diff presentation
+  and text fallbacks. Use normal terminal scrollback and an input-time status
+  line. The live response is transient, refreshed on incoming text, and
+  committed once. Narrow or unsuitable terminals can skip live redraws.
+  Non-interactive bare invocation prints help.
+- A plan, each mutation, each command and each undo are distinct decisions.
+  An interactive plan draft may be replaced **before** approval. The accepted
+  steps, rather than inferred filenames in the display, define that plan.
+  Use the original proposal for execution. Never reconstruct instructions
+  from rendered text. Approval requires `yes` after the last diff page;
+  `1` opens a confirmation, Enter rejects. Auxiliary inputs have no recall.
+- `Agent` emits lifecycle events and measured usage; `Registry` reports
+  execution only after the relevant checks. A completed tool is not proof
+  that the task succeeded. Reported step status is separate from observed
+  command exits, test counts and checkpoints.
+- Ctrl+C sets a per-task cancellation event and interrupts the controller.
+  Restore the previous signal handler and clear transient rendering on exit.
+  Stop the active command where possible; never promise cancellation reverses
+  an earlier write. Session IDs are opaque to callers; new IDs have a UTC
+  timestamp and random suffix. A legacy ID still resolves in its own workspace.
+
 ## Threat review
 
 - Repository files, instructions, model text, tool requests, summaries and

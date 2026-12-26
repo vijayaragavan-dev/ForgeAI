@@ -1,10 +1,12 @@
 """Terminal entry point."""
 
 import json
-import os
+import signal
 import sqlite3
 import sys
-from contextlib import closing
+import threading
+from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from importlib.metadata import version
 from pathlib import Path
 
@@ -19,6 +21,7 @@ from .terminal import git
 from .tools import Registry
 from .workspace import Workspace
 
+_no_color = ContextVar("no_color", default=False)
 app = typer.Typer(
     add_completion=False, pretty_exceptions_enable=False, rich_markup_mode=None
 )
@@ -34,9 +37,12 @@ def root(
     if show_version:
         typer.echo(version("forgeai"))
         raise typer.Exit()
+    if no_color:
+        token = _no_color.set(True)
+        ctx.call_on_close(lambda: _no_color.reset(token))
     if ctx.invoked_subcommand is None:
         if terminal():
-            interactive(no_color or "NO_COLOR" in os.environ)
+            interactive(True if no_color else None)
         else:
             typer.echo(ctx.get_help())
 
@@ -154,13 +160,7 @@ def terminal():
 def make_ui(plain=None):
     from .ui import TerminalUI
 
-    if plain is None:
-        plain = (
-            not sys.stdout.isatty()
-            or "NO_COLOR" in os.environ
-            or os.environ.get("TERM") == "dumb"
-        )
-    return TerminalUI(plain=plain)
+    return TerminalUI(plain=True if _no_color.get() else plain)
 
 
 def approve(action):
@@ -181,7 +181,9 @@ def run(
     perform(task, model, workspace, mode)
 
 
-def perform(task, model, workspace, mode, prior="", *, ui=None, keep=False):
+def perform(
+    task, model, workspace, mode, prior="", *, ui=None, keep=False, cancelled=None
+):
     if mode not in ("ask", "plan", "build"):
         raise Failure("Choose ask, plan or build.", 2)
     if mode == "build" and not terminal():
@@ -189,18 +191,24 @@ def perform(task, model, workspace, mode, prior="", *, ui=None, keep=False):
     repo = Workspace(workspace)
     settings = load(repo.root, model=model)
     if ui is None:
-        ui = make_ui(
-            plain=not settings.color
-            or not sys.stdout.isatty()
-            or "NO_COLOR" in os.environ
-            or os.environ.get("TERM") == "dumb"
-        )
+        ui = make_ui(None if settings.color else True)
+    if cancelled is None:
+        cancelled = getattr(ui, "cancelled", lambda: False)
     with closing(Store(repo.root)) as store:
         store.prepare(repo, settings.retention_days)
         sid = store.start(settings.model, mode)
         ui.session_header(sid, mode, settings.model)
         ui.begin_task()
-        registry = Registry(repo, settings, store, mode, ui.approve)
+        ui.user(task, mode)
+        registry = Registry(
+            repo,
+            settings,
+            store,
+            mode,
+            ui.approve,
+            cancelled=cancelled,
+            notify=ui.notify,
+        )
         agent = Agent(
             LocalModel(settings),
             registry,
@@ -209,9 +217,12 @@ def perform(task, model, workspace, mode, prior="", *, ui=None, keep=False):
             ui.edit_plan,
             end_stream=ui.end_stream,
             on_state=ui.state,
+            on_result=lambda result: ui.tool_event("done", result.name, result),
         )
-        report = agent.run(task, prior)
-        ui.end_stream()
+        try:
+            report = agent.run(task, prior)
+        finally:
+            ui.end_stream()
         ui.evidence(report)
         if keep:
             return sid, report
@@ -236,61 +247,131 @@ def undo(checkpoint_id: str):
     typer.echo("Restored " + clean(name))
 
 
-def interactive(plain=False):
+@contextmanager
+def _cancel_on_sigint(ui):
+    """Set the UI cancellation event before interrupting a running task."""
+    installed = False
+    previous = None
+    if threading.current_thread() is threading.main_thread():
+        try:
+            previous = signal.getsignal(signal.SIGINT)
+
+            def handler(signum, frame):
+                ui.cancel()
+                raise KeyboardInterrupt
+
+            signal.signal(signal.SIGINT, handler)
+            installed = True
+        except (AttributeError, OSError, ValueError):
+            installed = False
+    try:
+        yield
+    finally:
+        if installed:
+            try:
+                signal.signal(signal.SIGINT, previous)
+            except (OSError, ValueError):
+                pass
+
+
+def interactive(plain=None):
     from .ui import StatusInfo, TerminalUI
 
-    repo = Workspace(Path.cwd())
-    cfg = load(repo.root)
-    no_color = (
-        plain
-        or not cfg.color
-        or not sys.stdout.isatty()
-        or "NO_COLOR" in os.environ
-        or os.environ.get("TERM") == "dumb"
-    )
-    ui = TerminalUI(plain=no_color)
+    try:
+        repo = Workspace(Path.cwd())
+        cfg = load(repo.root)
+    except Failure as exc:
+        TerminalUI(plain=plain, history=False).error(str(exc))
+        raise typer.Exit(exc.code) from None
+    except OSError:
+        TerminalUI(plain=plain, history=False).error(
+            "Check workspace permissions and configuration paths.",
+            hint="Choose a readable ordinary workspace directory, then retry.",
+        )
+        raise typer.Exit(2) from None
+    ui = TerminalUI(plain=True if (plain or not cfg.color) else None)
     mode = "ask"
     prior = ""
     prior_session = None
+    app_version = version("forgeai")
+    runtime_cache = {"state": None, "caps": (), "detail": ""}
 
-    def runtime():
+    def refresh_runtime():
         try:
             caps = LocalModel(cfg).check()
-            return "ready", tuple(sorted(caps)), ""
+            runtime_cache.update(state="ready", caps=tuple(sorted(caps)), detail="")
         except Failure as exc:
-            return "unavailable", (), str(exc)
+            runtime_cache.update(state="unavailable", caps=(), detail=str(exc))
+        return runtime_cache
 
     def status_info():
-        state, caps, detail = runtime()
+        if runtime_cache["state"] is None:
+            refresh_runtime()
         return StatusInfo(
-            version=version("forgeai"),
+            version=app_version,
             workspace=str(repo.root),
             mode=mode,
             model=cfg.model,
-            runtime=state,
-            capabilities=caps,
-            detail=detail,
+            runtime=runtime_cache["state"],
+            capabilities=runtime_cache["caps"],
+            detail=runtime_cache["detail"],
             prior=bool(prior),
+            session=prior_session or "",
+            context=cfg.context,
+            theme="plain" if ui.plain else ui.theme,
+            verbose=ui.verbose,
+            last_task=ui.last_metrics,
         )
 
     def show_status(welcome=False):
+        refresh_runtime()
         info = status_info()
         if welcome:
             ui.welcome(info)
         else:
             ui.status(info)
 
+    def show_doctor():
+        refresh_runtime()
+        ui.doctor(status_info())
+
+    def select_model(name):
+        nonlocal cfg
+        try:
+            candidate = load(repo.root, model=name)
+            caps = LocalModel(candidate).check()
+        except Failure as exc:
+            ui.error(str(exc))
+            return False
+        cfg = candidate
+        runtime_cache.update(state="ready", caps=tuple(sorted(caps)), detail="")
+        note = (
+            ""
+            if "tools" in caps
+            else " Chat-only: Build needs tools. Ask and Plan still work."
+        )
+        ui.success(
+            f"Session model: {cfg.model} "
+            f"({', '.join(sorted(caps)) or 'no capabilities'}).{note}"
+        )
+        return True
+
     def execute(task, task_mode, context, model_name=None):
         nonlocal prior, prior_session
-        sid, _ = perform(
-            task,
-            model_name,
-            repo.root,
-            task_mode,
-            context,
-            ui=ui,
-            keep=True,
-        )
+        try:
+            with _cancel_on_sigint(ui):
+                sid, _ = perform(
+                    task,
+                    model_name,
+                    repo.root,
+                    task_mode,
+                    context,
+                    ui=ui,
+                    keep=True,
+                    cancelled=ui.cancelled,
+                )
+        finally:
+            ui.reset_cancel()
         prior_session = sid
         try:
             with closing(Store(repo.root)) as store:
@@ -298,6 +379,7 @@ def interactive(plain=False):
         except (Failure, OSError, sqlite3.Error):
             prior = ""
 
+    ui.set_status_provider(status_info)
     show_status(welcome=True)
     while True:
         try:
@@ -311,25 +393,63 @@ def interactive(plain=False):
                 arg = arg.strip()
                 if command in ("exit", "quit"):
                     ui.end_stream()
+                    ui.reset_cancel()
                     return
                 if command in ("ask", "plan", "build"):
                     mode = command
+                    ui.mode_banner(mode)
                     if not arg:
-                        ui.info(f"Mode set to {mode}.")
                         continue
                     line = arg
                 elif command == "help":
                     ui.help()
                     continue
+                elif command == "commands":
+                    ui.commands()
+                    continue
                 elif command == "clear":
                     prior = ""
                     prior_session = None
                     ui.info(
-                        "Active context cleared; local session history was not changed."
+                        "Active context cleared. Terminal scrollback and local "
+                        "session history were kept; use /sessions, /resume ID or "
+                        "/forget ID."
                     )
                     continue
                 elif command == "status":
                     show_status()
+                    continue
+                elif command == "doctor":
+                    show_doctor()
+                    continue
+                elif command == "about":
+                    ui.about(status_info())
+                    continue
+                elif command == "theme":
+                    if not arg:
+                        active = "plain" if ui.plain else ui.theme
+                        ui.info(
+                            f"Theme: {active}. Usage: /theme dark|light|plain. "
+                            "NO_COLOR, reduced color, TERM=dumb and non-TTY stay plain."
+                        )
+                        continue
+                    ok, message = ui.set_theme(arg)
+                    if ok:
+                        ui.success(message)
+                    else:
+                        ui.error(message)
+                    continue
+                elif command == "verbose":
+                    if not arg:
+                        ui.set_verbose(not ui.verbose)
+                    elif arg.lower() in ("on", "off"):
+                        ui.set_verbose(arg.lower() == "on")
+                    else:
+                        ui.info("Usage: /verbose [on|off]")
+                        continue
+                    ui.info(
+                        "Verbose diagnostics " + ("on" if ui.verbose else "off") + "."
+                    )
                     continue
                 elif command == "model":
                     if not arg:
@@ -337,21 +457,12 @@ def interactive(plain=False):
                             infos = LocalModel.catalog()
                         except Failure as exc:
                             ui.error(str(exc))
-                        else:
-                            ui.models(infos, cfg.model)
+                            continue
+                        choice = ui.pick_model(infos, cfg.model)
+                        if choice:
+                            select_model(choice)
                         continue
-                    try:
-                        candidate = load(repo.root, model=arg)
-                        caps = LocalModel(candidate).check()
-                    except Failure as exc:
-                        ui.error(str(exc))
-                        continue
-                    cfg = candidate
-                    note = "" if "tools" in caps else " Chat-only: Build needs tools."
-                    ui.success(
-                        f"Session model: {cfg.model} "
-                        f"({', '.join(sorted(caps)) or 'no capabilities'}).{note}"
-                    )
+                    select_model(arg)
                     continue
                 elif command == "diff":
                     result = git(repo, True)
@@ -369,7 +480,7 @@ def interactive(plain=False):
                     with closing(Store(repo.root)) as store:
                         store.prepare(repo, load(repo.root).retention_days)
                         rows = store.sessions()
-                    ui.sessions(rows)
+                    ui.sessions(rows, workspace=str(repo.root))
                     continue
                 elif command == "resume":
                     sid_arg, _, task = arg.partition(" ")
@@ -379,14 +490,22 @@ def interactive(plain=False):
                         continue
                     with closing(Store(repo.root)) as store:
                         store.prepare(repo, load(repo.root).retention_days)
+                        details = store.details(sid_arg)
                         summary = store.summary(sid_arg)
-                    ui.session_summary(sid_arg, summary)
+                    ui.session_summary(
+                        sid_arg,
+                        summary,
+                        mode=details["mode"] or "",
+                        model=details["model"] or "",
+                        status=details["status"] or "",
+                        workspace=str(repo.root),
+                    )
+                    mode = "ask"
                     if task:
-                        execute(task, "ask", summary[:1800], cfg.model)
+                        execute(task, mode, summary[:1800], cfg.model)
                     else:
                         prior = summary[:1800]
                         prior_session = sid_arg
-                        mode = "ask"
                         ui.info(
                             f"Loaded read-only context from session {sid_arg}; "
                             "next task runs in ask mode."
@@ -409,9 +528,11 @@ def interactive(plain=False):
             execute(line, mode, prior, cfg.model)
         except EOFError:
             ui.end_stream()
+            ui.reset_cancel()
             return
         except KeyboardInterrupt:
-            ui.end_stream()
+            ui.end_stream(cancelled=True)
+            ui.reset_cancel()
             ui.info("Cancelled.")
         except typer.Exit:
             ui.end_stream()
@@ -429,21 +550,33 @@ def interactive(plain=False):
 @app.command()
 def sessions():
     """List up to 100 local sessions in this workspace."""
+    from .ui import TerminalUI
+
     repo = Workspace(Path.cwd())
     with closing(Store(repo.root)) as store:
         store.prepare(repo, load(repo.root).retention_days)
-        for row in store.sessions():
-            typer.echo(clean(" ".join(map(str, row))))
+        rows = store.sessions()
+    TerminalUI(plain=True, history=False).sessions(rows, workspace=str(repo.root))
 
 
 @app.command()
 def resume(session_id: str, task: str | None = None):
     """Review a session and optionally continue as a new read-only Ask task."""
+    from .ui import TerminalUI
+
     repo = Workspace(Path.cwd())
     with closing(Store(repo.root)) as store:
         store.prepare(repo, load(repo.root).retention_days)
+        details = store.details(session_id)
         prior = store.summary(session_id)
-    typer.echo(prior)
+    TerminalUI(plain=True, history=False).session_summary(
+        session_id,
+        prior,
+        mode=details["mode"] or "",
+        model=details["model"] or "",
+        status=details["status"] or "",
+        workspace=str(repo.root),
+    )
     if task is None and terminal():
         task = input("Continue in Ask (Enter to finish): ")
     if task:

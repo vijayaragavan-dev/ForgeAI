@@ -3,17 +3,52 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current:** Phase 15 interactive terminal, Phase 16 independent evaluation
-and the Phase 17 Build acceptance-defect fix are complete locally. Hosted CI
-passed on all three operating systems for source revision `5664c28` (run
-`51888395580`), including a macOS rerun after a hosted-runner capacity
-cancellation; public release operations remain pending explicit owner
-authorization. Original code is MIT licensed, the verified source is published
-to the official public repository
-`https://github.com/vijayaragavan-dev/ForgeAI` on `main` (initial publication
-`2eadf8a`, platform-aware release verification `46ac677`, Phase 15/16 fix
-`04a9a51`, acceptance-fix revision `5664c28` followed by documentation), and
-there is no tag, GitHub release or PyPI package.
+**Current · 2026-12-26:** Phase 18 terminal implementation and Windows
+acceptance checks are complete. Phase 19 prepares **ForgeAI v0.1.0 —
+Experimental Preview**. Source: [official repository](https://github.com/vijayaragavan-dev/ForgeAI),
+branch `main`. MIT covers original code. Public release operations require
+explicit owner authorization.
+
+## Phase 18 · terminal experience
+
+- Baseline `baa66d5` passed hosted CI on three systems (run `51890748472`).
+  Kept Python 3.12, Rich, prompt-toolkit, per-user SQLite and the loopback
+  adapter. No new dependencies, model changes or downloads. See the
+  [terminal contract](DESIGN.md#terminal-contract).
+- Added branding, responsive composer, themes, numbered model picker, richer
+  Markdown, plan replacement, paged exact diffs, bounded tool views, session
+  metadata, shortcuts, diagnostics and measured results. During the console
+  walkthrough we found and corrected clipped status text, unnumbered choices
+  and a raw model call rendered as an answer. Protocol-shaped output is
+  rejected before dispatch. Approval history is disabled; a number alone
+  cannot approve.
+- Local Windows 11 x64 / Python 3.12.16: locked sync, lock check, explicit
+  project-environment dependency check (32 compatible), Ruff lint and format,
+  **222 passed / 92.16% package coverage** (80% gate), scripted 7/7 and
+  11/11 (90/90 assertions), build, archive checks, isolated launch, non-TTY
+  denial and live readiness passed. Ollama 0.40.19 reported cloud disabled.
+  [Matched measurements](BENCHMARKS.md) include first plain prompt
+  984 → 696 ms, Rich 80-column diff 3.78 → 8.25 ms.
+- Genuine Windows console with synthetic Git workspaces and installed
+  `qwen3:1.7b`: fresh starts at 40/60/80/100/120 columns, Tab completion,
+  Ctrl+J, model selection and invalid selection, plain theme, Ask Markdown,
+  Plan, Build replacement and separate plan/write/test approvals, observed
+  unittest exit 0 (one test), Git diff, rejected then approved undo, sessions,
+  read-only resume, clear, confirmed forget, Enter rejection with file absent,
+  /exit, /quit and Ctrl+D. Covered bracketed paste, long input, navigation,
+  history and fallback paths offline. One forced mid-session console-buffer
+  resize left old text visible; fresh launches at those widths were readable.
+- Ctrl+C cancelled input. The first test host inherited ignored Ctrl+C;
+  after fixing the external host, Windows console control events interrupted
+  live streaming and a real approved Python process. The latter used a
+  controlled model reply and a reviewed disposable script. Its start marker
+  existed, its completion marker did not, and the prompt recovered. This
+  does not establish cleanup of every descendant on every OS.
+- Live quality remains variable: an incorrect proposed filename, a blocked
+  directory request and an incomplete example appeared alongside a successful
+  bounded Build. Earlier model results remain historical evidence.
+
+## Earlier milestones
 
 Local Windows 11 x64 / Python 3.12.16 / Ollama 0.40.19 gates on the fix
 revision `5664c28` passed: `uv sync --locked`, `uv lock --check`,
@@ -205,27 +240,14 @@ rebuild follow `5664c28`.
 
 ## Open decisions and limits
 
-- Official repository: `https://github.com/vijayaragavan-dev/ForgeAI`
-  (`vijayaragavan-dev/ForgeAI`, `main`). Source is published and hosted CI
-  passed for `5664c28` (run `51888395580`), including a macOS rerun after a
-  hosted-runner capacity cancellation; earlier `04a9a51` passed in run
-  `51865744964`. The documentation-only record follow-up runs the same workflow.
-  No tags, GitHub release or PyPI package exists. Push was authorized, but
-  release tags, GitHub releases, PyPI trusted publishing and public
-  announcements still require explicit owner authorization.
+- Normal source pushes are authorized. Tag creation, prereleases, PyPI
+  publishing and announcements require new authorization.
 - License: MIT applied to original code; `LICENSE` is present and package
   metadata/archives were verified. Third-party package notices remain in
   [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
-- Live inference is verified only on Windows 11 x64. Hosted CI passed offline
-  checks, builds, release validation and isolated tool installation on Windows,
-  Ubuntu and macOS for `5664c28` (run `51888395580`); Linux/macOS live inference
-  and real-host Ollama setup are still unverified. Private local
-  planning/inventory files are ignored and excluded from distribution.
-- Interactive unit tests cover partial-stream recovery, cancellation and
-  non-TTY fallback, and the Windows Terminal smoke test exercised the prompt
-  and command flows. Interrupting an in-flight live model stream or a running
-  shell tool with a keystroke was not conclusively verified live; use bounded
-  prompts/commands and review long runs manually.
+- Interactive and live inference verification covers Windows 11 x64 only.
+  Linux and macOS are offline CI targets. Planning files, inventories, paths
+  and local history are excluded from distribution.
 - Phase 16 live evidence is a small fixture-informed sample: `qwen3:1.7b`
   passed 7/11 independent cases and `qwen2.5-coder:3b` passed 2/11 records with
   zero native tool calls. Phase 17 final-code live sampling passed the exact

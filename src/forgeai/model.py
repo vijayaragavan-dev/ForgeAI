@@ -10,8 +10,6 @@ from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from uuid import uuid4
 
-import ollama
-
 from .config import DEFAULT_MODEL, HOST, Blocked, Failure, Settings
 
 
@@ -201,6 +199,9 @@ class LocalModel:
         cancelled=lambda: False,
         schema=None,
     ):
+        # Metadata checks and the welcome screen need only the local HTTP adapter.
+        import ollama
+
         cfg = self.settings
         # A command or a long approval pause may have changed the local service.
         self.check()

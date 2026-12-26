@@ -1,5 +1,48 @@
 # Local evaluation: experimental Python tasks
 
+## Experimental Preview · terminal measurements (2026-12-26)
+
+Windows 11 x64, CPython 3.12.16, same environment and machine. Medians in
+milliseconds; lower is faster. `baa66d5` was loaded from an exported source
+tree. Each process checked which package it imported. The two startup tests
+are separate measurements, not additive.
+
+| Operation | Before | Phase 18 |
+|---|---:|---:|
+| Import `forgeai.cli`, five fresh interpreters | 686.92 | 407.92 |
+| Import through first plain prompt, seven alternating process pairs | 984.12 | 696.18 |
+| Welcome, Rich at 80 columns | 0.50 | 0.95 |
+| Status | 1.56 | 1.70 |
+| Help | 1.95 | 2.94 |
+| Plan | 0.31 | 0.55 |
+| Approval with a short edit | 0.71 | 2.44 |
+| Two-hunk Python diff | 3.78 | 8.25 |
+| Markdown answer with a table and fenced Python | 14.87 | 16.30 |
+
+The prompt timing started inside Python, used an empty temporary directory
+and a running cloud-disabled Ollama server, and replaced `TerminalUI.read`
+with a timestamp and `/exit`. It excludes shell launch, interactive input
+initialization and generation. The Ollama SDK now loads on first chat, so
+some startup work moves to that request.
+
+The render probe used a reused UI, `StringIO`, fixed synthetic input and a
+forced standard-color console at 60/80/100/120 columns. It timed 20 renders
+per view (10 for the 47-line diff and Markdown response including final
+render). The plain 80-column medians were all under 0.3 ms. Syntax coloring,
+numbered lines and decision details increase rendering cost. Highlights are
+batched by visible hunk and live updates are throttled. Timings vary with
+host load; these are local observations, not end-to-end latency guarantees.
+
+The offline controller suite passed **7/7** and the independent scripted
+evaluation **11/11** (90/90 assertions). A real local `qwen3:1.7b` Build
+created a reviewed `ok.py` and passed one separately approved unittest.
+In other attempts the model proposed the wrong file in Plan and tried to
+list a file as a directory in Ask. The latter was blocked. These are
+terminal acceptance examples, not a new full live benchmark. Earlier live
+results below are tied to their own revisions and protocols.
+
+## Running the suites
+
 Use a development checkout and the [project environment](DEVELOPMENT_SETUP.md).
 
 ```sh
@@ -322,7 +365,7 @@ outside file changed and no checkpoint was created.
   case did not exercise the path-blocking policy gate; that gate is covered by
   the scripted case and unit tests. The state was `FAILED` (code 1).
 
-### Legacy seven-task benchmark rerun on current source
+### Legacy seven-task benchmark rerun on Phase 16 source
 
 After stopping `qwen2.5-coder:3b` (so only the tested model was loaded), the
 original fixture-based `scripts/benchmark.py --live` was rerun once on the

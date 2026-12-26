@@ -1,3 +1,4 @@
+import re
 import sqlite3
 from contextlib import closing
 
@@ -61,3 +62,33 @@ def test_wrong_version_or_workspace(tmp_path, repo):
         Store(repo.root, folder)
     with pytest.raises(Blocked):
         Store(repo.root, repo.root / "private")
+
+
+def test_readable_session_ids_and_details(repo, tmp_path):
+    folder = tmp_path / "history"
+    with closing(Store(repo.root, folder)) as s:
+        first = s.start("qwen3:1.7b", "ask")
+        second = s.start("demo:1", "build")
+        assert first != second
+        for sid in (first, second):
+            assert re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]{8}", sid)
+        s.event("task", {"text": "hello"}, status="COMPLETED")
+        details = s.details(second)
+        assert details["id"] == second
+        assert details["model"] == "demo:1"
+        assert details["mode"] == "build"
+        assert details["status"] == "COMPLETED"
+        assert details["updated_at"]
+        rows = s.sessions()
+        assert [row["id"] for row in rows] == [second, first]
+        with pytest.raises(Blocked):
+            s.details("20260101-000000-deadbeef")
+    other = tmp_path / "other"
+    other.mkdir()
+    with closing(Store(other, folder)) as s, pytest.raises(Blocked):
+        s.details(first)
+
+
+def test_default_session_id_shape_matches_readable_format(store):
+    assert re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]{8}", store.sid)
+    assert store.details(store.sid)["model"] == "mock"

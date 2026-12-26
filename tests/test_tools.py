@@ -64,6 +64,51 @@ def test_schema_constraints_present():
     assert data["update_plan"]["properties"]["step"]["maximum"] == 8
 
 
+def test_notifications_and_cancel_during_approval(reg, repo):
+    notes = []
+    approvals = []
+    reg.notify = notes.append
+    reg.approve = lambda text: approvals.append(text) or False
+
+    result = reg.dispatch(request("list_files"))
+    assert result.status == "ok"
+    assert notes == ["Running: list_files"]
+    assert approvals == []
+
+    notes.clear()
+    result = reg.dispatch(request("write_file", "2", path="new.txt", content="hello"))
+    assert result.status == "denied" and not (repo.root / "new.txt").exists()
+    assert notes == []
+    assert (
+        len(approvals) == 1 and "new.txt" in approvals[0] and "+hello" in approvals[0]
+    )
+
+    notes.clear()
+    reg.approve = lambda text: True
+    result = reg.dispatch(request("write_file", "3", path="new.txt", content="hello"))
+    assert result.status == "ok"
+    assert notes == ["Running: write_file"]
+
+
+@pytest.mark.parametrize("when", ["before", "during"])
+def test_cancel_prevents_approved_action(reg, repo, when):
+    notes = []
+    reg.notify = notes.append
+    if when == "before":
+        reg.cancelled = lambda: True
+    else:
+
+        def cancel_after_approval(text):
+            reg.cancelled = lambda: True
+            return True
+
+        reg.approve = cancel_after_approval
+    with pytest.raises(KeyboardInterrupt):
+        reg.dispatch(request("write_file", path="cancelled.txt", content="x"))
+    assert not (repo.root / "cancelled.txt").exists()
+    assert "Running: write_file" not in notes
+
+
 def test_atomic_edit(reg):
     f = reg.repo.root / "a.py"
     f.write_bytes(b"\xef\xbb\xbfhi\r\nthere\r\n")

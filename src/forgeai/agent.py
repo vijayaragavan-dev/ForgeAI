@@ -3,6 +3,7 @@
 import ast
 import json
 import re
+import time
 from collections import Counter
 from dataclasses import dataclass, field
 from uuid import uuid4
@@ -253,6 +254,8 @@ class Outcome:
     results: list[Result] = field(default_factory=list)
     usage: list[dict] = field(default_factory=list)
     text: str = ""
+    elapsed: float = 0.0
+    retries: int = 0
 
     def evidence(self):
         lines = [
@@ -274,6 +277,50 @@ class Outcome:
         return "\n".join(lines)
 
 
+class _AnswerStream(SafeStream):
+    """Keep protocol-shaped prose out of the terminal and session answers.
+
+    SafeStream hands us whole lines, even for split tags. Defer a potential
+    JSON response until its shape is known; ordinary Markdown stays live.
+    """
+
+    def __init__(self, emit):
+        super().__init__(emit)
+        self.deferred = []
+        self.hidden = False
+
+    def line(self, value, end):
+        if self.hidden:
+            return
+        if re.search(
+            r"<(?:think|thinking|tool_call|tool_calls|analysis)\b", value, re.IGNORECASE
+        ):
+            self.hidden = True
+            return
+        if self.deferred or value.lstrip().startswith(("{", "[{")):
+            self.deferred.append((value, end))
+            return
+        super().line(value, end)
+
+    def finish(self):
+        if self.pending:
+            self.line(self.pending, "")
+            self.pending = ""
+        if self.deferred and not self.hidden:
+            text = "".join(value + end for value, end in self.deferred)
+            self.hidden = bool(
+                re.search(r'"tool_calls?"\s*:', text)
+                or (
+                    re.search(r'"name"\s*:', text)
+                    and re.search(r'"(?:args|arguments)"\s*:', text)
+                )
+            )
+            if not self.hidden:
+                for value, end in self.deferred:
+                    super().line(value, end)
+        self.deferred.clear()
+
+
 class Agent:
     def __init__(
         self,
@@ -284,6 +331,7 @@ class Agent:
         edit_plan=lambda steps: steps,
         end_stream=lambda cancelled=False: None,
         on_state=lambda state, reason="": None,
+        on_result=None,
     ):
         self.model = model
         self.tools = registry
@@ -294,12 +342,15 @@ class Agent:
         self.edit_plan = edit_plan
         self.end_stream = end_stream
         self.on_state = on_state
+        self.on_result = on_result
         self.report = Outcome()
         self.turns = []
         self.failures = Counter()
         self.repeats = Counter()
+        self.started = time.monotonic()
 
     def transition(self, state, reason="", code=0):
+        self.report.elapsed = round(max(0.0, time.monotonic() - self.started), 3)
         self.report.state = state
         self.report.reason = reason
         self.report.code = code
@@ -331,7 +382,7 @@ class Agent:
                 current,
                 "Earlier observations: " + history if history else "",
             )
-            stream = SafeStream(self.emit)
+            stream = _AnswerStream(self.emit)
             try:
                 response = self.model.chat(
                     messages,
@@ -347,6 +398,7 @@ class Agent:
                     raise
                 attempt += 1
                 self.failures["incomplete"] += 1
+                self.report.retries += 1
                 self.notify(
                     "Model output hit the generation limit; retrying with a compact "
                     "single action."
@@ -371,9 +423,15 @@ class Agent:
             )
             if self.tools.cancelled():
                 raise KeyboardInterrupt
+            if stream.hidden:
+                raise Failure(
+                    "Unexpected model protocol in the answer. No calls from this "
+                    "response were used. Retry with a shorter request."
+                )
             return response
 
     def run(self, task, prior=""):
+        self.started = time.monotonic()
         try:
             if not task.strip() or clean(task) != task:
                 raise Blocked("Remove credentials or control characters from the task.")
@@ -403,6 +461,7 @@ class Agent:
                 while not response.text.strip() and attempts < self.cfg.retries:
                     attempts += 1
                     self.failures["empty"] += 1
+                    self.report.retries += 1
                     self.notify("Empty model response. Retrying the plan request.")
                     response = self.request(
                         plan_prompt
@@ -625,8 +684,11 @@ class Agent:
             ):
                 # No calls were returned; no side effect can be replayed here.
                 self.failures["empty"] += 1
+                self.report.retries += 1
                 self.notify(
-                    "Empty model response. Retrying with the same bounded request."
+                    "Missing tool call. Retrying the bounded request."
+                    if reply.text.strip()
+                    else "Empty model response. Retrying with the same bounded request."
                 )
                 suffix = (
                     " The previous response was empty. Return the native tool call now; do not return blank text."
@@ -687,6 +749,7 @@ class Agent:
                             ) from None
                         invalid_attempts += 1
                         self.failures["invalid"] += 1
+                        self.report.retries += 1
                         self.notify(
                             "Model returned invalid tool arguments; retrying with "
                             "required field guidance."
@@ -807,12 +870,19 @@ class Agent:
             self.repeats[signature] += 1
             if self.repeats[signature] > self.cfg.retries + 1:
                 raise Failure("Repeated action without progress.")
-            self.notify(f"Requested: {call.name}")
+            self.notify(f"Pending: {call.name}")
             if call.name in BUILD and call.name != "update_plan":
                 self.transition("AWAITING_APPROVAL")
-            r = self.tools.dispatch(call.model_dump())
+            try:
+                r = self.tools.dispatch(call.model_dump())
+            except (KeyboardInterrupt, EOFError):
+                self.notify(f"Cancelled: {call.name}")
+                raise
             self.report.results.append(r)
-            self.notify(f"{r.name}: {r.status}\n{r.output}")
+            if self.on_result is not None:
+                self.on_result(r)
+            else:
+                self.notify(f"{r.name}: {r.status}\n{r.output}")
             if r.status == "denied":
                 raise Blocked(r.output)
             if r.status == "timeout":
