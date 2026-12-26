@@ -11,8 +11,10 @@ live-verified platform. Original code is MIT licensed; the verified source is
 published on GitHub at `vijayaragavan-dev/ForgeAI` with no release tag, GitHub
 release or PyPI package. Hosted CI passed offline checks, builds, exact release
 verification and isolated tool-install smoke tests (including forced
-reinstall/upgrade) on Windows, Ubuntu and macOS for source revision `04a9a51`
-(run `51865744964`); Phase 15/16 changes and validation are recorded below.
+reinstall/upgrade) on Windows, Ubuntu and macOS for source revision `5664c28`
+(run `51888395580`); Phase 15/16 changes and the Phase 17 acceptance-defect fix
+are recorded below. The first macOS job in that run was cancelled before
+acquiring a runner due to hosted capacity constraints and passed on rerun.
 Live inference on Linux/macOS is not verified.
 
 ### Added
@@ -102,6 +104,19 @@ Live inference on Linux/macOS is not verified.
   the function instead of importing the existing module. Legacy
   `scripts/benchmark.py --live` scored 6/7 (193.09 s; 8 test passes; 8/8 valid
   calls; 21 approvals; `tests` case blocked by the reviewed-AST gate).
+  `uv build` and `scripts/verify_release.py --live --tool-install` passed
+  (exact tracked/archive contents and license metadata, 31 locked dependencies,
+  clean offline wheel target, isolated CLI/non-TTY denial, live setup/doctor and
+  isolated clean `uv tool install`, `--force` reinstall/upgrade and uninstall);
+  artifact SHA-256 hashes are recorded in the external release handoff rather
+  than tracked files. Hosted CI run `51888395580` on `5664c28` passed on
+  Windows, Ubuntu and macOS: Windows ran 168 tests at 92.14% coverage with 31
+  locked dependencies; Ubuntu and macOS each ran 167 tests with 1 Windows-only
+  ignore test skipped at 92.22% coverage with 30 applicable locked dependencies;
+  all passed Ruff, scripted benchmark 7/7, scripted evaluation 11/11, build,
+  exact archive checks and isolated tool install/forced reinstall/uninstall. The
+  first macOS job was cancelled before acquiring a runner due to hosted capacity
+  constraints and passed on rerun.
 - Phase 15/16 validation (2026-12-26): `uv sync --locked`, `uv lock --check`,
   `uv pip check` (32 packages compatible), 135 offline tests with 91.89%
   coverage (80% gate), Ruff lint/format, scripted benchmark 7/7 (10 test passes,
@@ -194,10 +209,10 @@ Live inference on Linux/macOS is not verified.
 - Live Ollama inference, interactive terminal use and guided local setup have
   been exercised only on Windows 11 x64. Hosted CI passed offline tests, builds,
   release checks and isolated `uv tool install`/forced reinstall/uninstall on
-  Windows, Ubuntu and macOS for source revision `04a9a51` (run `51865744964`);
+  Windows, Ubuntu and macOS for source revision `5664c28` (run `51888395580`);
   live inference on Linux/macOS remains unverified, and one Windows-only ignore
-  test is skipped on POSIX (134 passed, 1 skipped there at 91.98% coverage
-  versus 135 passed at 91.89% on Windows).
+  test is skipped on POSIX (167 passed, 1 skipped there at 92.22% coverage
+  versus 168 passed at 92.14% on Windows).
 - No release tag, GitHub release or PyPI package exists. Installation from a
   published package index (`uv tool install forgeai`) and `pipx` were not
   live-tested; the optional guided model download was mock-tested only.

@@ -413,10 +413,10 @@ blocked before creating tests), and showed malformed/duplicated test output
 duplicated implementation helpers). Those earlier attempts are not counted as
 final-code evidence.
 
-### Legacy live benchmark on the fix candidate
+### Legacy live benchmark on revision `5664c28`
 
 The unmodified `scripts/benchmark.py --live` harness (fixture-only policy and
-reviewed-AST execution gate) was run once on the fix candidate with
+reviewed-AST execution gate) was run once on revision `5664c28` with
 `qwen3:1.7b`; it passed **6/7** cases (suite exit 1), 193.09 s total, 8/8
 schema-valid native calls, 21 approvals, 8 observed test passes, 5,356 prompt
 and 761 generated tokens, 8.13–9.16 tokens/s, and 1,886,629,395 loaded bytes
@@ -438,7 +438,7 @@ its tests never ran; the gate behaved as designed. This is one small
 fixture-informed run with local sampling variance, not general capability
 evidence.
 
-### Offline gates on the fix candidate
+### Offline gates on revision `5664c28`
 
 `uv sync --locked`, `uv lock --check` and `uv pip check` reported 32 compatible
 packages; Ruff lint and format checks passed; `pytest -q
@@ -447,6 +447,22 @@ coverage. Scripted `scripts/benchmark.py` passed 7/7 (10 test passes, 8/8
 valid calls, 22 approvals; 0.81–0.89 s per case, 5.92 s sum) and scripted
 `scripts/evaluate.py` passed 11/11 (90/90 assertions, 15/15 valid calls, 28
 approvals; 7.62 s sum).
+
+On the same revision, `uv build` and `scripts/verify_release.py --live
+--tool-install` passed: exact tracked/archive contents and license metadata, 31
+locked dependencies on Windows, clean offline wheel target, isolated
+CLI/non-TTY denial, live local setup/doctor, and isolated clean `uv tool
+install`, `--force` reinstall/upgrade and uninstall. Artifact SHA-256 hashes
+are recorded in the external release handoff rather than tracked files (which
+would change the archive bytes). Hosted CI run `51888395580` on `5664c28`
+passed on Windows, Ubuntu and macOS with the same offline checks, scripted
+benchmark 7/7, scripted evaluation 11/11, build, exact archive checks and
+isolated tool install/forced reinstall/uninstall. Windows ran 168 tests at
+92.14% coverage and verified 31 locked dependencies; Ubuntu and macOS each ran
+167 tests with 1 Windows-only ignore test skipped at 92.22% coverage and
+verified 30 applicable locked dependencies. The first macOS job was cancelled
+before acquiring a runner due to hosted capacity constraints and passed on
+rerun.
 
 ## Earlier benchmark attempts and limitations
 

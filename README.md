@@ -22,7 +22,7 @@ validation on Windows 11 x64 with Python 3.12.16 and Ollama 0.40.19 includes:
   schema-valid calls, 22 approvals; 0.81–0.89 s per case) and a scripted 11-task
   independent evaluation harness self-test passing 11/11 (90/90 assertions, 15/15
   schema-valid calls, 28 approvals) through real files and tests.
-- Acceptance defect fix on the current candidate: the exact filename-less
+- Acceptance defect fix on revision `5664c28`: the exact filename-less
   calculator Build task had failed after plan approval with `Incomplete model
   output; no pending calls used.` because broad Build prompts on `qwen3:1.7b` hit
   the 512-token output cap or returned too many calls. Bounded incomplete-response
@@ -35,7 +35,7 @@ validation on Windows 11 x64 with Python 3.12.16 and Ollama 0.40.19 includes:
   two-file import/main-guard creation (2 tests) and unit-test generation/execution
   (2 tests; the model duplicated the function instead of importing the existing
   module, a known 1.7B limitation).
-- A fresh legacy `benchmark.py --live` run on the current candidate passed 6/7
+- A fresh legacy `benchmark.py --live` run on revision `5664c28` passed 6/7
   (193.09 s; 8 observed test passes, 8/8 valid calls, 21 approvals, 8.13–9.16
   tokens/s); the `tests` case was blocked by the reviewed-AST gate (`Unreviewed
   program: no execution.`). An earlier run on revision `04a9a51` passed 7/7
@@ -52,22 +52,22 @@ validation on Windows 11 x64 with Python 3.12.16 and Ollama 0.40.19 includes:
   Noncommercial `qwen2.5-coder:3b` passed 2/11 records because it emitted zero
   native tool calls.
 - Built wheels and source archives verified for exact tracked contents, license
-  metadata, clean offline wheel installation and isolated CLI startup, plus
-  isolated clean `uv tool install`, documented `--force` reinstall/upgrade and
-  uninstall validation of the earlier local wheel.
+  metadata, clean offline wheel installation, isolated CLI startup, live local
+  setup/doctor, plus isolated clean `uv tool install`, documented `--force`
+  reinstall/upgrade and uninstall validation of the local wheel.
 
-Hosted CI passed on Windows, Ubuntu and macOS for earlier source revision
-`04a9a51` (run `51865744964`): locked sync and dependency checks, Ruff, offline
-tests, scripted benchmark 7/7, scripted independent evaluation 11/11,
-wheel/sdist build, exact archive checks and isolated clean `uv tool install`,
-`--force` reinstall/upgrade and uninstall all succeeded. That run exercised 135
-Windows tests at 91.89% coverage and 31 locked dependencies; Ubuntu and macOS
-each ran 134 tests with 1 Windows-only ignore test skipped (91.98%, 30
-applicable locked dependencies). An earlier CI run on `48b271f` exposed that the
-evaluation harness did not resolve temp-directory paths before the store's
-workspace check; `04a9a51` normalized those paths and added a regression test.
-Hosted CI for the acceptance-fix candidate is recorded below once complete;
-live Ollama inference has been verified only on Windows so far. See
+Hosted CI passed on Windows, Ubuntu and macOS for source revision `5664c28`
+(run `51888395580`): locked sync and dependency checks, Ruff, offline tests,
+scripted benchmark 7/7, scripted independent evaluation 11/11, wheel/sdist
+build, exact archive checks and isolated clean `uv tool install`, `--force`
+reinstall/upgrade and uninstall all succeeded. Windows ran 168 tests with
+92.14% measured coverage and 31 locked dependencies; Ubuntu and macOS each ran
+167 tests with 1 Windows-only ignore test skipped (92.22%, 30 applicable locked
+dependencies). An earlier run `51865744964` on `04a9a51` passed with 135 Windows
+tests at 91.89% coverage and 134 passed plus 1 skipped on POSIX. The first macOS
+job in run `51888395580` was cancelled before acquiring a runner due to hosted
+capacity constraints and passed on rerun. Live Ollama inference has been
+verified only on Windows so far. See
 [benchmarks](docs/BENCHMARKS.md) for results, variance and limits.
 
 ## Features
@@ -341,8 +341,8 @@ are historical; the independent evaluation below ran on the current source.
 On the earlier Phase 15/16 source (`04a9a51`), one fresh legacy
 `scripts/benchmark.py --live` run with `qwen3:1.7b` passed 7/7 (exit 0;
 207.63 s; 10 observed test passes, 8/8 valid calls, 22 approvals, 7.24–9.56
-tokens/s). A fresh run of the same unmodified harness on the acceptance-fix
-candidate passed 6/7 (193.09 s; 8 observed test passes, 8/8 valid calls, 21
+tokens/s). A fresh run of the same unmodified harness on the fix revision
+`5664c28` passed 6/7 (193.09 s; 8 observed test passes, 8/8 valid calls, 21
 approvals, 8.13–9.16 tokens/s); the `tests` case was blocked by the
 reviewed-AST gate (`Unreviewed program: no execution.`), preserving the rule
 that only reviewed programs run. The local sampling variance and fixture-only
@@ -356,9 +356,9 @@ assertions; 24 model requests, 16 native calls with 15 schema-valid; 21
 approvals; 223.71 s total). Failures were genuine unchanged-write, stale-hash
 and invalid-tool-argument blocks. Noncommercial `qwen2.5-coder:3b` passed 2/11
 records (34/79 assertions; 20 model requests; zero native tool calls; 568.18 s
-total). On the acceptance-fix candidate, five fresh production-path live
-scenarios passed single-file creation, two-file creation, unit-test generation
-and two of three exact calculator repeats; the one calculator failure was a
+total). On the fix revision `5664c28`, fresh production-path live runs passed
+single-file creation, two-file creation, unit-test generation and two of three
+exact calculator repeats (five of six runs); the one calculator failure was a
 bounded tests-step block after a syntax-invalid generated file, and the
 generated unit test duplicated the function instead of importing the existing
 module. This remains a tiny fixture-informed sample and does not establish

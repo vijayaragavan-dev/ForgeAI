@@ -4,16 +4,18 @@ This document records release-candidate and source-publication status. Phase 14
 authorized publishing the verified ForgeAI source to the official repository,
 `https://github.com/vijayaragavan-dev/ForgeAI.git`, and authorizing local MIT
 licensing. Phases 15–16 implemented and validated the interactive terminal and
-independent evaluation harness under that same boundary. It did **not**
-authorize release tags, a GitHub release, PyPI publication, paid services or
-public announcements.
+independent evaluation harness, and Phase 17 fixed the Build acceptance defect,
+under that same boundary. It did **not** authorize release tags, a GitHub
+release, PyPI publication, paid services or public announcements.
 
-## Current status (2026-12-26, Phase 15/16 release preparation)
+## Current status (2026-12-26, Phase 17 acceptance-defect fix)
 
-**Status: experimental source preview; Phase 15/16 validation passed; public
-package release pending.** The verified `main` branch is published to the
-official public repository. Hosted CI passed on Windows, Ubuntu and macOS for
-current source revision `04a9a51` (run `51865744964`); see Actions and
+**Status: experimental source preview; Phase 17 fix and local validation
+passed; public package release pending.** The verified `main` branch is
+published to the official public repository. Hosted CI passed on Windows,
+Ubuntu and macOS for current source revision `5664c28` (run `51888395580`; the
+first macOS job was cancelled before acquiring a runner due to hosted capacity
+constraints and passed on rerun); see Actions and
 [docs/PROGRESS.md](PROGRESS.md) for the latest recorded run. There is no tag,
 GitHub release or PyPI package.
 
@@ -29,11 +31,27 @@ Completed:
       weights, Ollama and the development toolchain are separate and are not
       redistributed.
 - [x] Pre-push local gates: `uv sync --locked`, `uv lock --check`,
-      `uv pip check` (32 packages compatible), 135 offline tests with 91.89%
+      `uv pip check` (32 packages compatible), 168 offline tests with 92.14%
       coverage against the 80% gate, Ruff lint and format checks, scripted
       benchmark 7/7 (10 test passes, 8/8 valid calls, 22 approvals) and
       scripted independent evaluation 11/11 (90/90 assertions, 15/15 valid
-      calls, 28 approvals), `uv build`, and release verification.
+      calls, 28 approvals), `uv build`, and `verify_release.py --live
+      --tool-install`.
+- [x] Phase 17 acceptance-defect fix: the exact filename-less calculator Build
+      task had failed after plan approval on the broad prompt with
+      `Incomplete model output; no pending calls used.` Added actionable
+      `Incomplete` handling and bounded retry without partial-call execution,
+      compact controller-guided implementation/unittest/implementation-only
+      repair steps for fresh-repo Python+unittest tasks, invalid-argument
+      required-field retries and actionable errors without weakening approvals,
+      containment, schemas, test protections or reviewed-AST gates. Final-code
+      live `qwen3:1.7b` evidence: exact calculator 2/3 (95.80 s/5 tests;
+      114.86 s/6 tests; one 146.22 s bounded tests-step block after
+      syntax-invalid generated code), single-file creation 29.14 s/1 test,
+      two-file creation 44.84 s/2 tests and unit-test generation 40.77 s/2
+      tests (duplicated helper instead of importing the module); legacy
+      `benchmark.py --live` 6/7 (193.09 s; `tests` blocked by reviewed-AST
+      gate).
 - [x] Phase 15/16 validation: genuine Windows Terminal smoke test of bare
       `forgeai` exercised welcome/status, `/help`, Tab completion, model
       catalog/errors/chat-only warning, `/sessions`, `/diff`, multiline Ask and
@@ -61,39 +79,42 @@ Completed:
       POSIX where `colorama` is Windows-only), clean offline wheel target,
       isolated CLI, non-TTY denial and live local setup/doctor.
 - [x] Hosted GitHub Actions CI passed on Windows, Ubuntu and macOS for current
-      source revision `04a9a51` (run `51865744964`): locked sync and dependency
-      checks, Ruff lint/format, 135 tests with 91.89% coverage on Windows and
-      134 passed plus 1 Windows-only ignore test skipped with 91.98% coverage
+      source revision `5664c28` (run `51888395580`): locked sync and dependency
+      checks, Ruff lint/format, 168 tests with 92.14% coverage on Windows and
+      167 passed plus 1 Windows-only ignore test skipped with 92.22% coverage
       on each of Ubuntu and macOS, scripted benchmark 7/7, scripted independent
       evaluation 11/11, wheel/sdist build, exact archive/release checks and
       isolated clean `uv tool install`, `--force` reinstall/upgrade and
       uninstall. Windows verified 31 locked dependencies and POSIX verified the
-      30 applicable ones. Run `51865382831` on `48b271f` had failed Windows and
-      macOS because `evaluate_interrupted` passed an unresolved temp path to
-      the store's workspace check (symlinked `/var` temp on macOS; short runner
-      path on Windows); `04a9a51` resolves disposable paths in both evaluation
-      paths and adds a regression test. Earlier Phase 14 CI on `46ac677` (run
-      `51836818927`) passed with 91 tests/87.78% on Windows and 90 plus 1 skipped
-      at 87.72% on POSIX after `46ac677` made locked-dependency verification
-      platform-aware; the initial `2eadf8a` run had incorrectly required
-      Windows-only `colorama`. The workflow job timeout remains 30 minutes to
-      tolerate hosted macOS runner queue delays.
-- [x] Isolated clean `uv tool install` of the final local wheel in temporary
+      30 applicable ones. The first macOS job was cancelled after not acquiring
+      a hosted runner under capacity constraints and passed on rerun. Earlier
+      CI run `51865744964` on `04a9a51` passed with 135 Windows tests at 91.89%
+      coverage and 134 passed plus 1 skipped on POSIX; run `51865382831` on
+      `48b271f` had failed because `evaluate_interrupted` passed an unresolved
+      temp path to the store workspace check, fixed by `04a9a51`. Earlier
+      Phase 14 CI on `46ac677` passed after making locked-dependency
+      verification platform-aware without weakening checks. The workflow job
+      timeout remains 30 minutes to tolerate hosted macOS runner queue delays.
+- [x] Isolated clean `uv tool install` of the locally built wheel in temporary
       tool/bin/cache directories verified dependency resolution, CLI help,
       version, config, non-TTY Build denial, the documented `--force`
       reinstall/upgrade command and `uv tool uninstall`; the default user tool
-      directory was untouched.
+      directory was untouched. `verify_release.py --live --tool-install` on
+      Windows also passed exact archive content/hash checks, isolated CLI
+      startup, live local setup/doctor and isolated tool install; artifact
+      SHA-256 checksums are recorded in the external release handoff rather
+      than tracked files.
 - [x] Publication security audit: the earlier pre-publication scan of 44 tracked
       files with 14 reachable commits and the final Phase 14 scan of the
       45-file published tree with all reachable commits, plus the Phase 15/16
-      scan of the updated tracked tree and reachable history, found no
-      credentials, API tokens, private keys, machine paths, private inventory,
-      private planning documents, databases, environments or model weights.
-      Only expected synthetic test markers, scanner/ignore patterns and
-      documentation references were present. Locked `.gitignore` protections
-      remain; private local files remain ignored and untracked. Commit metadata
-      uses the owner's public GitHub identity (`vijayaragavan-dev` and public
-      profile email).
+      scan and Phase 17 `verify_release.py` tracked-tree/archive checks, found
+      no credentials, API tokens, private keys, machine paths, private
+      inventory, private planning documents, databases, environments or model
+      weights. Only expected synthetic test markers, scanner/ignore patterns
+      and documentation references were present. Locked `.gitignore`
+      protections remain; private local files remain ignored and untracked.
+      Commit metadata uses the owner's public GitHub identity
+      (`vijayaragavan-dev` and public profile email).
 - [x] Package-name check without publishing to PyPI: exact `forgeai` returned
       404 on PyPI (not a reservation); `forge-ai` exists as another AI coding
       agent project; `forgeai-local` exists as an unrelated ML package;
@@ -162,19 +183,22 @@ release tag and GitHub release are separately authorized:
 > **ForgeAI 0.1.0 — experimental local terminal coding agent (pre-release).**
 > Ask, plan and build small Python changes with a local Ollama model and
 > explicit per-action approvals. Original code is MIT licensed. Verified
-> locally on Windows 11 x64 / Python 3.12.16 with `qwen3:1.7b`: 135 offline
-> tests passed at 91.89% coverage; scripted benchmark 7/7; scripted independent
+> locally on Windows 11 x64 / Python 3.12.16 with `qwen3:1.7b`: 168 offline
+> tests passed at 92.14% coverage; scripted benchmark 7/7; scripted independent
 > evaluation 11/11; live independent disposable-repository evaluation 7/11
 > (63/79 assertions, failures were unchanged-write, stale-hash and invalid
 > tool-argument blocks); three earlier independent full benchmark suites passed
-> 7/7 each. Noncommercial `qwen2.5-coder:3b` emitted zero native calls and
-> passed 2/11 records. Hosted CI passed offline checks, scripted evaluation,
-> builds, exact archive checks and isolated clean install/forced
-> reinstall/uninstall on Windows, Linux and macOS for source revision
-> `04a9a51`; live inference on Linux/macOS remains unverified. Build is
-> interactive and unsandboxed. No package-index publication exists yet. No
-> model weights or paid service required. Read the documented limitations
-> before installing.
+> 7/7 each. The filename-less calculator live scenario passed 2/3 final runs
+> (one bounded tests-step block after syntax-invalid generated code), and live
+> unit-test generation duplicated the implementation helper instead of
+> importing the existing module. Noncommercial `qwen2.5-coder:3b` emitted zero
+> native calls and passed 2/11 records. Hosted CI passed offline checks,
+> scripted evaluation, builds, exact archive checks and isolated clean
+> install/forced reinstall/uninstall on Windows, Linux and macOS for source
+> revision `5664c28` (run `51888395580`); live inference on Linux/macOS remains
+> unverified. Build is interactive and unsandboxed. No package-index
+> publication exists yet. No model weights or paid service required. Read the
+> documented limitations before installing.
 
 ## Tag, release and package-publication steps (not authorized yet)
 

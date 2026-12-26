@@ -11,7 +11,7 @@ internet access and disk space.
 Use a 64-bit terminal, Git, stable uv, 64-bit CPython 3.12 and a stable Ollama
 release with local-only mode. Windows 11 x64 has local live verification; the
 hosted CI workflow runs offline checks, builds and isolated tool installation on
-Windows, Ubuntu and macOS (passed for revision `04a9a51`; check Actions for
+Windows, Ubuntu and macOS (passed for revision `5664c28`; check Actions for
 current results), while Linux/macOS live Ollama setup has not been verified.
 The Python layout is portable. OpenCode is the development interface. GitHub
 CLI is optional.

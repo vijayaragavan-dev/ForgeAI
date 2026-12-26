@@ -78,6 +78,8 @@ version-verified locked dependencies from the current environment.
 - Hosted CI runs offline checks, scripted evaluation, builds and an isolated
   tool-install smoke test (including forced reinstall/upgrade) on Windows, Linux
   and macOS with pinned actions and read-only permissions; it passed for source
-  revision `04a9a51` (run `51865744964`: Windows 135 tests at 91.89% coverage;
-  Ubuntu and macOS 134 passed, 1 skipped at 91.98%). Check the Actions tab for
-  the latest results; live Ollama inference is verified only on Windows.
+  revision `5664c28` (run `51888395580`: Windows 168 tests at 92.14% coverage;
+  Ubuntu and macOS 167 passed, 1 skipped at 92.22%). The first macOS job was
+  cancelled before acquiring a runner due to hosted capacity constraints and
+  passed on rerun. Check the Actions tab for the latest results; live Ollama
+  inference is verified only on Windows.
