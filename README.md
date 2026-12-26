@@ -10,8 +10,9 @@ hosted model or telemetry is required.
 > **ForgeAI v0.1.0 — Experimental Preview**
 > For supervised use. Small local models can choose the wrong file or produce
 > incorrect code. Approved commands run with your account's privileges.
-> The verified source is available on GitHub. The tag, prerelease and PyPI
-> publication are pending.
+> The [v0.1.0 GitHub prerelease](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
+> provides the wheel, source archive and checksums. No PyPI package is
+> published.
 
 ![ForgeAI startup in a Windows console: version, workspace, read-only Ask mode, local Ollama status and shortcuts](https://raw.githubusercontent.com/vijayaragavan-dev/ForgeAI/main/docs/screenshots/welcome.png)
 
@@ -30,15 +31,47 @@ x64, CPU inference, 32 GiB RAM and Ollama 0.40.19. The default
 1.36 GB on disk and 1.89 GB loaded, in addition to runtime and OS memory.
 These are observations, not minimum system requirements.
 
-### 1. Install from source or a verified wheel
+### 1. Install the published wheel (recommended)
 
-Use the [official repository](https://github.com/vijayaragavan-dev/ForgeAI).
-For a OneDrive checkout, first follow the
-[external environment instructions](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/DEVELOPMENT_SETUP.md#2-one-environment-per-checkout).
-No tagged release or official PyPI package is published yet.
+The [v0.1.0 GitHub prerelease](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
+provides `forgeai-0.1.0-py3-none-any.whl`, `forgeai-0.1.0.tar.gz` and
+`SHA256SUMS.txt`. Compare the **entire** SHA-256 before installing and stop if
+it differs.
+
+Windows PowerShell:
+
+```powershell
+Invoke-WebRequest -Uri https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/forgeai-0.1.0-py3-none-any.whl -OutFile .\forgeai-0.1.0-py3-none-any.whl
+Invoke-WebRequest -Uri https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/SHA256SUMS.txt -OutFile .\SHA256SUMS.txt
+(Get-FileHash -Algorithm SHA256 .\forgeai-0.1.0-py3-none-any.whl).Hash.ToLower()
+# Compare the printed hash to the wheel line in SHA256SUMS.txt, then:
+uv tool install --python 3.12 .\forgeai-0.1.0-py3-none-any.whl
+forgeai --version
+```
+
+Linux or macOS:
 
 ```sh
-git clone https://github.com/vijayaragavan-dev/ForgeAI.git
+curl -fLO https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/forgeai-0.1.0-py3-none-any.whl
+curl -fLO https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/SHA256SUMS.txt
+sha256sum forgeai-0.1.0-py3-none-any.whl    # macOS: shasum -a 256 forgeai-0.1.0-py3-none-any.whl
+# Compare the printed hash to the wheel line in SHA256SUMS.txt, then:
+uv tool install --python 3.12 ./forgeai-0.1.0-py3-none-any.whl
+forgeai --version
+```
+
+Package installation can fetch dependencies. No PyPI package is published, so
+`uv tool install forgeai` is not the installation command and similarly named
+projects on PyPI are unrelated. To install a different trusted wheel, verify
+its full SHA-256 against the checksum supplied with it or your own build first.
+
+### Install from source (development)
+
+For a OneDrive checkout, first follow the
+[external environment instructions](https://github.com/vijayaragavan-dev/ForgeAI/blob/main/docs/DEVELOPMENT_SETUP.md#2-one-environment-per-checkout).
+
+```sh
+git clone --branch v0.1.0 https://github.com/vijayaragavan-dev/ForgeAI.git
 cd ForgeAI
 uv sync --locked
 uv build
@@ -46,12 +79,8 @@ uv tool install --python 3.12 ./dist/forgeai-0.1.0-py3-none-any.whl
 forgeai --version
 ```
 
-If you already have a trusted wheel, verify its full SHA-256 (for example
-against the matching `SHA256SUMS.txt` supplied with a trusted release) and
-use the last two commands with the correct path. A local rebuild can have
-different bytes. For development, use `uv run forgeai` in the checkout.
-Package installation can fetch dependencies. Similarly named projects on
-PyPI are unrelated.
+A local rebuild can have different bytes; use it only if you built or trust
+it. For development, run `uv run forgeai` in the checkout.
 
 ### 2. Start local Ollama
 

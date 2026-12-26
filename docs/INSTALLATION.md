@@ -4,19 +4,61 @@ Use **64-bit Python 3.12**, [uv](https://docs.astral.sh/uv/getting-started/insta
 and Git. [Hosted CI](https://github.com/vijayaragavan-dev/ForgeAI/actions)
 covers offline tests, builds and isolated tool installation on Windows,
 Ubuntu and macOS. Windows 11 x64 is the only live-verified platform for
-interactive sessions and local inference. The source is published at
-[`vijayaragavan-dev/ForgeAI`](https://github.com/vijayaragavan-dev/ForgeAI);
-there is no tagged release or PyPI package yet. The steps below cover the
-verified local wheel and source-checkout installation.
+interactive sessions and local inference. The preview is published as the
+[`v0.1.0` GitHub prerelease](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
+with the wheel, source archive and `SHA256SUMS.txt`; no PyPI package is
+published.
+
+## From the published GitHub wheel (recommended)
+
+Download `forgeai-0.1.0-py3-none-any.whl` and `SHA256SUMS.txt` from the
+[v0.1.0 release](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0).
+Compare the **entire** SHA-256 to the wheel line in `SHA256SUMS.txt` and stop
+if it differs.
+
+Windows PowerShell:
+
+```powershell
+Invoke-WebRequest -Uri https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/forgeai-0.1.0-py3-none-any.whl -OutFile .\forgeai-0.1.0-py3-none-any.whl
+Invoke-WebRequest -Uri https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/SHA256SUMS.txt -OutFile .\SHA256SUMS.txt
+(Get-FileHash -Algorithm SHA256 .\forgeai-0.1.0-py3-none-any.whl).Hash.ToLower()
+uv tool install --python 3.12 .\forgeai-0.1.0-py3-none-any.whl
+forgeai --version
+forgeai --help
+```
+
+Linux or macOS:
+
+```sh
+curl -fLO https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/forgeai-0.1.0-py3-none-any.whl
+curl -fLO https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/SHA256SUMS.txt
+sha256sum forgeai-0.1.0-py3-none-any.whl    # macOS: shasum -a 256 forgeai-0.1.0-py3-none-any.whl
+uv tool install --python 3.12 ./forgeai-0.1.0-py3-none-any.whl
+forgeai --version
+forgeai --help
+```
+
+Check that the tool executable directory reported by uv is on your PATH. Use
+`uv tool list` to check for conflicting installations. Installing a wheel can
+download Python packages. Git is needed for Git tools. Ollama and its weights
+are separate. No service account, cloud API key or paid service is required.
+The local release validator also exercises clean install, the documented
+`--force` reinstall/upgrade command, version/help/non-TTY checks and uninstall
+in isolated temporary tool directories.
+
+To install a different trusted wheel, verify its full SHA-256 against the
+checksum supplied with it or with your local build, then use the same
+`uv tool install --python 3.12` command with that file.
 
 ## From a source checkout
 
-Clone the official repository and build a wheel. For a OneDrive checkout,
-set [the external environment](DEVELOPMENT_SETUP.md#2-one-environment-per-checkout)
+Clone the release tag (or `main` for development) and build a wheel. For a
+OneDrive checkout, set
+[the external environment](DEVELOPMENT_SETUP.md#2-one-environment-per-checkout)
 before the first uv command in each PowerShell session.
 
 ```sh
-git clone https://github.com/vijayaragavan-dev/ForgeAI.git
+git clone --branch v0.1.0 https://github.com/vijayaragavan-dev/ForgeAI.git
 cd ForgeAI
 uv sync --locked
 uv build
@@ -25,37 +67,9 @@ forgeai --version
 forgeai --help
 ```
 
-For development, use `uv run forgeai --help` in the checkout. The rest of
-this guide assumes the `forgeai` command is on your PATH.
-
-## From a trusted wheel
-
-Use only a verified wheel from the official project. If a trusted release
-or handoff supplies a `SHA256SUMS.txt`, compare the **entire** SHA-256 to
-its entry and stop if it differs. If you built the wheel yourself, use that
-local output as the reference. In the directory containing the wheel:
-
-```powershell
-Get-FileHash -Algorithm SHA256 .\forgeai-0.1.0-py3-none-any.whl
-```
-
-On Linux use `sha256sum forgeai-0.1.0-py3-none-any.whl`; on macOS use
-`shasum -a 256 forgeai-0.1.0-py3-none-any.whl`. A local rebuild can have
-different bytes. Install the same file you verified:
-
-```sh
-uv tool install --python 3.12 ./forgeai-0.1.0-py3-none-any.whl
-forgeai --version
-forgeai --help
-```
-
-Check that the tool executable directory reported by uv is on your PATH.
-Use `uv tool list` to check for conflicting installations. Installing a wheel
-can download Python packages. Git is needed for Git tools. Ollama and its
-weights are separate. No service account, cloud inference or API key required.
-The local release validator also exercises clean install, the documented
-`--force` reinstall/upgrade command, version/help/non-TTY checks and uninstall
-in isolated temporary tool directories.
+A local rebuild can have different bytes from the published wheel; use it only
+if you built or trust it. For development, use `uv run forgeai --help` in the
+checkout. The rest of this guide assumes the `forgeai` command is on your PATH.
 
 ## Set up local inference
 
@@ -158,8 +172,8 @@ terminal-specific paste and EOF behavior can vary.
 
 Exit ForgeAI with `/exit` in every terminal using this tool. Let approved
 tests and scripts finish. Open a fresh terminal **outside** the uv tool
-directory, verify the new wheel, and run from the directory containing
-`dist/` (substitute the actual filename):
+directory, download and verify the new wheel using the steps above (or use a
+verified local build), and substitute its actual path:
 
 ```sh
 uv tool list

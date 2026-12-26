@@ -6,23 +6,28 @@ publishing the MIT-licensed original source to that repository. Phases 15–18
 implemented the interactive terminal, independent evaluation harness, Build
 recovery fixes and terminal experience under the same boundary, and Phase 19
 prepared the **ForgeAI v0.1.0 — Experimental Preview** documentation and package
-metadata. None of this authorized a release tag, a GitHub release, PyPI
-publication, paid services or public announcements.
+metadata. On 2026-12-26 the owner separately authorized official GitHub
+publication of tag `v0.1.0`, its prerelease and three release assets; that
+publication was executed and verified. PyPI publication, paid services and
+public announcements remain unauthorized.
 
 ## Current status (2026-12-26)
 
-**Status: `ForgeAI v0.1.0 — Experimental Preview` candidate ready for owner
-review; public release operations are pending explicit authorization.**
+**Status: `ForgeAI v0.1.0 — Experimental Preview` published as a GitHub
+prerelease; PyPI not published.**
 
-The verified `main` branch is published to the public repository. Phase 18
-terminal changes were verified at source revision `8024b52`, whose hosted CI run
-`51907476567` passed on Windows, Ubuntu and macOS. Phase 19 documentation and
-package-preparation changes are committed and pushed normally; see
-[Actions](https://github.com/vijayaragavan-dev/ForgeAI/actions) and
-[docs/PROGRESS.md](PROGRESS.md) for the current revision, final hosted CI result
-and locally verified gates. There is **no tag, GitHub release or PyPI package**.
-Final artifact SHA-256 hashes and verification logs are kept in the external
-release handoff, not in tracked files.
+The release is live at
+[v0.1.0](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0).
+Annotated tag `v0.1.0` points to authorized release commit
+`a91df2d089ae699816288a537c8615f84023a10a`; its hosted CI run `51917982750`
+passed on Windows, Ubuntu and macOS. The published wheel, source archive and
+`SHA256SUMS.txt` were downloaded and checksum-verified, the published wheel was
+installed cleanly on Windows 11 and exercised, and source installation from
+the official repository at tag `v0.1.0` passed its checks. Later documentation
+commits on `main` do not move the tag. There is **no PyPI package** and no
+public announcement. Final archive SHA-256 hashes and verification logs remain
+in the external release handoff and the release's `SHA256SUMS.txt` asset, not in
+tracked files.
 
 ## Completed for the preview candidate
 
@@ -85,13 +90,32 @@ release handoff, not in tracked files.
       directory inside `Scripts` produced os error 32. Both upgrades succeeded
       after the respective process exited. Guidance preserves unrelated
       processes and never bypasses OS permissions or security software.
-- [x] Hosted CI passed on Windows, Ubuntu and macOS for code revision
-      `8024b52` (run `51907476567`): locked sync, `uv lock --check`, Ruff,
-      offline tests with the 80% coverage gate, scripted benchmark 7/7,
-      scripted evaluation 11/11, build, exact archive validation and isolated
-      tool install, forced reinstall and uninstall. Final Phase 19 tree CI
-      results are checked before the owner checkpoint and recorded in the
+- [x] Hosted CI passed on Windows, Ubuntu and macOS for Phase 18 code revision
+      `8024b52` (run `51907476567`) and final candidate revision `a91df2d`
+      (run `51917982750`): locked sync, `uv lock --check`, Ruff, offline tests
+      with the 80% coverage gate, scripted benchmark 7/7, scripted evaluation
+      11/11, build, exact archive validation and isolated tool install, forced
+      reinstall and uninstall. Final-tree results and logs are recorded in the
       external handoff.
+- [x] Owner authorization received 2026-12-26 for official GitHub publication
+      of annotated tag `v0.1.0` on `a91df2d`, the GitHub prerelease titled
+      `ForgeAI v0.1.0 — Experimental Preview`, and assets
+      `forgeai-0.1.0-py3-none-any.whl`, `forgeai-0.1.0.tar.gz` and
+      `SHA256SUMS.txt`; PyPI publication was explicitly excluded.
+- [x] Published annotated tag `v0.1.0` (tag object
+      `9998373f871174da6876630a4d63556f9b228305` on
+      `a91df2d089ae699816288a537c8615f84023a10a`) and GitHub prerelease
+      https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0 (not
+      draft, marked prerelease). GitHub asset metadata matched the clean-tree
+      external handoff hashes.
+- [x] Post-publication checks: clean download of all three assets into an
+      isolated directory and SHA-256 verification; clean `uv tool install`
+      from the published wheel on Windows 11 with global `forgeai` command,
+      version/help/config/doctor, genuine interactive console startup
+      `/status`, clean `/exit` and uninstall; clean source installation from
+      the official repository at tag `v0.1.0` passed locked sync, Ruff, 222
+      tests at 92.16% coverage, build, version, doctor and
+      `verify_release.py --live --tool-install`.
 - [x] Package-name check without publishing: exact `forgeai` on PyPI returned
       404 (not a reservation); `forge-ai` and `forgeai-local` exist as unrelated
       projects; `forgeai-cli` and `forgeai-agent` returned 404 at the earlier
@@ -137,8 +161,12 @@ candidate unless listed above.
 
 ## Pending verification and owner decisions
 
-- [ ] **Explicit owner authorization** for the release tag `v0.1.0`, GitHub
-      prerelease and any PyPI publication. None has been requested as granted.
+- [x] Explicit owner authorization for the GitHub tag `v0.1.0` and prerelease
+      was received and executed on 2026-12-26. PyPI publication and public
+      announcements remain unauthorized and require separate explicit
+      authorization.
+- [ ] Separate explicit owner authorization for any PyPI publication and any
+      public announcement.
 - [ ] Reconfirm package naming and trademark position before any PyPI upload;
       confirm the final license/metadata claims and that attaching artifacts
       contains no private files or weights.
@@ -191,11 +219,25 @@ uv run python scripts/evaluate.py --live --model qwen3:1.7b
 uv run python scripts/evaluate.py --live --model qwen2.5-coder:3b
 ```
 
-## Draft GitHub prerelease notes
+## Published GitHub prerelease (2026-12-26)
 
-Use this title and summary only after the tag and prerelease are separately
-authorized; attach the verified wheel, sdist and `SHA256SUMS.txt` generated
-from the final clean commit.
+The owner explicitly authorized official GitHub publication of
+**ForgeAI v0.1.0 — Experimental Preview** on 2026-12-26. The release is
+[ForgeAI v0.1.0 — Experimental Preview](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0),
+marked as a prerelease, on annotated tag `v0.1.0` at
+`a91df2d089ae699816288a537c8615f84023a10a`.
+
+- Assets: `forgeai-0.1.0-py3-none-any.whl`, `forgeai-0.1.0.tar.gz` and
+  `SHA256SUMS.txt`. Check full SHA-256 values against `SHA256SUMS.txt` before
+  installing a downloaded artifact; final hashes are also in the external
+  handoff.
+- Published release notes cover features, installation, security, supported
+  platforms, verification summary, experimental classification, known model
+  limitations, assets and license. Their macOS checksum command was corrected
+  in the release body without changing the tag or assets.
+- PyPI was not published and no public announcement was made. The note below
+  records the working release-note basis; the live GitHub release notes are
+  authoritative.
 
 **Title:** `ForgeAI v0.1.0 — Experimental Preview`
 
@@ -271,45 +313,66 @@ from the final clean commit.
 >   `SHA256SUMS.txt` before installing a downloaded artifact. No model weights
 >   are distributed.
 
-## Steps after explicit owner authorization
+## Publication record and remaining authorization
 
-Do not create a tag, prerelease or package-index upload before the owner
-explicitly authorizes those public actions. After authorization and confirmation
-that the final commit is clean and hosted CI passed:
+GitHub publication was authorized and executed on 2026-12-26: annotated tag
+`v0.1.0` (tag object `9998373f871174da6876630a4d63556f9b228305`) was created
+on the authorized commit `a91df2d089ae699816288a537c8615f84023a10a` and
+pushed; the non-draft prerelease was created with `--verify-tag --prerelease`,
+title `ForgeAI v0.1.0 — Experimental Preview`, published notes and assets
+`forgeai-0.1.0-py3-none-any.whl`, `forgeai-0.1.0.tar.gz` and
+`SHA256SUMS.txt`. Never move/overwrite `v0.1.0` or replace its assets; publish
+corrections in a new patch version after authorization, and keep final archive
+hashes/logs in the external handoff or attached `SHA256SUMS.txt`, not tracked
+files.
+
+The recorded GitHub release commands (already executed; do not rerun against
+`v0.1.0`):
 
 ```sh
-git status -sb
-git ls-remote --tags origin refs/tags/v0.1.0
-git rev-parse HEAD
-git tag -a v0.1.0 -m "ForgeAI v0.1.0 — Experimental Preview"
-git push origin v0.1.0
+git tag -a v0.1.0 -m "ForgeAI v0.1.0 — Experimental Preview" a91df2d089ae699816288a537c8615f84023a10a
+git push origin refs/tags/v0.1.0
+gh release create v0.1.0 --repo vijayaragavan-dev/ForgeAI --verify-tag \
+  --prerelease --title "ForgeAI v0.1.0 — Experimental Preview" \
+  --notes-file RELEASE_NOTES_v0.1.0.md \
+  dist/forgeai-0.1.0-py3-none-any.whl dist/forgeai-0.1.0.tar.gz dist/SHA256SUMS.txt
 ```
 
-Then:
+PyPI publication was not authorized and was not performed. Only if separately
+authorized for PyPI:
 
-1. Confirm the `v0.1.0` tag points to the verified final commit and that local
-   `uv build` artifacts match the hashes recorded in the external handoff.
-2. Create the GitHub **prerelease** titled `ForgeAI v0.1.0 — Experimental
-   Preview` using the draft notes above and the `v0.1.0` tag. Attach the wheel
-   and source archive from the final clean build plus `SHA256SUMS.txt`. Mark it
-   as a prerelease. Never attach logs, environments, databases, private
-   planning files, inventories, credentials or model weights.
-3. Only if separately authorized for PyPI: confirm name ownership and
-   `0.1.0` availability again, configure trusted publishing (OIDC) instead of
-   storing API tokens, publish from the verified release artifacts/source, and
-   verify the PyPI project page, files, hashes, license metadata and install
-   command. Do not upload unrelated projects or reuse credentials in the repo.
-4. Only after explicit publication authorization, announce with links to the
-   verified release notes and limitations. Do not claim Linux/macOS live
-   validation, general coding reliability or trademark clearance.
+1. Reconfirm name ownership, `forgeai`/`0.1.0` availability, naming and
+   trademark position. Never upload unrelated projects or reuse repository
+   credentials.
+2. Configure PyPI trusted publishing (OIDC) without stored API tokens, publish
+   from the verified release source/artifacts, and verify the PyPI project page,
+   files, hashes, license metadata and installation commands.
+3. Public announcements require separate explicit authorization, must link the
+   verified release notes and known limitations, and must not claim Linux/macOS
+   live validation, production readiness, general coding reliability or
+   trademark clearance.
 
-## After publication (pending)
+## After publication
 
-- [ ] Verify install instructions on supported platforms from the published
-      tag, release assets and, if authorized, the package index; record actual
-      outcomes and hashes.
-- [ ] Confirm the tag, release notes, changelog links and a private security
-      reporting channel resolve.
-- [ ] If a release must be withdrawn, prefer a documented yank/advisory and a
-      new patch release over rewriting history; notify users through the
-      release notes and security policy.
+- [x] Download published assets into an isolated temporary directory, verify
+      HTTPS download URLs and full SHA-256 values, install the published wheel
+      cleanly, and verify the global CLI, version, help, config, doctor,
+      genuine interactive console startup/`/status`, clean `/exit` and
+      uninstall on Windows 11.
+- [x] Verify installation from the official GitHub source at tag `v0.1.0` in
+      an isolated checkout (locked sync, Ruff, 222 tests at 92.16% coverage,
+      build, version, doctor and `verify_release.py --live --tool-install`).
+- [x] Confirm the tag resolves to `a91df2d`, the release is a prerelease, the
+      assets are uploaded and their GitHub digests match the expected values,
+      the release notes cover required topics and hosted CI passed on Windows,
+      Ubuntu and macOS.
+- [ ] PyPI publication and installation from a package index
+      (`uv tool install forgeai`, `pipx`) — not authorized, not performed and
+      not live-verified.
+- [ ] Linux/macOS live inference, interactive terminal use and guided setup on
+      real hosts; GPU hosts and additional local models.
+- [ ] Verified private vulnerability reporting channel (GitHub private
+      reporting was disabled at the preview check).
+- [ ] If a published release must be withdrawn or corrected, prefer a
+      documented advisory and new patch release; never rewrite history, move
+      the tag or silently replace assets.

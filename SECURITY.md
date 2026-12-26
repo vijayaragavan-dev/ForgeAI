@@ -10,18 +10,17 @@ local history databases, private source or logs.
 | Version | Status |
 |---|---|
 | 0.1.0 Experimental Preview | Security fixes are best effort; no SLA or bug bounty |
-| Earlier/unpublished snapshots | Unsupported |
+| Earlier or pre-release snapshots | Unsupported |
 
 ## Reporting a vulnerability
 
-The source is published at
-`https://github.com/vijayaragavan-dev/ForgeAI`. There is no tagged release or
-package-index publication yet. GitHub private vulnerability reporting was
-disabled at the preview check. Until a private reporting channel is verified and
-documented here, use the private channel already established with the project
-owner. Do not open a public issue containing exploit details, tokens or private
-data. After a private channel is enabled, update this policy before relying on
-it.
+The experimental preview `v0.1.0` is published as a GitHub prerelease at
+`https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0`. No PyPI
+package is published. GitHub private vulnerability reporting was disabled at
+the preview check. Until a private reporting channel is verified and documented
+here, use the private channel already established with the project owner. Do
+not open a public issue containing exploit details, tokens or private data.
+After a private channel is enabled, update this policy before relying on it.
 
 Include the ForgeAI version, operating system and Python version, affected
 command or tool, a minimal reproduction using synthetic data, and the impact

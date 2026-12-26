@@ -6,16 +6,18 @@ candidate snapshots only.
 
 ## 0.1.0 - 2026-12-26 (ForgeAI v0.1.0 — Experimental Preview)
 
-First candidate for supervised terminal use. Windows 11 x64 / Python 3.12 is
-the only locally live-verified platform. Original code is MIT licensed; the
-verified source is published on GitHub at `vijayaragavan-dev/ForgeAI` on
-`main`. There is no release tag, GitHub prerelease or PyPI package yet;
-publication requires separate explicit owner authorization. Hosted CI verifies
-offline tests, scripted evaluation, builds, exact archive checks and isolated
-tool install/forced reinstall/uninstall on Windows, Ubuntu and macOS. Live
-inference on Linux/macOS, GPU performance and package-index installation are
-not verified. Final-tree verification results and artifact SHA-256 hashes are
-recorded in the external release handoff, not in tracked files.
+First supervised-use candidate, published as a GitHub prerelease
+[`v0.1.0`](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
+on 2026-12-26 on commit `a91df2d` (hosted CI run `51917982750` passed on
+Windows, Ubuntu and macOS). Windows 11 x64 / Python 3.12 is the only locally
+live-verified platform. Original code is MIT licensed. No PyPI package is
+published and no public announcement was made. The published wheel was
+downloaded from the release, checksum-verified and installed cleanly on
+Windows 11; installation from the official GitHub source at tag `v0.1.0` also
+passed. Live inference on Linux/macOS, GPU performance and package-index
+installation are not verified. Final archive SHA-256 hashes and verification
+logs are recorded in the external release handoff and the release's
+`SHA256SUMS.txt` asset, not in tracked files.
 
 ### Added
 
@@ -35,6 +37,12 @@ recorded in the external release handoff, not in tracked files.
   and development documentation, refined package description, classifiers and
   URLs, and release-verifier coverage for package metadata, console entry point
   and reviewed terminal captures.
+- GitHub prerelease publication (2026-12-26, explicitly authorized): annotated
+  tag `v0.1.0` on commit `a91df2d`, GitHub prerelease titled
+  `ForgeAI v0.1.0 — Experimental Preview` with the wheel, source archive and
+  `SHA256SUMS.txt`; published asset downloads, checksums, clean published-wheel
+  install/interactive startup/uninstall and source installation from the tag
+  were verified. PyPI was not published.
 - Validated local-only CLI with `setup`, `doctor [--json]`, `models`, `config`,
   `run`, interactive mode, `undo`, `sessions`, `resume` and `forget`.
 - Loopback Ollama adapter enforcing `127.0.0.1:11434`, local-only status
@@ -282,11 +290,12 @@ recorded in the external release handoff, not in tracked files.
   release checks and isolated `uv tool install`/forced reinstall/uninstall on
   Windows, Ubuntu and macOS; live inference on Linux/macOS remains unverified.
   See [progress](docs/PROGRESS.md) and Actions for recorded runs.
-- No release tag, GitHub release or PyPI package exists. Installation from a
-  published package index (`uv tool install forgeai`) and `pipx` were not
-  live-tested; the optional guided model download was mock-tested only.
-  Isolated `uv tool install` from a freshly built wheel with a fresh cache passed
-  locally on Windows and in hosted CI on Windows, Ubuntu and macOS.
+- A GitHub prerelease tag `v0.1.0` is published; no PyPI package is published.
+  Installation from the published GitHub wheel was verified on Windows 11.
+  Installation from a package index (`uv tool install forgeai`) and `pipx`
+  were not live-tested; the optional guided model download was mock-tested
+  only. Isolated `uv tool install` from freshly built wheels with fresh caches
+  passed locally on Windows and in hosted CI on Windows, Ubuntu and macOS.
 - Interactive unit tests cover partial-stream recovery, cancellation and
   non-TTY fallback. Genuine Windows console sessions in Phase 18 exercised live
   streaming cancellation and interruption of an approved command. One forced
