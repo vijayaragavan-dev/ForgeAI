@@ -186,6 +186,8 @@ def test_workspace_name_policy_and_new_folder_confirmation(tmp_path):
         prepare_new_workspace("bad\x00name")
     with pytest.raises(Failure, match="ordinary local folder"):
         prepare_new_workspace(r"\\server\share\project")
+    with pytest.raises(Failure, match="ordinary workspace directory"):
+        Workspace(r"\\server\share\project")
     with pytest.raises(Failure, match="not a root"):
         prepare_new_workspace(Path(tmp_path.anchor))
     existing = tmp_path / "existing"

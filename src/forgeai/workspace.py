@@ -143,6 +143,8 @@ def prepare_new_workspace(value) -> Path:
     text = str(value).strip()
     if not text or "\x00" in text:
         raise Blocked("Enter a project folder path.")
+    if text.startswith(("\\\\", "//")):
+        raise Blocked("Choose an ordinary local folder on a local drive.")
     raw = Path(text).expanduser()
     if not raw.is_absolute():
         raw = Path.cwd() / raw
@@ -276,6 +278,8 @@ def text(data):
 
 class Workspace:
     def __init__(self, root):
+        if str(root).startswith(("\\\\", "//")):
+            raise Blocked("Choose an ordinary workspace directory.")
         root = Path(root).absolute()
         if str(root).startswith(("\\\\", "//")):
             raise Blocked("Choose an ordinary workspace directory.")

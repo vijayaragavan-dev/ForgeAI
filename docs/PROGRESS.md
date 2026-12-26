@@ -29,7 +29,7 @@ authorized.
   Runtime and model absence were simulated for the real UI menus. No fresh
   model pull or clean-host installation is claimed.
 - Windows development-host checks: Python 3.12.16, locked sync and dependency
-  check, Ruff lint/format, **414 passed, 1 skipped, 84.33% coverage** (80%
+  check, Ruff lint/format, **414 passed, 1 skipped, 84.32% coverage** (80%
   gate). The skipped ZIP backslash fixture is normalized on Windows. The
   deliberate duplicate-member fixture triggers a warning. Scripted benchmark
   **7/7**, scripted evaluation **11/11** (90/90 assertions), environment
@@ -39,6 +39,15 @@ authorized.
   metadata, tracked files, screenshots and SHA-256s. Keep exact final build
   hashes, run IDs and test logs in the external handoff. CI and local mock
   testing cannot satisfy the required clean-host A–J checks.
+- Follow-up to `e6570f7` (Actions run `51947951465`): both Windows jobs
+  passed. Ubuntu exposed five Windows menu tests that implicitly relied on
+  the host platform, and a UNC input treated as relative on POSIX. Specify
+  the simulated Windows branch in those tests, keep the non-Windows cases
+  and reject network paths before rebasing. The initial artifact check also
+  exercised 127 payload members in a disposable Unicode path with simulated
+  OS integration, frozen CLI and live local readiness. Nine simulated
+  PowerShell install-command cases covered missing or ambiguous metadata,
+  consent, corrupt downloads and success.
 
 ## Published baseline
 

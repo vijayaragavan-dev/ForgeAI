@@ -1048,7 +1048,9 @@ def test_runtime_start_failure_and_cancellation(tmp_path):
     assert any(label == "Cancelled" for label, _ in ui.statuses)
 
 
-def test_runtime_missing_ollama_exit_and_page(tmp_path):
+def test_runtime_missing_ollama_exit_and_page(tmp_path, monkeypatch):
+    monkeypatch.setattr(startup, "_is_windows", lambda: True)
+
     def unavailable(_model):
         raise Unavailable("Start Ollama")
 
@@ -1098,7 +1100,9 @@ def test_missing_ollama_non_windows_has_no_download_option(tmp_path, monkeypatch
     assert [option[0] for option in install_options] == ["page", "exit"]
 
 
-def test_missing_ollama_download_declined_then_exit(tmp_path):
+def test_missing_ollama_download_declined_then_exit(tmp_path, monkeypatch):
+    monkeypatch.setattr(startup, "_is_windows", lambda: True)
+
     def unavailable(_model):
         raise Unavailable("Start Ollama")
 
@@ -1115,7 +1119,9 @@ def test_missing_ollama_download_declined_then_exit(tmp_path):
     assert any("Download the official Ollama installer" in q for q in ui.questions)
 
 
-def test_missing_ollama_download_cancelled_failed_and_not_run(tmp_path):
+def test_missing_ollama_download_cancelled_failed_and_not_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(startup, "_is_windows", lambda: True)
+
     def unavailable(_model):
         raise Unavailable("Start Ollama")
 
@@ -1173,7 +1179,9 @@ def test_missing_ollama_download_cancelled_failed_and_not_run(tmp_path):
     assert callable(cancelled) and timeout == 600
 
 
-def test_missing_ollama_download_installer_launch_and_retry(tmp_path):
+def test_missing_ollama_download_installer_launch_and_retry(tmp_path, monkeypatch):
+    monkeypatch.setattr(startup, "_is_windows", lambda: True)
+
     checks = iter(
         [
             Unavailable("Start Ollama"),
@@ -1208,7 +1216,9 @@ def test_missing_ollama_download_installer_launch_and_retry(tmp_path):
     assert "total size unknown" in " ".join(d for _, d in ui.statuses)
 
 
-def test_missing_ollama_installer_launch_errors(tmp_path):
+def test_missing_ollama_installer_launch_errors(tmp_path, monkeypatch):
+    monkeypatch.setattr(startup, "_is_windows", lambda: True)
+
     def unavailable(_model):
         raise Unavailable("Start Ollama")
 
