@@ -44,6 +44,16 @@ v0.1.1 GitHub prerelease only after the mandatory checks pass.
   and the 11 relevant native notices from the hash-verified CPython Windows
   build. Restrict the freezer's PATH to Python and Windows directories and
   check the embedded ZIP, CRCs and notices inside the actual setup executable.
+- The new build in `51990498202` verified the embedded notices and real
+  install/repair, but Windows returned no signature status for the official
+  download. Keep verification mandatory, isolate the Windows PowerShell module
+  path and surface provider errors. Bound the lifecycle test's process waits.
+- A separate Windows development-host restart test used the existing signed
+  Ollama and installed model with temporary ForgeAI state. The server was
+  initially absent. Started and stopped only the app-owned child, then
+  confirmed automatic restart, cloud-disabled status and a real response
+  with client connections restricted to `127.0.0.1:11434`. Both launches
+  used the actual coordinator with scripted choices. The host stayed online.
 - Added per-user Windows x64 setup, repair, upgrade and uninstall. The
   unsigned installer carries a private Python runtime and notices. It checks
   the target and space, stages files, handles existing launchers and records
@@ -80,6 +90,14 @@ v0.1.1 GitHub prerelease only after the mandatory checks pass.
   OS integration, frozen CLI and live local readiness. Nine simulated
   PowerShell install-command cases covered missing or ambiguous metadata,
   consent, corrupt downloads and success.
+
+## Roadmap
+
+1. Complete the Windows desktop walkthrough and verify the exact distribution
+   files on a clean account before publishing the Experimental Preview.
+2. Verify public downloads and review real installation and recovery reports.
+3. Extend live platform and hardware coverage as suitable systems become
+   available. Keep changes reviewable and local inference under user control.
 
 ## Published baseline
 

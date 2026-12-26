@@ -115,6 +115,24 @@ def main():
             result["Subject"].startswith("CN=Ollama Inc.,"),
             flush=True,
         )
+        if not result.get("Status") or result["Status"].startswith("Unverifiable"):
+            # Diagnostics only: never substitute another verification result.
+            subprocess.run(
+                [
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    (
+                        "try { Get-AuthenticodeSignature -LiteralPath $env:CHECK_SIGNED -ErrorAction Stop | "
+                        "Select-Object Status,StatusMessage | Format-List } "
+                        "catch { Write-Output $_.FullyQualifiedErrorId; Write-Output $_.Exception.Message }"
+                    ),
+                ],
+                env={**os.environ, "CHECK_SIGNED": str(path)},
+                timeout=60,
+                check=False,
+            )
         return result
 
     with (

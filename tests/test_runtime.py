@@ -684,6 +684,9 @@ def test_powershell_signature_parses_and_bounds_subprocess(monkeypatch):
     result = runtime._powershell_signature(Path("C:/tmp/OllamaSetup.exe"))
     assert result["Status"] == "Valid"
     assert "Get-AuthenticodeSignature" in captured["cmd"][-1]
+    assert captured["kwargs"]["env"]["PSModulePath"] == str(
+        Path(captured["cmd"][0]).parent / "Modules"
+    )
     assert (
         captured["kwargs"]["env"]["FORGEAI_SIG_TARGET"] == "C:\\tmp\\OllamaSetup.exe"
         or captured["kwargs"]["env"]["FORGEAI_SIG_TARGET"] == "C:/tmp/OllamaSetup.exe"

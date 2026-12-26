@@ -26,7 +26,9 @@ Require ([Environment]::Is64BitOperatingSystem -and $env:PROCESSOR_ARCHITECTURE 
 Write-Host 'Hosted runner has developer tools. Restricting the application PATH for the standalone checks.'
 $initial = UserPath
 function Invoke-Setup([string[]]$options, [bool]$expectSuccess = $true) {
-    $p = Start-Process -FilePath $setup -ArgumentList $options -Wait -PassThru -WorkingDirectory $HOME
+    Write-Host "Starting setup $options"
+    $p = Start-Process -FilePath $setup -ArgumentList $options -PassThru -WorkingDirectory $HOME
+    if (!$p.WaitForExit(90000)) { throw "Setup did not finish: $($p.MainWindowTitle)" }
     Require (($p.ExitCode -eq 0) -eq $expectSuccess) "setup $options expected success=$expectSuccess; exit=$($p.ExitCode)"
 }
 function Check-Install {
@@ -59,7 +61,11 @@ Write-Host 'PASS: new PowerShell from home resolved the installed executable; ve
 function Remove-Installation($expectedPath) {
     $cmd = (Get-ItemProperty -LiteralPath $key).QuietUninstallString
     Require ($cmd -eq "`"$remove`" --quiet") 'exact quiet uninstall command'
-    $p = Start-Process -FilePath $remove -ArgumentList '--quiet' -WorkingDirectory $HOME -Wait -PassThru
+    $p = Start-Process -FilePath $remove -ArgumentList '--quiet' -WorkingDirectory $HOME -PassThru
+    if (!$p.WaitForExit(90000)) {
+        Get-Process 'ForgeAI-Uninstall' -ErrorAction Ignore | Select-Object ProcessName,MainWindowTitle | Out-Host
+        throw 'Registered uninstall did not finish in 90 seconds'
+    }
     Require ($p.ExitCode -eq 0) "registered uninstall exit $($p.ExitCode)"
     Require (!(Test-Path $root) -and !(Test-Path $link) -and !(Test-Path $key)) 'registration, shortcut and application removed'
     Require (!(Get-ChildItem -LiteralPath (Split-Path $root) -Force -Filter '.ForgeAI-uninstall-*')) 'no application files left in staging'

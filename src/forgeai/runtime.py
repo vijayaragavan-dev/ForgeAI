@@ -590,9 +590,13 @@ def _official_signer(signature):
 
 def _powershell_signature(path):
     script = (
-        "$s = Get-AuthenticodeSignature -LiteralPath $env:FORGEAI_SIG_TARGET; "
+        "$ErrorActionPreference = 'Stop'; "
+        "try { $s = Get-AuthenticodeSignature -LiteralPath $env:FORGEAI_SIG_TARGET; "
+        "if (!$s) { throw 'No signature result' }; "
         "[pscustomobject]@{Status=[string]$s.Status; "
-        "Subject=[string]$s.SignerCertificate.Subject} | ConvertTo-Json -Compress"
+        "Subject=[string]$s.SignerCertificate.Subject} | ConvertTo-Json -Compress } "
+        "catch { [pscustomobject]@{Status=('Unverifiable: ' + $_.Exception.GetType().Name); "
+        "Subject=''} | ConvertTo-Json -Compress }"
     )
     env = os.environ.copy()
     env["FORGEAI_SIG_TARGET"] = str(path)
@@ -603,6 +607,8 @@ def _powershell_signature(path):
         "v1.0",
         "powershell.exe",
     )
+    # Use Windows' built-in signature provider, independent of caller module paths.
+    env["PSModulePath"] = str(Path(powershell).parent / "Modules")
     try:
         completed = subprocess.run(
             [powershell, "-NoProfile", "-NonInteractive", "-Command", script],

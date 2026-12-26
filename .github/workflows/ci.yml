@@ -69,6 +69,7 @@ jobs:
       - run: uv run --locked python scripts/verify_release.py --windows-installer
       - name: Exercise per-user installation on a disposable Windows runner
         if: github.event_name == 'workflow_dispatch' && inputs.windows_acceptance != 'skip' && github.ref == 'refs/heads/main'
+        timeout-minutes: 25
         env:
           ACCEPTANCE: ${{ inputs.windows_acceptance }}
         run: ./.github/scripts/windows-acceptance.ps1
