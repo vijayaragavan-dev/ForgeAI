@@ -4,6 +4,20 @@ This is a comparison plan, not a download list. No training or fine-tuning.
 Keep the production default at `qwen3:1.7b`. Obtain separate approval for
 weights, licenses and any new experiment payload before a live comparison.
 
+## GPT-OSS 20B compatibility experiment
+
+The separately authorized [private live diagnostic](README.md#one-private-live-experiment)
+tests a single tag at 8,192 context before any comparative benchmark.
+The reviewed Ollama manifest SHA-256 is
+`f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe`.
+Its five blobs total 13,793,441,566 bytes, including the 13,793,422,816-byte
+MXFP4 weight layer. These are expected sizes until a verified pull. Compare
+matched cold/warm controls, actual offload and native-call correctness
+independently of the four application cases. The committed adapter sends
+`think=False` and limits generation to 512 tokens; direct tests request the
+advertised effort strings. Neither measures the uncommitted reasoning changes.
+Keep model and runtime decisions separate from the smaller-model comparison.
+
 ## Why test the smaller models first?
 
 The [recorded Windows CPU evaluation](../../docs/BENCHMARKS.md#phase-16-independent-disposable-repository-evaluation-2026-12-26)

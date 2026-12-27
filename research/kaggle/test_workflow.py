@@ -27,15 +27,20 @@ def test_unsafe_metadata_never_reaches_cli(tmp_path, monkeypatch, change):
     monkeypatch.setattr(w, "HERE", tmp_path)
     monkeypatch.setattr(w, "cli", lambda *a: pytest.fail("unexpected CLI call"))
     with pytest.raises(w.Stopped, match="metadata"):
-        w.submit(tmp_path / RUN, False, cfg)
+        w.submit(tmp_path / RUN, "gpu", cfg)
 
 
 def test_changed_probe_requires_review():
     with pytest.raises(w.Stopped, match="digest"):
-        w.payload(RUN, True, w.settings() | {"probe_sha256": "0" * 64})
+        w.payload(RUN, "ollama", w.settings() | {"probe_sha256": "0" * 64})
 
 
-def test_only_two_files_staged_no_resubmit_on_timeout(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "mode,seconds", [("gpu", 180), ("ollama", 420), ("live", 3600)]
+)
+def test_only_two_files_staged_no_resubmit_on_timeout(
+    tmp_path, monkeypatch, mode, seconds
+):
     calls = []
 
     def cli(*args, **kwargs):
@@ -43,18 +48,21 @@ def test_only_two_files_staged_no_resubmit_on_timeout(tmp_path, monkeypatch):
         folder = Path(args[3])
         assert {p.name for p in folder.iterdir()} == {w.METADATA, w.PROBE}
         meta = w.read_json(folder / w.METADATA)
-        assert meta["is_private"] and not meta["enable_internet"]
+        assert meta["is_private"] and meta["enable_internet"] is (mode != "gpu")
         text = (folder / w.PROBE).read_text("utf-8")
-        assert RUN in text and "PROBE_OLLAMA = False" in text
+        assert RUN in text and f'MODE = "{mode}"' in text
+        assert ('SNAPSHOT_B64 = ""' in text) is (mode != "live")
+        assert ("from forgeai.agent import Agent" in text) is (mode == "live")
+        assert len(text.encode()) <= w.PROBE_MAX_BYTES
         assert "synthetic-only" not in text
-        assert args[4:] == ("--accelerator", "NvidiaTeslaT4", "--timeout", "180")
+        assert args[4:] == ("--accelerator", "NvidiaTeslaT4", "--timeout", str(seconds))
         raise w.Stopped("timed out")
 
     monkeypatch.setenv("KAGGLE_API_TOKEN", "synthetic-only")
     monkeypatch.setattr(w, "check", lambda *_: 1.0)
     monkeypatch.setattr(w, "cli", cli)
     with pytest.raises(w.Stopped, match="timed out"):
-        w.submit(tmp_path / RUN, False, w.settings())
+        w.submit(tmp_path / RUN, mode, w.settings())
     assert calls == [("kernels", "push")]
     assert w.read_json(tmp_path / RUN / "run.json")["ref"].endswith(f"-{RUN}/1")
 
@@ -120,29 +128,49 @@ def test_cli_error_does_not_log_secrets(monkeypatch, capsys):
     assert "synthetic-only" not in str(error.value) + str(capsys.readouterr())
 
 
-@pytest.mark.parametrize("fault", ["public", "source", "stale"])
+@pytest.mark.parametrize("fault", ["public", "source", "stale", "mode", "network"])
 def test_fetch_rejects_wrong_provenance(tmp_path, monkeypatch, fault):
-    meta, source = w.payload(RUN, False, w.settings())
+    meta, source = w.payload(RUN, "gpu", w.settings())
     ref = meta["id"] + "/1"
 
     def cli(*args):
         assert args[2] == ref
         folder = Path(args[args.index("-p") + 1])
         if args[1] == "pull":
-            w.save(folder / w.METADATA, meta | {"is_private": fault != "public"})
+            w.save(
+                folder / w.METADATA,
+                meta
+                | {
+                    "is_private": fault != "public",
+                    "enable_internet": fault == "network",
+                },
+            )
             (folder / "script.py").write_text(
                 source if fault != "source" else "other", "utf-8"
             )
         else:
-            assert fault == "stale"
-            w.save(folder / "result.json", {"schema": 1, "run_id": "old"})
+            assert fault in ("stale", "mode")
+            w.save(
+                folder / "result.json",
+                {
+                    "schema": 1,
+                    "run_id": "old" if fault == "stale" else RUN,
+                    "mode": "live",
+                },
+            )
 
     folder = tmp_path / RUN
     folder.mkdir()
     monkeypatch.setattr(w, "cli", cli)
     with pytest.raises(w.Stopped):
         w.fetch(
-            folder, {"ref": ref, "metadata": meta, "source_sha256": w.digest(source)}
+            folder,
+            {
+                "ref": ref,
+                "mode": "gpu",
+                "metadata": meta,
+                "source_sha256": w.digest(source),
+            },
         )
     assert not (folder / "result.json").exists()
 

@@ -3,8 +3,9 @@
 This optional research workflow runs from the development terminal. The
 installed ForgeAI application has no Kaggle dependency. The only upload
 is a reviewed, self-contained diagnostic and its private kernel metadata.
-No checkout, model, workspace, session history, credentials or datasets
-are attached. Results are files, never a remote inference endpoint.
+Only `--live` embeds an allowlisted committed ForgeAI snapshot. The working
+tree, local models, private workspaces, history and credentials stay local.
+Results are files, never a remote inference endpoint.
 
 ## Run from the repository root
 
@@ -21,7 +22,8 @@ python -I -B research/kaggle/workflow.py run
 `check` validates the payload, owner and remaining GPU time without starting
 a notebook. `run` repeats preflight, submits **one new private job**, waits,
 downloads and checks its result. Internet is off by default. Use `run --ollama`
-**instead** for the model-free runtime test described below. Each new `run`
+**instead** for the model-free runtime test, or `check --live` followed
+by one authorized `run --live` for the controlled model experiment. Each new `run`
 or `submit` consumes free quota. Do not run both examples for the same job.
 
 For separate steps, use the 12-character ID printed at submission in place
@@ -51,9 +53,10 @@ owner before `/forgeai-gpu` in the template. The CLI identity must match.
 |---|---|
 | `experiment.json` | Accelerator, execution and wait limits, reviewed probe SHA-256 (UTF-8, LF). |
 | `kernel-metadata.json` | Private Python script template, no input sources. The workflow adds a fresh ID to avoid updating an existing notebook. |
-| `gpu_probe.py` | Linux/Python and dependency inventory, RAM, storage, CUDA and per-device computation; optional runtime probe. |
+| `gpu_probe.py` | Host checks, per-device computation, runtime, optional provisioning, model checks and inference. |
+| `smoke.py` | Live-only disposable projects with exact plan, diff, file-hash and command approvals. |
 | `workflow.py` | `check`, `submit`, `monitor`, `fetch`, `analyze`, `resume` and combined `run`. |
-| `test_workflow.py` | Offline negative controls. |
+| `test_workflow.py`, `test_live.py` | Offline controls, including a scripted run of the committed controller. |
 | `results/RUN_ID/` | Ignored local `run.json` (settings, source digest and version), `events.jsonl` (UTC) and `result.json` (measurements). |
 
 - `kaggle quota --format json` must show enough GPU time for the entire
@@ -71,9 +74,10 @@ owner before `/forgeai-gpu` in the template. The CLI identity must match.
   `A[i,j] = (64*i + j) % 17`. After synchronization and transfer, the
   GPU result's sum and SHA-256 of all 4,096 entries must match a separate
   local calculation. CUDA availability or a completed job alone cannot pass.
-- Default remote time limits: 180 seconds (GPU only), 420 seconds (with
-  Ollama). Local status checks back off from 30 to 120 seconds while queued,
-  returning to 30 seconds while running. Each wait lasts at most 12 minutes,
+- Default remote time limits: 180 seconds (GPU only), 420 seconds (runtime),
+  3,600 seconds (live). Local status checks back off from 30 to 120 seconds
+  while queued, returning to 30 seconds while running. Each wait lasts at
+  most 12 minutes (90 minutes live),
   including one delayed retry for an interrupted status request. `--once`
   never retries. CLI deadlines are 45 seconds, 90 for push.
   A local timeout or Ctrl+C does **not** cancel the remote job. Inspect the
@@ -94,10 +98,63 @@ The owned process has a temporary home and empty model directory,
 `OLLAMA_HOST=127.0.0.1:11434` and `OLLAMA_NO_CLOUD=1`. The probe checks
 version, `/api/status` → `cloud.disabled`, `/api/tags`, a deliberate
 missing-model request with a tool schema, and CUDA discovery in the
-server's own log. It terminates only its child, checks port closure and
+server's own log. Startup has a shared 120-second deadline, 10-second
+metadata timeouts, bounded retries, process checks and a Linux listener
+check. It terminates only its process group, checks port closure and
 removes the temporary home. A missing-model response is a negative
 control; real native tool calls, VRAM offload and generation require a
 separately approved model. No tunnels or browser-facing listeners.
+
+## One private live experiment
+
+Use only with explicit permission for a new run, the snapshot and the model.
+`check --live` needs Git history containing `5076d2217ade9973a5f01d7cd51d31d17aeb58e5`.
+The workflow reads 22 blobs from that exact commit: `src/forgeai/*.py`,
+`README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `pyproject.toml` and
+`uv.lock`. It verifies the deterministic tar and encoded payload digests,
+injects the payload and the separately pinned smoke script in memory and
+rejects scripts over 512 KiB. Neither diagnostic-only mode embeds these
+files. The Linux job checks archive and member hashes before extraction.
+
+1. Require two T4 devices with compute capability 7.5, real CUDA products,
+   an identified driver, at least 24 GiB RAM within the cgroup limit,
+   12 GiB available RAM and 20 GiB temporary space. Check the weight blob
+   plus 1 GiB against each card separately. At least one must fit. This
+   is an admission rule, not a prediction of residency.
+2. Require the runtime checks above. Verify official
+   [uv 0.13.10](https://github.com/astral-sh/uv/releases/tag/0.13.10)
+   and [CPython 3.12.16](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215)
+   archives by size and digest. Use private managed-Python, cache and venv
+   paths, `uv sync --locked --no-dev`, `uv pip check`, dependency and
+   import checks, and ForgeAI's expected `ModelMissing` result. The project
+   pins Hatchling 1.33.0 separately; isolated builds need PyPI access and
+   the runtime lock does not pin every transitive build dependency.
+3. Recheck temporary space and pull only
+   [`gpt-oss:20b`](https://ollama.com/library/gpt-oss:20b) into the fresh
+   model directory. A transport interruption permits one bounded retry
+   within the same job. Verify manifest, five blobs, tag, GGUF/MXFP4,
+   Apache-2.0 text, local capabilities and advertised thinking levels.
+   Stop before inference on mismatches. Pull progress is separate from
+   verified file sizes and does not measure network protocol overhead.
+4. Use 8,192 context, one request at a time, temperature 0.1, explicit
+   low/medium/high effort and per-request generation caps. Check cold and
+   warm streaming, coding by AST comparison, logic, ordered planning,
+   JSON, native calls and continuation, reasoning separation, stream
+   cancellation and HTTP 400 recovery. Report same-response versus
+   sequential tool calls. TTFT starts at request and includes the first
+   nonempty thinking, answer or call chunk. Closing an unfinished stream
+   and checking recovery does not measure server-side cancellation latency.
+   Compare `/api/ps` residency with sampled per-GPU utilization and memory;
+   RAM is host-wide. Non-VRAM bytes are an estimate, not process RSS.
+5. Only after the standalone checks pass, run Ask, Plan, repair and
+   workspace-boundary cases for at most 540 seconds. Build uses the normal
+   plan-edit callback to substitute reviewed steps. The only acceptable
+   change is the exact subtraction-to-addition diff. Test execution
+   requires the expected interpreter, argv, cwd, timeout and file hashes.
+   Two direct registry rejection controls are separate from model calls.
+   Sessions, server logs and weights stay in the temporary tree. Only a
+   bounded `result.json` with metrics and short sanitized answer excerpts
+   is written to working storage. Reasoning text is discarded.
 
 ## Maintaining the experiment
 
@@ -112,7 +169,7 @@ Run the offline controls from the existing project environment:
 
 ```powershell
 $env:UV_PROJECT_ENVIRONMENT = Join-Path $env:LOCALAPPDATA 'ForgeAI\venv'
-uv run --locked --no-sync python -m pytest -q research/kaggle/test_workflow.py
+uv run --locked --no-sync python -m pytest -q research/kaggle
 ```
 
 See [progress and compatibility findings](PROGRESS.md) and the

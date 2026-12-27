@@ -1,11 +1,32 @@
-# Phase 21 · Kaggle research and compatibility
+# Kaggle research and compatibility
 
 These notes belong to the research checkout. `docs/PROGRESS.md` is a
 packaged input to the unpublished v0.1.1 candidate at `08a323a`.
 Keep the research code, account-specific results and logs outside the
 installer, source distribution and wheel.
 
-## Validation · 2026-12-27
+## Phases 21B and 22B · pre-submission review · 2026-12-27
+
+- Added the [bounded live workflow](README.md#one-private-live-experiment).
+  The 331,453-byte staged live script includes only the reviewed diagnostic,
+  fixture runner and a verified source archive of `5076d22` (22 files,
+  539,815 source bytes). It excludes the uncommitted reasoning work.
+  Canonical tar SHA-256:
+  `8b0c12ad8ca22048e8594fd0b0e25ffc28eeafa58c5288a13cecbe2eadda0a00`.
+- Windows Python 3.12.16: locked sync, 439 project tests passed / one skipped,
+  43 offline research tests passed, Ruff lint and format passed, separate
+  temporary sdist/wheel build passed. All four candidate hashes matched
+  the original handoff. The local endpoint was initially down. A temporary
+  owned Ollama 0.40.19 server passed metadata readiness, local-only and
+  installed-model checks after HTTP readiness polling. Its port closed.
+- **Scripted only:** four fixture cases ran against the committed controller
+  and real registry with synthetic replies. The standalone scorer and
+  evidence validator were also exercised on synthetic responses. These do
+  not establish GPU generation, runtime 0.40.26 or GPT-OSS compatibility.
+- The earlier authenticated shell ended. The current session's `check --live`
+  stopped at quota authentication; no live submission at this checkpoint.
+
+## Phase 21 · validation · 2026-12-27
 
 - Windows x64, project Python 3.12, preinstalled Kaggle CLI 2.2.6. The
   authenticated Command Prompt passed the account and free GPU quota checks.
@@ -60,7 +81,7 @@ installer, source distribution and wheel.
   provenance and false CUDA positives. All four candidate sizes and
   SHA-256 hashes matched the original handoff.
 
-## Execution boundary
+## Phase 21 execution boundary
 
 The Windows client in [workflow.py](workflow.py) uses the installed CLI
 and a dedicated temporary upload directory. Kaggle receives one synthetic
@@ -70,7 +91,7 @@ is disabled for the basic computation. The optional Ollama probe downloads
 the pinned Linux runtime in the notebook. Neither mode mounts the project
 or forwards the local inference port.
 
-## ForgeAI on Kaggle
+## Phase 21 compatibility assessment
 
 This is a compatibility assessment of the existing source. The diagnostic
 does not install or execute ForgeAI on Kaggle.

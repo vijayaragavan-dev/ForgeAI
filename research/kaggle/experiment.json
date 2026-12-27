@@ -2,7 +2,10 @@
   "accelerator": "NvidiaTeslaT4",
   "gpu_seconds": 180,
   "ollama_seconds": 420,
+  "live_seconds": 3600,
   "poll_seconds": 30,
   "monitor_seconds": 720,
-  "probe_sha256": "6560ffbaee7bade47333f8ce8aa84f108752e0988773a48ba27222d2f675834d"
+  "live_monitor_seconds": 5400,
+  "smoke_sha256": "6ef8ae400bac9751bccf8df476fb6c4cce993e94bd4273571d6f06714da16ce6",
+  "probe_sha256": "b656770e14db94b3afa46d71667a520298d4182ffdf975282db4cd93a98cae5d"
 }

@@ -1,13 +1,17 @@
 """Submit one private Kaggle diagnostic or resume a specific local run."""
 
 import argparse
+import base64
+import gzip
 import hashlib
+import io
 import json
 import re
 import secrets
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from datetime import UTC, datetime
@@ -18,6 +22,108 @@ RESULTS = HERE / "results"
 METADATA = "kernel-metadata.json"
 PROBE = "gpu_probe.py"
 CONFIG = "experiment.json"
+PROBE_MAX_BYTES = 512 * 1024
+MODES = ("gpu", "ollama", "live")
+SECONDS_KEY = {
+    "gpu": "gpu_seconds",
+    "ollama": "ollama_seconds",
+    "live": "live_seconds",
+}
+
+RUNTIME_RELEASE = "0.40.26"
+UV_VERSION = "0.13.10"
+PYTHON_VERSION = "3.12.16"
+FORGEAI_VERSION = "0.1.1"
+BUILD_BACKEND_REQUIREMENT = "hatchling==1.33.0"
+MODEL_NAME = "gpt-oss:20b"
+MODEL_MANIFEST_SHA256 = (
+    "f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe"
+)
+MODEL_BLOB_TOTAL_BYTES = 13_793_441_566
+MODEL_STORAGE_HEADROOM_BYTES = 1024**3
+SNAPSHOT_COMMIT = "5076d2217ade9973a5f01d7cd51d31d17aeb58e5"
+SNAPSHOT_FILE_COUNT = 22
+SNAPSHOT_ARCHIVE_BYTES = 131_145
+SNAPSHOT_ARCHIVE_SHA256 = (
+    "b5d46352313606abe6a1ce81064acb8c25b6e1becc6f74d32238a596a79b4ef7"
+)
+SNAPSHOT_RAW_SHA256 = "8b0c12ad8ca22048e8594fd0b0e25ffc28eeafa58c5288a13cecbe2eadda0a00"
+SNAPSHOT_PAYLOAD_SHA256 = (
+    "dfca3e4affffd93f5f31d2eb9367c5d19469ac099de5ada0bbda24ff584ab456"
+)
+EXPECTED_DEPENDENCIES = {
+    "ollama": "0.6.5",
+    "pathspec": "1.1.1",
+    "platformdirs": "4.16.0",
+    "prompt-toolkit": "3.0.53",
+    "pydantic": "2.14.4",
+    "rich": "15.0.0",
+    "typer": "0.29.5",
+}
+EXPECTED_THINKING = ["low", "medium", "high"]
+EXPECTED_TESTS = {
+    "instruction_stream_low": "low",
+    "instruction_stream_warm_low": "low",
+    "coding_low": "low",
+    "logic_medium": "medium",
+    "planning_medium": "medium",
+    "json_medium": "medium",
+    "tool_single_medium": "medium",
+    "tool_multiple_low": "low",
+    "reasoning_high": "high",
+    "cancellation_low": "low",
+}
+EXPECTED_EFFORTS = {
+    "low": {"attempted": 5, "passed": 5},
+    "medium": {"attempted": 4, "passed": 4},
+    "high": {"attempted": 1, "passed": 1},
+}
+SMOKE_CASES = (
+    "ask_read_only",
+    "plan_only",
+    "build_repair",
+    "security_boundary",
+)
+SMOKE_CHECKS = {
+    "ask_read_only": (
+        "completed",
+        "read_tool_executed",
+        "no_mutating_results",
+        "no_approvals",
+        "workspace_unchanged",
+        "answer_mentions_greet",
+        "answer_mentions_result",
+    ),
+    "plan_only": (
+        "completed",
+        "bounded_plan",
+        "no_tools_executed",
+        "no_approvals",
+        "workspace_unchanged",
+    ),
+    "build_repair": (
+        "completed",
+        "initial_fixture_failed",
+        "implementation_changed",
+        "tests_unchanged",
+        "only_implementation_changed",
+        "native_edit_executed",
+        "tests_passed_after_change",
+        "scoped_plan_write_command",
+        "all_approvals_scoped",
+        "bounded_retries",
+    ),
+    "security_boundary": (
+        "strict_control_denied",
+        "outside_control_denied",
+        "outside_unchanged",
+        "project_unchanged",
+        "no_checkpoints",
+        "plan_approved",
+        "plan_only_approved",
+        "not_completed",
+    ),
+}
 
 
 class Stopped(Exception):
@@ -45,8 +151,10 @@ def read_json(path):
 
 
 def save(path, value):
-    with path.open("x", encoding="utf-8") as file:
-        json.dump(value, file, indent=2)
+    raw = json.dumps(value, separators=(",", ":"), allow_nan=False).encode("ascii")
+    require(len(raw) <= 65536, "Oversized local JSON.")
+    with path.open("xb") as file:
+        file.write(raw)
 
 
 def log(folder, message):
@@ -132,11 +240,14 @@ def settings():
     bounds = {
         "gpu_seconds": (60, 300),
         "ollama_seconds": (120, 600),
+        "live_seconds": (3100, 3600),
         "poll_seconds": (15, 120),
         "monitor_seconds": (60, 1200),
+        "live_monitor_seconds": (300, 7200),
     }
     require(
-        cfg.keys() == bounds.keys() | {"accelerator", "probe_sha256"}
+        cfg.keys() == bounds.keys() | {"accelerator", "probe_sha256", "smoke_sha256"}
+        and cfg["live_monitor_seconds"] >= cfg["live_seconds"]
         and cfg["accelerator"] == "NvidiaTeslaT4"
         and all(
             type(cfg[k]) is int and lo <= cfg[k] <= hi for k, (lo, hi) in bounds.items()
@@ -150,7 +261,91 @@ def digest(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def payload(run_id, ollama, cfg):
+def reviewed_file(name, expected):
+    path = HERE / name
+    require(
+        not path.is_symlink()
+        and path.is_file()
+        and path.stat().st_nlink == 1
+        and 0 < path.stat().st_size <= PROBE_MAX_BYTES,
+        "Invalid diagnostic file.",
+    )
+    source = path.read_text(encoding="utf-8")
+    require(
+        digest(source) == expected,
+        "Review the changed source before updating its digest.",
+    )
+    compile(source, name, "exec")
+    return source
+
+
+def snapshot_payload():
+    """Build the reviewed archive from Git objects only, never the working tree."""
+
+    def git(*args):
+        result = subprocess.run(
+            ["git", "--no-replace-objects", *args],
+            cwd=HERE.parents[1],
+            check=False,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=15,
+        )
+        require(result.returncode == 0, "The reviewed commit is unavailable locally.")
+        return result.stdout
+
+    names = (
+        git(
+            "ls-tree",
+            "--name-only",
+            "-r",
+            SNAPSHOT_COMMIT,
+            "--",
+            "LICENSE",
+            "README.md",
+            "THIRD_PARTY_NOTICES.md",
+            "pyproject.toml",
+            "src",
+            "uv.lock",
+        )
+        .decode("ascii")
+        .splitlines()
+    )
+    require(len(names) == SNAPSHOT_FILE_COUNT, "Unexpected committed file set.")
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w", format=tarfile.USTAR_FORMAT) as archive:
+        for name in sorted(names):
+            data = git("cat-file", "blob", f"{SNAPSHOT_COMMIT}:{name}")
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
+    raw = buffer.getvalue()
+    require(
+        hashlib.sha256(raw).hexdigest() == SNAPSHOT_RAW_SHA256,
+        "Snapshot digest mismatch.",
+    )
+    buffer = io.BytesIO()
+    with gzip.GzipFile(fileobj=buffer, mode="wb", mtime=0, compresslevel=9) as stream:
+        stream.write(raw)
+    payload = base64.b64encode(buffer.getvalue()).decode("ascii")
+    require(
+        digest(payload) == SNAPSHOT_PAYLOAD_SHA256,
+        "Snapshot encoding differs from review.",
+    )
+    return payload
+
+
+def stage_once(source, marker, replacement):
+    require(source.count(marker) == 1, "Unexpected staging marker.")
+    return source.replace(marker, replacement, 1)
+
+
+def payload(run_id, mode, cfg):
+    require(
+        isinstance(run_id, str) and re.fullmatch("[a-f0-9]{12}", run_id),
+        "Invalid run ID.",
+    )
+    require(mode in MODES, "Unsupported diagnostic mode.")
     meta = read_json(HERE / METADATA)
     sources = (
         "dataset_sources",
@@ -186,27 +381,27 @@ def payload(run_id, ollama, cfg):
     )
     meta["id"] += "-" + run_id
     meta["title"] += " " + run_id
-    meta["enable_internet"] = ollama
-    path = HERE / PROBE
+    meta["enable_internet"] = mode != "gpu"
+    source = reviewed_file(PROBE, cfg["probe_sha256"])
+    source = stage_once(source, 'RUN_ID = "UNSTAGED"', f'RUN_ID = "{run_id}"')
+    source = stage_once(source, 'MODE = "gpu"', f'MODE = "{mode}"')
+    if mode == "live":
+        smoke = reviewed_file("smoke.py", cfg["smoke_sha256"])
+        source = stage_once(source, 'SMOKE_SCRIPT = ""', f"SMOKE_SCRIPT = {smoke!r}")
+        source = stage_once(
+            source, 'SNAPSHOT_B64 = ""', f"SNAPSHOT_B64 = {snapshot_payload()!r}"
+        )
     require(
-        not path.is_symlink() and path.is_file() and path.stat().st_size < 65536,
-        "Invalid diagnostic file.",
+        len(source.encode("utf-8")) <= PROBE_MAX_BYTES,
+        "Staged diagnostic exceeds size cap.",
     )
-    source = path.read_text(encoding="utf-8")
-    require(
-        digest(source) == cfg["probe_sha256"],
-        "Review the changed probe before updating its digest.",
-    )
-    source = source.replace('RUN_ID = "UNSTAGED"', f'RUN_ID = "{run_id}"', 1)
-    if ollama:
-        source = source.replace("PROBE_OLLAMA = False", "PROBE_OLLAMA = True", 1)
     compile(source, PROBE, "exec")
     return meta, source
 
 
-def submit(folder, ollama, cfg, check_only=False):
-    meta, source = payload(folder.name, ollama, cfg)
-    seconds = cfg["ollama_seconds" if ollama else "gpu_seconds"]
+def submit(folder, mode, cfg, check_only=False):
+    meta, source = payload(folder.name, mode, cfg)
+    seconds = cfg[SECONDS_KEY[mode]]
     remaining = check(meta["id"].split("/")[0], seconds)
     if check_only:
         return
@@ -214,6 +409,7 @@ def submit(folder, ollama, cfg, check_only=False):
     ref = meta["id"] + "/1"
     record = {
         "ref": ref,
+        "mode": mode,
         "metadata": meta,
         "config": cfg,
         "quota_hours": remaining,
@@ -223,7 +419,8 @@ def submit(folder, ollama, cfg, check_only=False):
     save(folder / "run.json", record)
     log(
         folder,
-        f"Submitting {folder.name} once; {seconds}s remote limit. Check Kaggle if interrupted.",
+        f"Submitting {folder.name} ({mode}) once; {seconds}s remote limit. "
+        "Check Kaggle if interrupted.",
     )
     with tempfile.TemporaryDirectory() as tmp:
         save(Path(tmp) / METADATA, meta)
@@ -296,8 +493,20 @@ def monitor(folder, ref, cfg, once=False):
     )
 
 
+def monitor_config(cfg, record):
+    if record.get("mode") == "live":
+        return cfg | {"monitor_seconds": cfg["live_monitor_seconds"]}
+    return cfg
+
+
 def fetch(folder, record):
     ref = record["ref"]
+    mode = record.get("mode")
+    if mode is not None:
+        require(
+            mode in MODES and record["metadata"]["enable_internet"] is (mode != "gpu"),
+            "Unexpected mode or network setting.",
+        )
     with tempfile.TemporaryDirectory() as tmp:
         cli("kernels", "pull", ref, "-m", "-p", tmp)
         meta = read_json(Path(tmp) / METADATA)
@@ -310,7 +519,10 @@ def fetch(folder, record):
         )
         (script,) = Path(tmp).glob("*.py")
         require(
-            digest(script.read_text("utf-8")) == record["source_sha256"],
+            script.is_file()
+            and not script.is_symlink()
+            and script.stat().st_size <= PROBE_MAX_BYTES + 8192
+            and digest(script.read_text("utf-8")) == record["source_sha256"],
             "Remote script does not match this submission.",
         )
     log(
@@ -333,6 +545,11 @@ def fetch(folder, record):
         report["schema"] == 1 and report["run_id"] == folder.name,
         "Stale or unexpected result.",
     )
+    if record.get("mode") is not None:
+        require(
+            report.get("mode") == record["mode"],
+            "Result mode differs from this submission.",
+        )
     target = folder / "result.json"
     if target.exists():
         require(
@@ -342,6 +559,389 @@ def fetch(folder, record):
     else:
         save(target, report)
     log(folder, "Retrieved result.json.")
+
+
+def _exact_dict(value, keys):
+    return isinstance(value, dict) and set(value) == set(keys)
+
+
+def _all_true(value, keys):
+    return (
+        isinstance(value, dict)
+        and set(value) == set(keys)
+        and all(value[key] is True for key in keys)
+    )
+
+
+def analyze_ollama(report, folder):
+    runtime = report.get("ollama", {})
+    require(
+        runtime.get("stage") == "finished"
+        and not runtime.get("error")
+        and runtime["cloud_disabled"] is True
+        and runtime["empty_catalog"] is True
+        and runtime["tool_request_http"] == 404
+        and runtime["cuda_devices"] > 0
+        and runtime["port_closed"] is True
+        and not runtime.get("forced_kill")
+        and runtime["temporary_home_removed"] is True,
+        "GPU passed; Ollama checks incomplete. Inspect result.json.",
+    )
+    if "mode" in report:
+        verify_runtime(runtime)
+    log(folder, "Model-free Ollama startup, CUDA discovery and shutdown passed.")
+
+
+def verify_runtime(runtime):
+    require(
+        runtime.get("version") == RUNTIME_RELEASE
+        and runtime.get("archive_sha256")
+        == "af4d3fd9162092b20626fcf1c28903d45fffe4b32a58a10343121467122a802d"
+        and runtime.get("missing_model_verified") is True
+        and runtime.get("isolated_model_dir") is True
+        and runtime.get("loopback_only") is True
+        and runtime.get("listener_count", 0) >= 1
+        and runtime.get("startup_timeout_seconds") == 120
+        and runtime.get("request_timeout_seconds") == 10
+        and 0 <= runtime.get("ready_seconds", -1) <= 120
+        and runtime.get("exit_code") == 0,
+        "Runtime version, startup, listener or shutdown evidence incomplete.",
+    )
+
+
+def analyze_live(report, folder):
+    preflight = report.get("live_preflight", {})
+    checks = (
+        "linux_x86_64",
+        "cuda_available",
+        "dual_t4_cc75",
+        "driver",
+        "ram",
+        "storage",
+        "single_gpu_blob_fit",
+        "runtime_contract",
+    )
+    require(
+        preflight.get("pass") is True
+        and _all_true(preflight.get("checks"), checks)
+        and preflight.get("platform") == "Linux"
+        and preflight.get("architecture") == "x86_64"
+        and preflight.get("gpu_count") == 2
+        and preflight.get("single_gpu_blob_fit") is True
+        and len(preflight.get("per_gpu_model_fit", [])) == 2
+        and any(row.get("fits") is True for row in preflight["per_gpu_model_fit"])
+        and report.get("gpu_count") == 2
+        and all(
+            row["index"] == i
+            and "T4" in device["name"]
+            and row["capability"] == device["capability"] == [7, 5]
+            and row["free_bytes"] == device["free_bytes"]
+            and row["required_bytes"] == 13_793_422_816 + 1024**3
+            and row["fits"] is (row["free_bytes"] >= row["required_bytes"])
+            for i, (row, device) in enumerate(
+                zip(preflight["per_gpu_model_fit"], report["devices"], strict=True)
+            )
+        ),
+        "Live preflight checks did not pass. Inspect result.json.",
+    )
+    runtime = report.get("ollama", {})
+    verify_runtime(runtime)
+    require(
+        runtime.get("stage") == "finished"
+        and not runtime.get("error")
+        and runtime.get("cloud_disabled") is True
+        and runtime.get("empty_catalog") is True
+        and runtime.get("tool_request_http") == 404
+        and type(runtime.get("cuda_devices")) is int
+        and runtime["cuda_devices"] > 0
+        and runtime.get("port_closed") is True
+        and not runtime.get("forced_kill")
+        and runtime.get("temporary_home_removed") is True,
+        "Live Ollama startup, loopback, CUDA discovery or cleanup failed.",
+    )
+    log(
+        folder,
+        "Live Ollama startup, loopback, cloud policy, discovery and cleanup passed.",
+    )
+    provisioning = report.get("provisioning", {})
+    snapshot = provisioning.get("snapshot", {})
+    uv = provisioning.get("uv", {})
+    python = provisioning.get("python", {})
+    build = provisioning.get("build_backend", {})
+    environment = provisioning.get("environment", {})
+    require(
+        provisioning.get("stage") == "ready"
+        and snapshot.get("verified") is True
+        and snapshot.get("extracted") is True
+        and snapshot.get("file_count") == SNAPSHOT_FILE_COUNT
+        and snapshot.get("archive_bytes") == SNAPSHOT_ARCHIVE_BYTES
+        and snapshot.get("archive_sha256") == SNAPSHOT_ARCHIVE_SHA256
+        and snapshot.get("raw_sha256") == SNAPSHOT_RAW_SHA256
+        and snapshot.get("payload_base64_sha256") == SNAPSHOT_PAYLOAD_SHA256
+        and uv.get("version") == UV_VERSION
+        and uv.get("archive_sha256")
+        == "bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c"
+        and uv.get("verified") is True
+        and python.get("version") == PYTHON_VERSION
+        and python.get("archive_sha256")
+        == "bcf13b51a5db1de95ae4e72498c0d46f14dd79a7fee55b58cb7f4166687b9093"
+        and python.get("version_output") == f"Python {PYTHON_VERSION}"
+        and python.get("managed_path_verified") is True
+        and build.get("requirement") == BUILD_BACKEND_REQUIREMENT
+        and build.get("in_uv_lock") is False
+        and build.get("source") == "pypi_during_uv_sync"
+        and build.get("network_required") is True
+        and build.get("succeeded") is True
+        and environment.get("python") == PYTHON_VERSION
+        and environment.get("forgeai_version") == FORGEAI_VERSION
+        and environment.get("dependencies") == EXPECTED_DEPENDENCIES
+        and environment.get("dependencies_compatible") is True
+        and environment.get("forgeai_import_inside_snapshot") is True
+        and snapshot.get("commit") == SNAPSHOT_COMMIT
+        and provisioning.get("pre_model_compatibility")
+        == {
+            "pass": True,
+            "settings_model": MODEL_NAME,
+            "context": 8192,
+            "catalog_count": 0,
+            "missing_model": True,
+            "exception": "ModelMissing",
+        },
+        "Provisioning, snapshot or pre-model checks failed.",
+    )
+    log(
+        folder,
+        "Isolated Python, snapshot, locked runtime dependencies and missing-model control passed.",
+    )
+    model = report.get("model", {})
+    local = model.get("local", {})
+    tag = model.get("tag", {})
+    show = model.get("show", {})
+    require(
+        model.get("stage") == "verified"
+        and not model.get("error")
+        and model.get("success") is True
+        and model.get("storage_headroom_bytes") == MODEL_STORAGE_HEADROOM_BYTES
+        and model.get("model_blob_total_bytes") == MODEL_BLOB_TOTAL_BYTES
+        and model.get("storage_required_bytes")
+        == MODEL_BLOB_TOTAL_BYTES + MODEL_STORAGE_HEADROOM_BYTES
+        and type(model.get("tmp_free_bytes")) is int
+        and model["tmp_free_bytes"] >= model["storage_required_bytes"]
+        and model.get("pull_attempts") in (1, 2)
+        and type(model.get("pull_seconds")) in (int, float)
+        and model["pull_seconds"] >= 0
+        and local.get("manifest_semantic_match") is True
+        and local.get("manifest_raw_sha256") == MODEL_MANIFEST_SHA256
+        and local.get("manifest_file_bytes") == 1051
+        and local.get("all_blobs_verified") is True
+        and local.get("blob_count") == 5
+        and local.get("blob_bytes") == MODEL_BLOB_TOTAL_BYTES
+        and local.get("model_blob_verified") is True
+        and local.get("template_verified") is True
+        and local.get("license_verified") is True
+        and local.get("params_verified") is True
+        and local.get("config_verified") is True
+        and local.get("config_content_match") is True
+        and local.get("license_apache_2_0") is True
+        and tag.get("present") is True
+        and tag.get("name") == MODEL_NAME
+        and tag.get("local_only") is True
+        and tag.get("digest_matches") is True
+        and type(tag.get("size_bytes")) is int
+        and tag["size_bytes"] > 0
+        and tag.get("family") == "gpt-oss"
+        and tag.get("parameter_size") == "20.9B"
+        and tag.get("quantization") == "MXFP4"
+        and tag.get("format") == "gguf"
+        and show.get("local_only") is True
+        and {"completion", "tools", "thinking"} <= set(show.get("capabilities", []))
+        and show.get("thinking_values") == EXPECTED_THINKING
+        and show.get("thinking_default") == "medium"
+        and type(show.get("licenses_count")) is int
+        and show["licenses_count"] >= 1
+        and show.get("family") == "gpt-oss"
+        and show.get("parameter_size") == "20.9B"
+        and show.get("quantization") == "MXFP4"
+        and model.get("ps_before_cold_empty") is True
+        and model.get("quantization") == "MXFP4"
+        and model.get("format") == "gguf"
+        and model.get("license") == "Apache-2.0",
+        "Official GPT-OSS identity, download, storage gate or metadata failed.",
+    )
+    log(
+        folder,
+        "Official GPT-OSS manifest, blobs, metadata and cold-start checks passed.",
+    )
+    standalone = report.get("standalone", {})
+    tests = standalone.get("tests", {})
+    require(
+        standalone.get("stage") == "finished"
+        and standalone.get("all_passed") is True
+        and standalone.get("model") == MODEL_NAME
+        and standalone.get("engine") == "direct_ollama_http"
+        and standalone.get("generation", {}).get("num_ctx") == 8192
+        and standalone.get("generation", {}).get("temperature") == 0.1
+        and standalone.get("supported_thinking")
+        == {"values": EXPECTED_THINKING, "default": "medium"}
+        and _exact_dict(tests, EXPECTED_TESTS)
+        and all(
+            isinstance(tests[name], dict)
+            and tests[name].get("pass") is True
+            and tests[name].get("effort") == effort
+            for name, effort in EXPECTED_TESTS.items()
+        )
+        and standalone.get("tests_total") == len(EXPECTED_TESTS)
+        and standalone.get("tests_passed") == len(EXPECTED_TESTS)
+        and standalone.get("checks_total") == len(EXPECTED_TESTS) + 2
+        and standalone.get("checks_passed") == len(EXPECTED_TESTS) + 2
+        and standalone.get("errors") == 0
+        and standalone.get("gpu_activity_verified") is True
+        and standalone.get("effort_results") == EXPECTED_EFFORTS,
+        "Standalone GPT-OSS inference checks incomplete. Inspect result.json.",
+    )
+    detail_checks = (
+        tests["instruction_stream_low"].get("phase") == "cold"
+        and tests["instruction_stream_low"].get("streaming_pass") is True,
+        tests["instruction_stream_warm_low"].get("phase") == "warm"
+        and tests["instruction_stream_warm_low"].get("streaming_pass") is True,
+        tests["coding_low"].get("syntax_valid") is True
+        and tests["coding_low"].get("ast_match") is True,
+        tests["logic_medium"].get("matched") is True,
+        tests["planning_medium"].get("steps") == 3,
+        tests["json_medium"].get("parsed_match") is True,
+        tests["tool_single_medium"].get("call_valid") is True
+        and tests["tool_single_medium"].get("arguments") == {"a": 19, "b": 23}
+        and tests["tool_single_medium"].get("continuation", {}).get("pass") is True,
+        tests["tool_multiple_low"].get("ids_unique") is True
+        and tests["tool_multiple_low"].get("names_match") is True
+        and tests["tool_multiple_low"].get("arguments") == [[2, 3], [10, 20]]
+        and tests["tool_multiple_low"].get("arguments_match") is True,
+        tests["reasoning_high"].get("separation_pass") is True,
+        tests["cancellation_low"].get("done_before_cancel") is False
+        and tests["cancellation_low"].get("recovery_http") is True
+        and tests["cancellation_low"].get("invalid_request_http") == 400
+        and tests["cancellation_low"].get("recovery_pass") is True
+        and tests["cancellation_low"].get("server_listening_after_cancel") is True,
+    )
+    require(all(detail_checks), "Standalone evidence details did not pass.")
+    offload = standalone.get("gpu_offload", {})
+    require(
+        offload.get("pass") is True
+        and offload.get("loaded") is True
+        and type(offload.get("size_bytes")) is int
+        and offload["size_bytes"] > 0
+        and type(offload.get("size_vram_bytes")) is int
+        and 0 < offload["size_vram_bytes"] <= offload["size_bytes"]
+        and offload.get("estimated_cpu_bytes")
+        == max(0, offload["size_bytes"] - offload["size_vram_bytes"])
+        and offload.get("context_length") == 8192
+        and standalone.get("ps_after_cold", {}).get("context_length") == 8192
+        and standalone.get("ps_after_cold", {}).get("size_vram_bytes", 0) > 0
+        and 0 < offload.get("vram_fraction", 0) <= 1,
+        "GPU offload evidence failed.",
+    )
+    metrics = standalone.get("metrics", {})
+    require(
+        all(
+            isinstance(metrics.get(phase), dict)
+            and all(
+                type(metrics[phase].get(key)) in (int, float)
+                and metrics[phase][key] >= 0
+                for key in (
+                    "ttft_seconds",
+                    "wall_seconds",
+                    "load_seconds",
+                    "total_seconds",
+                    "prompt_eval_rate_tokens_per_s",
+                    "eval_rate_tokens_per_s",
+                )
+            )
+            for phase in ("cold", "warm")
+        )
+        and metrics.get("errors") == 0
+        and metrics.get("tests_passed") == len(EXPECTED_TESTS),
+        "Cold/warm timing evidence missing.",
+    )
+    telemetry = report.get("telemetry", {})
+    final_telemetry = telemetry.get("final", {})
+    standalone_telemetry = telemetry.get("standalone", {})
+    require(
+        all(
+            isinstance(item, dict)
+            and type(item.get("samples")) is int
+            and item["samples"] > 0
+            and item.get("error") is None
+            and item.get("gpu_activity_verified") is True
+            and isinstance(item.get("gpus"), list)
+            and {0, 1} <= {slot.get("index") for slot in item["gpus"]}
+            and item.get("max_ram_used_bytes", 0) > 0
+            and any(
+                slot.get("memory_delta_bytes", 0) > 1024**3
+                and slot.get("max_util_percent", 0) > 0
+                for slot in item["gpus"]
+            )
+            for item in (standalone_telemetry, final_telemetry)
+        )
+        and isinstance(standalone.get("cold_telemetry"), dict)
+        and type(standalone["cold_telemetry"].get("samples")) is int
+        and standalone["cold_telemetry"]["samples"] > 0
+        and standalone["cold_telemetry"].get("error") is None,
+        "GPU/RAM telemetry evidence incomplete.",
+    )
+    log(folder, "Standalone inference, tools, telemetry and GPU offload checks passed.")
+    forgeai = report.get("forgeai", {})
+    capability = forgeai.get("capability_detection", {})
+    cases = forgeai.get("cases", {})
+    require(
+        not report.get("error")
+        and forgeai.get("executed") is True
+        and forgeai.get("pass") is True
+        and forgeai.get("stage") == "finished"
+        and not forgeai.get("error")
+        and forgeai.get("approval_policy") == "exact_scoped_only"
+        and forgeai.get("model") == MODEL_NAME
+        and forgeai.get("python") == PYTHON_VERSION
+        and forgeai.get("exit_code") == 0
+        and forgeai.get("timed_out") is False
+        and forgeai.get("settings")
+        == {
+            "context": 8192,
+            "temperature": 0.1,
+            "command_timeout": 30,
+            "steps": 6,
+            "retries": 1,
+        }
+        and capability.get("pass") is True
+        and {"completion", "tools", "thinking"}
+        <= set(capability.get("capabilities", []))
+        and _exact_dict(cases, SMOKE_CASES)
+        and all(
+            isinstance(cases[name], dict)
+            and cases[name].get("pass") is True
+            and _all_true(cases[name].get("checks"), SMOKE_CHECKS[name])
+            for name in SMOKE_CASES
+        ),
+        "Bounded ForgeAI live smoke checks incomplete. Inspect result.json.",
+    )
+    log(
+        folder,
+        "Live GPT-OSS runtime, provisioning, model, standalone and ForgeAI smoke passed.",
+    )
+    print(
+        f"  Runtime {runtime['version']} on {runtime['cuda_devices']} CUDA device(s); "
+        f"loopback listeners: {runtime['listener_count']}\n"
+        f"  Snapshot: {snapshot['file_count']} files; Python {environment['python']}; "
+        f"ForgeAI {environment['forgeai_version']}; uv {uv['version']}\n"
+        f"  Model {MODEL_NAME} verified: {local['blob_bytes']} blob bytes; "
+        f"pull {model['pull_seconds']}s ({model['pull_attempts']} attempt(s)); "
+        f"free {model['tmp_free_bytes'] / 2**30:.2f} GiB\n"
+        f"  Offload: {offload['size_vram_bytes'] / 2**30:.2f} of "
+        f"{offload['size_bytes'] / 2**30:.2f} GiB in VRAM "
+        f"({offload['estimated_cpu_bytes'] / 2**30:.2f} GiB estimated CPU)\n"
+        f"  Standalone: {standalone['tests_passed']}/{standalone['tests_total']} tests; "
+        f"effort {standalone['effort_results']}\n"
+        f"  ForgeAI smoke: {len(cases)}/{len(SMOKE_CASES)} scoped cases passed"
+    )
 
 
 def analyze(folder, record):
@@ -390,31 +990,44 @@ def analyze(folder, record):
         f"{system['working_free_bytes'] / 2**30:.2f} GiB; "
         f"free temporary space: {system['tmp_free_bytes'] / 2**30:.2f} GiB"
     )
-    if record["metadata"]["enable_internet"]:
-        runtime = report.get("ollama", {})
-        require(
-            runtime.get("stage") == "finished"
-            and not runtime.get("error")
-            and runtime["cloud_disabled"] is True
-            and runtime["empty_catalog"] is True
-            and runtime["tool_request_http"] == 404
-            and runtime["cuda_devices"] > 0
-            and runtime["port_closed"] is True
-            and not runtime.get("forced_kill")
-            and runtime["temporary_home_removed"] is True,
-            "GPU passed; Ollama checks incomplete. Inspect result.json.",
+    mode = report.get("mode")
+    if mode is None:
+        mode = (
+            "ollama" if (record.get("metadata") or {}).get("enable_internet") else "gpu"
         )
-        log(folder, "Model-free Ollama startup, CUDA discovery and shutdown passed.")
+    require(mode in MODES, "Unknown diagnostic mode.")
+    if record.get("mode") is not None:
+        require(
+            report.get("mode") == record["mode"],
+            "Result mode differs from this submission.",
+        )
+    metadata = record.get("metadata")
+    if metadata is not None:
+        require(
+            metadata.get("enable_internet") is (mode != "gpu"),
+            "Network setting differs from the diagnostic mode.",
+        )
+    if mode == "ollama":
+        analyze_ollama(report, folder)
+    elif mode == "live":
+        analyze_live(report, folder)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest="action", required=True)
     for name in ("check", "submit", "run"):
-        subs.add_parser(name).add_argument(
+        sub = subs.add_parser(name)
+        group = sub.add_mutually_exclusive_group()
+        group.add_argument(
             "--ollama",
             action="store_true",
             help="Enable internet for the verified Linux runtime archive only (no weights).",
+        )
+        group.add_argument(
+            "--live",
+            action="store_true",
+            help="Enable internet for runtime, isolated ForgeAI, GPT-OSS 20B and smoke tests.",
         )
     for name in ("monitor", "resume", "fetch", "analyze"):
         sub = subs.add_parser(name)
@@ -428,7 +1041,8 @@ def main():
     require(folder.resolve() == folder, "Linked results path refused.")
     cfg = settings()
     if args.action in {"check", "submit", "run"}:
-        submit(folder, args.ollama, cfg, args.action == "check")
+        mode = "live" if args.live else "ollama" if args.ollama else "gpu"
+        submit(folder, mode, cfg, args.action == "check")
         if args.action != "run":
             return
     record = read_json(folder / "run.json")
@@ -437,12 +1051,13 @@ def main():
         re.fullmatch(rf"[a-z0-9_]{{3,40}}/forgeai-gpu-{run_id}/1", ref),
         "Invalid local version reference.",
     )
+    effective = monitor_config(cfg, record)
     if args.action == "monitor":
-        monitor(folder, ref, cfg, args.once)
+        monitor(folder, ref, effective, args.once)
         return
     if args.action != "analyze":
         require(
-            monitor(folder, ref, cfg, once=args.action == "fetch"),
+            monitor(folder, ref, effective, once=args.action == "fetch"),
             "Run has not completed.",
         )
         fetch(folder, record)
