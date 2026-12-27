@@ -17,6 +17,41 @@ installer, source distribution and wheel.
   network setting and SHA-256 of the exact submitted script. These checks
   establish submission, not execution. Keep IDs and raw results under the
   ignored `results/` directory.
+- The private version reached `COMPLETE`. A later authenticated retrieval
+  repeated the version-1 metadata, privacy, network and script-digest
+  checks, downloaded only `result.json`, and analyzed it offline. The raw
+  result, run record and event timestamps remain under ignored `results/`.
+- **GPU execution passed.** The Linux x86_64 image reported Python
+  3.13.16, PyTorch 2.11.0+cu130 with CUDA 13.0 and driver 580.178.04.
+  CUDA was available with two Tesla T4 devices (compute capability 7.5),
+  each 14.56 GiB total / 14.46 GiB free VRAM. Both `cuda:0` and `cuda:1`
+  computed the 64 x 64 product; each sum (`16770560`) and SHA-256
+  `9e1685f0ae930431ce10c239829850f2c66e4179f31e4ac372d7ffabe2b7ecfd`
+  matched the independent local calculation. Reported
+  RAM was 31.35 GiB total / 30.25 GiB available with a 30.00 GiB cgroup
+  limit; free space was 19.50 GiB in `/kaggle/working` and 2,499.50 GiB in
+  `/tmp`.
+- **Ollama runtime checks are incomplete, not passed.** The pinned
+  runtime archive matched its expected SHA-256 and 2,759,385,354 bytes
+  extracted, and the server was listening when the initial metadata
+  request ran. That request raised `TimeoutError` under the probe's
+  2-second HTTP timeout during the `metadata` stage. The owned server
+  exited with status 0 and the loopback port closed, but the result lacks
+  metadata/version, `cloud.disabled`, empty-catalog, missing-model
+  tool-schema request, CUDA-discovery and temporary-home-removal
+  evidence. CUDA discovery count was 0 because the server terminated
+  before the discovery wait could pass; Ollama CUDA discovery remains
+  unverified. No model was pulled or loaded and no inference was
+  attempted. `analyze` therefore exited with
+  "GPU passed; Ollama checks incomplete."
+- **Compatibility limits found.** Kaggle's Python 3.13.16 is outside the
+  project's `requires-python >=3.12,<3.13`, and the image lacks the
+  `ollama` Python package (`null` in the probe record). The ForgeAI
+  application was not installed there. A future approved live test needs
+  a compatible isolated interpreter/environment or a separately reviewed
+  compatibility change, plus a corrected bounded startup wait and explicit
+  approval for model weights. Two T4 GPUs and a passing CUDA probe alone
+  do not establish GPT-OSS 20B readiness, tool calling or performance.
 - The first monitor encountered an interrupted status request during a
   long queue. Added bounded queued backoff, one delayed read-only retry
   and `resume` for the same version. Never retry a push automatically.
