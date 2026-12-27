@@ -1,6 +1,7 @@
 """Budget complete conversation turns, never individual tool messages."""
 
 import json
+import re
 
 from .config import Failure
 
@@ -23,8 +24,7 @@ def build(task, settings, snippets=(), tools=(), turns=(), instruction="", summa
     # Include the controller request in the initial budget, before relaxing
     # schema load for short local models with explicit focused instructions.
     remaining = (
-        settings.context
-        - 640
+        settings.input_budget
         - cost([system, {"role": "user", "content": task + request}])
         - cost(tools)
     )
@@ -43,9 +43,34 @@ def build(task, settings, snippets=(), tools=(), turns=(), instruction="", summa
             break
         remaining -= size
         history[:0] = turn
+    # Only summarize exchanges that actually fell out of the window. Keep
+    # complete call/result groups and prefer the latest direct observations.
+    omitted = len(turns) - sum(m.get("role") == "assistant" for m in history)
     data = []
-    for item in ([summary] if summary else []) + list(snippets):
-        if item and cost(item) + 32 <= remaining:
+    if not isinstance(summary, str):
+        summary = (
+            "Earlier observations: " + "; ".join(summary[:omitted][-4:])
+            if omitted
+            else ""
+        )
+    if summary and cost(summary) + 32 <= remaining:
+        data.append(summary)
+        remaining -= cost(summary) + 32
+    seen = set(data)
+    for item in snippets:
+        if not item or item in seen:
+            continue
+        seen.add(item)
+        header, _, excerpt = item.partition("\n")
+        path = header.split(":", 1)[0]
+        if excerpt and any(
+            m.get("tool_name") == "read_file"
+            and f"\n{path} sha256=" in m.get("content", "")
+            and excerpt in re.sub(r"(?m)^\d+: ", "", m["content"])
+            for m in history
+        ):
+            item = header + " [see read_file result]"
+        if cost(item) + 32 <= remaining:
             remaining -= cost(item) + 32
             data.append(item)
     if data:

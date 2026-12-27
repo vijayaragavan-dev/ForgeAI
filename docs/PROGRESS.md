@@ -3,13 +3,34 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-**Current · 2026-12-27:** Phase 20, **ForgeAI v0.1.1 — Seamless Installation
+## Phase 22A · controller foundation · 2026-12-27
+
+- Resumed the in-progress local adapter and configuration changes on
+  `1bd4a40`. Reasoning is negotiated from local metadata; `qwen3:1.7b`
+  remains the default. The `doctor --json` and `run` commands accept
+  `--reasoning-effort`. Separate SDK reasoning is discarded after counting
+  characters. The user controls the generation reserve and reasoning mode.
+- Routed direct questions away from project scans. File-specific requests
+  use named paths plus bounded local import and symbol hints. Context
+  prioritizes the original task, controller request and latest intact turns.
+- Added planning hints, required-target checks, bounded pre-dispatch
+  correction, duplicate-read detection, syntax preflight, byte revalidation
+  across command approvals and scoped failure recovery. Changes, commands
+  and undo still require separate decisions. See [design](DESIGN.md).
+- Windows Python 3.12: **192 targeted tests passed** after fixing stale
+  undo bookkeeping, retaining path provenance when deduplicating reads and
+  preserving sub-millisecond elapsed measurements. SDK tests use synthetic
+  messages. The private GPU experiment (`research/kaggle/PROGRESS.md`)
+  uses a separate, earlier snapshot, not these changes.
+
+**Release status · 2026-12-27:** Phase 20, **ForgeAI v0.1.1 — Seamless Installation
 and Runtime Update**, is an **unpublished Experimental Preview candidate**.
 Hosted Windows install, repair, removal, migration and runtime setup have
 been exercised. The interactive clean desktop and fresh model pull are pending.
 See the [release gate](RELEASING.md#required-clean-windows-x64-walkthrough).
 `v0.1.0` remains the latest published prerelease. The owner authorized a
-v0.1.1 GitHub prerelease only after the mandatory checks pass.
+v0.1.1 GitHub prerelease only after the mandatory checks pass. Publication
+is postponed; Phase 22A source builds are separate from that candidate.
 
 ## Phase 20 · installation, first launch and recovery
 

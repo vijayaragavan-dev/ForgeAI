@@ -7,12 +7,21 @@ import tempfile
 import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 from platformdirs import user_config_path, user_data_path
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+)
 
 HOST = "http://127.0.0.1:11434"
 DEFAULT_MODEL = "qwen3:1.7b"
+DEFAULT_GENERATION_LIMIT = 512
 SCHEMA_VERSION = 1
 APP_DIR = user_data_path("ForgeAI", appauthor=False)
 DATA = APP_DIR / "state"
@@ -43,6 +52,8 @@ class Settings(BaseModel):
         max_length=120,
     )
     context: int = Field(default=4096, ge=2048, le=32768)
+    generation_limit: int = Field(default=DEFAULT_GENERATION_LIMIT, ge=128, le=4096)
+    reasoning_effort: Literal["auto", "off", "on", "low", "medium", "high"] = "auto"
     temperature: float = Field(default=0.1, ge=0, le=1)
     steps: int = Field(default=10, ge=1, le=30)
     retries: int = Field(default=2, ge=0, le=2)
@@ -50,6 +61,17 @@ class Settings(BaseModel):
     model_timeout: int = Field(default=120, ge=1, le=600)
     retention_days: int = Field(default=30, ge=1, le=365)
     color: bool = True
+
+    @field_validator("generation_limit")
+    @classmethod
+    def reserve_input(cls, limit: int, info: ValidationInfo):
+        if limit + 1024 > info.data.get("context", 32768):
+            raise ValueError("Leave at least 1024 tokens for input and framing.")
+        return limit
+
+    @property
+    def input_budget(self):
+        return self.context - self.generation_limit - 128
 
     @field_validator("model")
     @classmethod
@@ -185,8 +207,11 @@ def load(root: Path | None = None, *, skip_user: bool = False, **flags) -> Setti
                     raise Blocked("History retention is a user-only setting.")
                 if new.schema_version != settings.schema_version:
                     raise Blocked("Configuration schema is a user-only setting.")
+                if new.reasoning_effort != settings.reasoning_effort:
+                    raise Blocked("Reasoning effort is a user-only setting.")
                 for key in (
                     "context",
+                    "generation_limit",
                     "steps",
                     "retries",
                     "command_timeout",

@@ -98,15 +98,23 @@ def setup(model: str | None = None, save: bool = False, download: bool = False):
 
 
 @app.command()
-def doctor(as_json: bool = typer.Option(False, "--json")):
+def doctor(
+    as_json: bool = typer.Option(False, "--json"),
+    model: str | None = None,
+    reasoning_effort: str | None = None,
+):
     """Check the local runtime without generating text."""
     try:
-        settings = load(Path.cwd())
-        caps = LocalModel(settings).check()
+        settings = load(Path.cwd(), model=model, reasoning_effort=reasoning_effort)
+        local = LocalModel(settings)
+        caps = local.check()
         report = {
             "ok": True,
             "local_only": True,
             "native_tools": "tools" in caps,
+            "thinking_values": local.thinking_values,
+            "think": local.think,
+            "generation_limit": settings.generation_limit,
             "python": f"{sys.version_info.major}.{sys.version_info.minor}",
             "version": __version__,
         }
@@ -181,14 +189,27 @@ def edit_plan(steps):
 
 @app.command()
 def run(
-    task: str, model: str | None = None, workspace: Path = Path("."), mode: str = "ask"
+    task: str,
+    model: str | None = None,
+    workspace: Path = Path("."),
+    mode: str = "ask",
+    reasoning_effort: str | None = None,
 ):
     """Work on a task. Modes: ask, plan, build (interactive approvals)."""
-    perform(task, model, workspace, mode)
+    perform(task, model, workspace, mode, reasoning_effort=reasoning_effort)
 
 
 def perform(
-    task, model, workspace, mode, prior="", *, ui=None, keep=False, cancelled=None
+    task,
+    model,
+    workspace,
+    mode,
+    prior="",
+    *,
+    ui=None,
+    keep=False,
+    cancelled=None,
+    reasoning_effort=None,
 ):
     if mode not in ("ask", "plan", "build"):
         raise Failure("Choose ask, plan or build.", 2)
@@ -201,7 +222,11 @@ def perform(
         )
     if mode == "build" and not terminal():
         raise Blocked("Build requires an interactive terminal.")
-    settings = load(repo.root if repo is not None else None, model=model)
+    settings = load(
+        repo.root if repo is not None else None,
+        model=model,
+        reasoning_effort=reasoning_effort,
+    )
     if ui is None:
         ui = make_ui(None if settings.color else True)
     if cancelled is None:

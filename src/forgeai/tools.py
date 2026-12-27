@@ -3,6 +3,7 @@
 import json
 import re
 import time
+import warnings
 from dataclasses import dataclass
 from importlib.util import find_spec
 from typing import Literal
@@ -11,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import changes, terminal
 from .config import Blocked, Failure, clean
-from .workspace import CAP
+from .workspace import CAP, digest, text
 
 
 class Strict(BaseModel):
@@ -118,15 +119,22 @@ class Result:
     duration: float = 0
 
 
+class InvalidArguments(Blocked):
+    """Only a recognized tool with a malformed argument object is repairable."""
+
+
 def parse(raw):
     try:
         call = Call.model_validate(raw)
-        cls = (READ | BUILD).get(call.name)
-        if not cls:
-            raise Blocked("Unknown tool.")
+    except ValidationError:
+        raise Blocked("Invalid tool request.") from None
+    cls = (READ | BUILD).get(call.name)
+    if not cls:
+        raise Blocked("Unknown tool.")
+    try:
         return call, cls.model_validate(call.args)
     except ValidationError:
-        raise Blocked("Invalid tool arguments.") from None
+        raise InvalidArguments("Invalid tool arguments.") from None
 
 
 def discover(repo, cwd):
@@ -185,6 +193,8 @@ class Registry:
         self.plan = []
         self.seen = set()
         self.hashes = {}
+        self.applied = {}
+        self.originals = {}
 
     def authorize_plan(self, steps):
         if (
@@ -258,6 +268,29 @@ class Registry:
             )
         return result
 
+    def check_changes(self, *, syntax=False):
+        """Verify the last approved bytes, including during a command approval pause."""
+        for path, expected in self.applied.items():
+            if self.cancelled():
+                raise KeyboardInterrupt
+            data = changes.current(self.repo, path)
+            if digest(data) != expected:
+                raise Blocked("File changed since approval; review before continuing.")
+            if syntax and data is not None and path.casefold().endswith(".py"):
+                try:
+                    # Compile decoded text only; never import or execute the file.
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore", SyntaxWarning)
+                        compile(text(data), path, "exec", dont_inherit=True)
+                except SyntaxError as exc:
+                    raise Failure(
+                        f"Syntax check failed: {path}:{exc.lineno}. Tests did not run."
+                    ) from None
+                except (ValueError, RecursionError, OverflowError):
+                    raise Failure(
+                        f"Cannot compile {path}. Tests did not run."
+                    ) from None
+
     def _perform(self, a, r):
         repo = self.repo
         if isinstance(a, ListFiles):
@@ -289,6 +322,9 @@ class Registry:
             )
             r.path = a.path
             self.hashes.pop(a.path, None)
+            checkpoint = self.store.checkpoint(r.checkpoint)
+            self.originals.setdefault(a.path, checkpoint["before_hash"])
+            self.applied[a.path] = checkpoint["after_hash"]
             r.output = f"Changed {a.path}. Checkpoint {r.checkpoint}"
         elif isinstance(a, Restore):
 
@@ -298,7 +334,10 @@ class Registry:
                     self.notify(f"Running: {r.name}")
                 return approved
 
+            restored = self.store.checkpoint(a.checkpoint)["before_hash"]
             r.path = changes.undo(repo, self.store, a.checkpoint, confirm_restore)
+            self.hashes.pop(r.path, None)
+            self.applied[r.path] = restored
             r.output = f"Restored {r.path}"
         elif isinstance(a, Update):
             if a.step > len(self.plan):
@@ -307,6 +346,7 @@ class Registry:
             self.store.event("step", a.model_dump())
             r.output = f"Step {a.step}: {a.status} (reported, not verification)."
         elif isinstance(a, Command):
+            self.check_changes(syntax=isinstance(a, Tests))
             argv = a.argv or discover(repo, a.cwd)
             timeout = a.timeout or self.settings.command_timeout
             if timeout > self.settings.command_timeout or (
@@ -329,6 +369,7 @@ class Registry:
                 raise Blocked("Command declined.")
             if (vector, directory, script_hash) != terminal.validate(repo, argv, a.cwd):
                 raise Blocked("Command changed.")
+            self.check_changes()
             self.notify(f"Running: {r.name}")
             p = terminal.execute(vector, directory, timeout, self.cancelled)
             r.status, r.exit_code, r.output = p.status, p.exit_code, p.output

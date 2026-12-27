@@ -12,6 +12,7 @@ from pathspec import GitIgnoreSpec
 
 from . import config as _config
 from .config import SECRET, Blocked, Failure, clean, linked
+from .task import FILE
 
 CAP = 128 * 1024
 
@@ -276,6 +277,49 @@ def text(data):
     return value
 
 
+def python_outline(name: str, source: str) -> tuple[str, list[str]]:
+    """Bounded static hints, never import a workspace module or follow a search path."""
+    if not name.endswith(".py"):
+        return "", []
+    try:
+        body = ast.parse(source).body
+    except (SyntaxError, ValueError, RecursionError):
+        return "", []
+    symbols = []
+    dependencies = []
+    parent = Path(name).parent
+    for node in body:
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            symbols.append(f"{node.name}:{node.lineno}")
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            relative = isinstance(node, ast.ImportFrom) and node.level
+            if relative and node.level > len(parent.parts) + 1:
+                continue
+            base = (
+                Path(*parent.parts[: len(parent.parts) + 1 - node.level])
+                if relative
+                else Path()
+            )
+            modules = (
+                [node.module]
+                if isinstance(node, ast.ImportFrom) and node.module
+                else [alias.name for alias in node.names[:4]]
+            )
+            for module in modules:
+                if module == "*":
+                    continue
+                path = base.joinpath(*module.split("."))
+                dependencies.extend(
+                    [
+                        path.with_suffix(".py").as_posix(),
+                        (path / "__init__.py").as_posix(),
+                    ]
+                )
+        if len(dependencies) >= 16 and len(symbols) >= 16:
+            break
+    return ", ".join(symbols)[:200], list(dict.fromkeys(dependencies))[:16]
+
+
 class Workspace:
     def __init__(self, root):
         if str(root).startswith(("\\\\", "//")):
@@ -468,64 +512,66 @@ class Workspace:
         return hits
 
     def snippets(self, task, recent=()):
-        """Rank names before opening files. Never load the entire tree into context."""
+        """Prefer named files and one-hop imports. Bound both reads and output."""
+        requested = tuple(dict.fromkeys(FILE.findall(task)))
         words = set(re.findall(r"[\w-]{3,}", task.casefold()))
 
         def score(name):
-            return (
-                name.casefold() in task.casefold(),
-                name in recent,
-                len(words.intersection(re.findall(r"[\w-]+", name.casefold()))),
-                name.endswith(".py"),
-            )
+            parts = re.findall(r"\w+", name.casefold().replace("_", " "))
+            return (-len(words.intersection(parts)), not name.endswith(".py"), name)
 
-        names = sorted(self.files(), key=score, reverse=True)
-        yield "Visible paths: " + ", ".join(names[:20])[:500]
-        guidance = {"AGENTS.md"}
+        if requested:
+            # No repository walk for explicit paths. A missing target is not
+            # evidence of a file on disk.
+            names = list(dict.fromkeys([*recent, *requested]))[:8]
+        else:
+            visible = sorted(self.files(), key=score)
+            yield "Visible paths: " + ", ".join(visible[:20])[:500]
+            names = list(dict.fromkeys([*recent, *visible[:6]]))[:6]
+
+        guidance = ["AGENTS.md"]
         for name in names[:4]:
-            parent = Path(name).parent
-            guidance.update(
-                (p / "AGENTS.md").as_posix() for p in (parent, *parent.parents)
-            )
-        for name in [*sorted(guidance), *names[:6]]:
+            guidance.extend((p / "AGENTS.md").as_posix() for p in Path(name).parents)
+        queue = list(dict.fromkeys([*names, *guidance[:6]]))
+        emitted = 0
+        for name in queue:
+            if emitted >= 8:
+                break
             try:
-                file = self.path(name)
-                stat = file.stat()
-                key = (name, stat.st_mtime_ns, stat.st_size)
+                data = self.read(name)
+                key = (name, digest(data))
                 if key not in self.cache:
-                    source = text(self.read(name))
-                    symbols = ""
-                    if name.endswith(".py"):
-                        try:
-                            symbols = ", ".join(
-                                f"{n.name}:{n.lineno}"
-                                for n in ast.parse(source).body
-                                if isinstance(
-                                    n,
-                                    (
-                                        ast.ClassDef,
-                                        ast.FunctionDef,
-                                        ast.AsyncFunctionDef,
-                                    ),
-                                )
-                            )
-                        except (SyntaxError, ValueError, RecursionError):
-                            pass
-                    self.cache[key] = (source.splitlines(), symbols[:200])
-                lines, symbols = self.cache[key]
+                    source = text(data)
+                    if len(self.cache) >= 16:
+                        self.cache.clear()
+                    self.cache[key] = (
+                        source.splitlines(),
+                        *python_outline(name, source),
+                    )
+                lines, symbols, imports = self.cache[key]
                 if not lines:
                     continue
+                if name in names:
+                    for dependency in imports:
+                        if len(queue) >= 24:
+                            break
+                        if dependency not in queue:
+                            queue.append(dependency)
                 index = max(
                     range(len(lines)),
                     key=lambda i: len(
-                        words.intersection(re.findall(r"[\w-]+", lines[i].lower()))
+                        words.intersection(re.findall(r"[\w-]+", lines[i].casefold()))
                     ),
                 )
                 start = max(index - 3, 0) if name not in guidance else 0
                 end = min(start + 14, len(lines))
+                outline = symbols
+                if imports:
+                    outline += " import candidates: " + ", ".join(imports[::2])[:180]
                 yield (
-                    f"{name}:{start + 1}-{end} {symbols}\n"
+                    f"{name}:{start + 1}-{end} {outline}\n"
                     + "\n".join(lines[start:end])[:700]
                 )
+                emitted += 1
             except (OSError, Failure):
                 continue

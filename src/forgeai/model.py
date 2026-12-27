@@ -10,7 +10,14 @@ from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from uuid import uuid4
 
-from .config import DEFAULT_MODEL, HOST, Blocked, Failure, Settings
+from .config import (
+    DEFAULT_GENERATION_LIMIT,
+    DEFAULT_MODEL,
+    HOST,
+    Blocked,
+    Failure,
+    Settings,
+)
 
 
 class Unavailable(Failure):
@@ -22,16 +29,17 @@ class ModelMissing(Unavailable):
     """The local server is reachable but the selected model is not installed."""
 
 
-GENERATION_LIMIT = 512
+GENERATION_LIMIT = DEFAULT_GENERATION_LIMIT
 
 
 class Incomplete(Failure):
     """The runtime stopped early; discard any partial calls and retry safely."""
 
-    def __init__(self, reason=""):
+    def __init__(self, reason="", limit=GENERATION_LIMIT):
+        self.reason = reason
         if reason == "length":
             message = (
-                f"Model output reached the {GENERATION_LIMIT}-token generation limit "
+                f"Model output reached the {limit}-token generation limit "
                 "before a complete action; no partial tool calls were used. Retry "
                 "with a smaller, single-step request."
             )
@@ -218,14 +226,64 @@ class ModelInfo:
 
 
 def _detail(details, key):
-    value = details.get(key)
+    value = details.get(key) if isinstance(details, dict) else None
     return value[:120] if isinstance(value, str) else ""
+
+
+def thinking_controls(info, capabilities):
+    """Resolve local /show controls, never infer features from a user-chosen tag."""
+    thinking = info.get("thinking")
+    if thinking is not None:
+        values = thinking.get("values") if isinstance(thinking, dict) else None
+        if (
+            not isinstance(values, list)
+            or not 1 <= len(values) <= 16
+            or not all(
+                type(value) is bool
+                or (
+                    isinstance(value, str)
+                    and 0 < len(value) <= 32
+                    and value.isascii()
+                    and value.isalnum()
+                )
+                for value in values
+            )
+        ):
+            raise Unavailable("Invalid local thinking controls.")
+        return () if values == [False] else tuple(values)
+    if "thinking" not in capabilities:
+        return ()
+    # Older servers report only the capability. Harmony models require a
+    # level, not a boolean. Prefer explicit server controls whenever present.
+    family = _detail(info.get("details"), "family")
+    architecture = _detail(info.get("model_info"), "general.architecture")
+    if {family, architecture} & {"gptoss", "gpt-oss"}:
+        return ("low", "medium", "high")
+    return (False, True)
+
+
+def resolve_think(effort, controls):
+    if effort == "auto":
+        if False in controls:
+            return False
+        return "low" if "low" in controls else None
+    if effort == "off" and not controls:
+        return None
+    value = {"off": False, "on": True}.get(effort, effort)
+    if value not in controls:
+        raise Unavailable(
+            "Selected model does not support this reasoning effort. "
+            "Use auto or a supported setting."
+        )
+    return value
 
 
 class LocalModel:
     def __init__(self, settings: Settings):
         self.settings = settings
         self.capabilities = set()
+        self.thinking_values = ()
+        self.think = None
 
     @staticmethod
     def catalog():
@@ -302,6 +360,9 @@ class LocalModel:
             or "completion" not in capabilities
         ):
             raise Unavailable("Selected model lacks chat completion.")
+        controls = thinking_controls(info, capabilities)
+        self.think = resolve_think(self.settings.reasoning_effort, controls)
+        self.thinking_values = controls
         self.capabilities = set(capabilities)
         return self.capabilities
 
@@ -323,6 +384,7 @@ class LocalModel:
             raise Unavailable("Selected model lacks native tools. Use Ask.")
         start = time.monotonic()
         result = Reply()
+        reasoning_chars = 0
         try:
             # The SDK otherwise copies OLLAMA_API_KEY from the environment.
             with closing(
@@ -340,11 +402,11 @@ class LocalModel:
                     tools=tools or None,
                     format=schema,
                     stream=True,
-                    think=False if "thinking" in self.capabilities else None,
+                    think=self.think,
                     options={
                         "num_ctx": cfg.context,
                         "temperature": cfg.temperature,
-                        "num_predict": GENERATION_LIMIT,
+                        "num_predict": cfg.generation_limit,
                     },
                 )
                 for part in stream:
@@ -352,9 +414,22 @@ class LocalModel:
                         raise KeyboardInterrupt
                     if time.monotonic() - start > cfg.model_timeout:
                         raise Failure("Model deadline exceeded.")
+                    if getattr(part.message, "role", "assistant") != "assistant":
+                        raise Failure("Unexpected message role in model stream.")
+                    # Ollama parses Harmony. Keep only an aggregate counter:
+                    # reasoning never becomes an answer, plan, call or history.
+                    thinking = getattr(part.message, "thinking", None)
+                    if thinking is not None:
+                        if not isinstance(thinking, str):
+                            raise Failure("Invalid reasoning stream.")
+                        reasoning_chars += len(thinking)
+                        if reasoning_chars > 65536:
+                            raise Failure("Excessive reasoning stream.")
                     piece = part.message.content or ""
                     result.text += piece
                     for call in part.message.tool_calls or []:
+                        if not isinstance(call.function.arguments, dict):
+                            raise Failure("Invalid native tool arguments.")
                         result.calls.append(
                             {
                                 "id": getattr(call, "id", None) or uuid4().hex,
@@ -368,9 +443,13 @@ class LocalModel:
                         )
                     if piece:
                         emit(piece)
-                    if part.done:
+                    if part.done is True:
                         if part.done_reason not in ("stop", None, ""):
-                            raise Incomplete(part.done_reason)
+                            raise Incomplete(part.done_reason, cfg.generation_limit)
+                        if result.calls and (not tools or schema is not None):
+                            raise Failure(
+                                "Unexpected tool calls in a tool-free response."
+                            )
                         result.usage = {
                             k: getattr(part, k, None)
                             for k in (
@@ -381,6 +460,7 @@ class LocalModel:
                                 "load_duration",
                             )
                         }
+                        result.usage["reasoning_chars"] = reasoning_chars
                         return result
         except (ollama.ResponseError, ollama.RequestError, ConnectionError):
             raise Unavailable("Ollama rejected the request or disconnected.") from None

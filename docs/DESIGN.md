@@ -22,6 +22,37 @@ An approved process has user privileges; this is not an OS or network sandbox.
 Reject ambiguous paths and stale changes. Stop on denial, cancellation, unknown
 execution outcome or exhausted budget. No implicit Git changes or publication.
 
+## Phase 22A controller contract
+
+- `task.py` derives hints only from user text. Simple Ask requests get no
+  workspace context or tools. Explicit paths avoid a full walk; project-wide
+  questions still use bounded discovery. Classification is heuristic, not
+  permission. Static top-level Python imports are candidates, never executed.
+  A content digest keys the bounded snippet cache. Keep recent native
+  exchanges intact, summarize dropped statuses as data, and reserve output
+  plus 128 tokens of framing. Input cost is an estimate, not a tokenizer.
+- `model.py` checks local metadata for every request. Prefer `/api/show`
+  `thinking.values`; on older servers only, use the reported architecture
+  or family for the known level-based exception to boolean controls. `auto`
+  prefers false, then low, otherwise the server default. Explicit `off`,
+  `on`, `low`, `medium`, `high` must be supported (`off` on non-thinking
+  models omits the parameter). Use `forgeai doctor --json` to inspect the
+  resolved request. User TOML: `reasoning_effort = "auto"` and
+  `generation_limit = 512` by default. Generation accepts 128–4096 tokens
+  with at least 1024 left for input/framing. Projects can only lower limits.
+- The approved plan stays fixed. Order dependencies before dependents,
+  specify verification, and distinguish reported step progress from evidence.
+  A failed verification may narrow the next step to reread, correct, retest
+  within the existing retry and step limits. No new authority follows from
+  that revision. A recognized single malformed request can be corrected
+  before dispatch. Malformed batches, duplicates and denials stop the task.
+- Verify approved file hashes before and after command approval and before
+  completion. Compile changed Python as text before tests without executing
+  it. Report partial completion for missing directly requested edits, undone
+  writes or absent post-change passing tests. Passing tests alone cannot
+  establish arbitrary semantic requirements. See `test_intelligence.py`
+  and `test_reasoning.py` for controlled failures and privacy checks.
+
 ## Startup, workspace and installer contract
 
 - `startup.py` coordinates `FIRST_RUN`, `SETUP_REQUIRED`,
