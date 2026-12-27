@@ -1,0 +1,10 @@
+# Only reviewed source and configuration belong in Git.
+results/
+staging/
+kernel-output/
+.kaggle/
+kaggle.json
+access_token*
+*.ipynb
+*.zip
+*.tar.*

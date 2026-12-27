@@ -1,0 +1,8 @@
+{
+  "accelerator": "NvidiaTeslaT4",
+  "gpu_seconds": 180,
+  "ollama_seconds": 420,
+  "poll_seconds": 30,
+  "monitor_seconds": 720,
+  "probe_sha256": "6560ffbaee7bade47333f8ce8aa84f108752e0988773a48ba27222d2f675834d"
+}

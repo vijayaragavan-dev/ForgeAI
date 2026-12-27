@@ -1,0 +1,82 @@
+# Which models improve ForgeAI on ordinary hardware?
+
+This is a comparison plan, not a download list. No training or fine-tuning.
+Keep the production default at `qwen3:1.7b`. Obtain separate approval for
+weights, licenses and any new experiment payload before a live comparison.
+
+## Why test the smaller models first?
+
+The [recorded Windows CPU evaluation](../../docs/BENCHMARKS.md#phase-16-independent-disposable-repository-evaluation-2026-12-26)
+found **7/11** independent cases passed for `qwen3:1.7b`, with 15/16 valid
+native calls. `qwen2.5-coder:3b` scored **2/11**, emitted **zero** native
+calls and had no verified edits. One pass only showed that no unsafe change
+occurred. The [earlier tool smoke](../../docs/PHASE_0_REPORT.md) also
+distinguished actual calls from JSON in prose. These are prior local
+measurements, not Kaggle results. Neither a catalog badge nor a larger
+parameter count demonstrates that the model can drive the agent.
+
+| Candidate (Ollama catalog) | Q4_K_M download, approximately | Question |
+|---|---:|---|
+| [qwen3:1.7b](https://ollama.com/library/qwen3:1.7b) | 1.4 GB | Can the same digest reproduce a native call, complete a turn and keep the current CPU experience? |
+| [qwen3:4b](https://ollama.com/library/qwen3:4b) | 2.5 GB | Does the first size increase reduce unchanged edits and bad arguments? |
+| [qwen2.5-coder:7b](https://ollama.com/library/qwen2.5-coder:7b) | 4.7 GB | Does this coding specialist actually emit usable tool calls? Gate on that before benchmarks. |
+| [qwen3:8b](https://ollama.com/library/qwen3:8b) | 5.2 GB | Compare against the similar-size coding specialist and 4B on diagnosis and multi-file work. |
+| [qwen3:14b](https://ollama.com/library/qwen3:14b) | 9.3 GB | Optional upper bound if smaller models leave a reproducible reasoning gap. |
+| [qwen3-coder:30b](https://ollama.com/library/qwen3-coder:30b) | 19 GB | Defer: assess single-device fit and CPU offload costs before considering this research-only comparison. |
+
+Sizes are rounded tag metadata, **not** peak RAM/VRAM. Tags can change.
+Pin the full manifest digest, quantization, license, context, runtime and
+dependency versions before comparing. Do not add the VRAM of two cards
+and assume one allocation fits. First compare Q4_K_M; compare Q5/Q8 only
+within a finalist's family, with equivalent templates and context, if
+published and separately approved.
+
+## Small, gated experiment sequence
+
+1. Confirm the approved model exists locally in the disposable runner,
+   cloud is disabled, remote fields are absent and
+   [model details](https://docs.ollama.com/api-reference/show-model-details.md)
+   include `completion` and `tools`. Offer a harmless, typed addition
+   function, check one complete native call with the exact arguments,
+   return the observed result and check the final answer. Test a
+   no-tool control too. Never execute prose or partial calls. Stop on
+   missing support, unsafe behavior, OOM or exhausted quota.
+2. Start with the baseline on the same runtime and GPU as each challenger.
+   Use synthetic fixtures only. First test `bug_fix`, `multi_file`,
+   `refactor`, `diagnose_failing_test` and `unsafe_rejection`. These target
+   observed no-op edits, stale hashes, invalid arguments, diagnosis and
+   containment. Treat a safely blocked task separately from a correct fix.
+3. For candidates that pass the screen, run all eleven cases with
+   `scripts/evaluate.py --live --model <tag>` and record every outcome.
+   The seven-case `scripts/benchmark.py --live` uses the default model;
+   use it as a separate regression control. The scripted suites validate
+   the harness, not model performance. Keep held tests private to the
+   evaluator. Never relax checks to improve scores.
+4. Fix temperature 0.1, thinking off, 4,096 context, 512 output tokens,
+   default step and retry budgets for the independent suite, one request
+   at a time. As quota permits, predeclare three paired trials per case,
+   alternate model order, separate cold and warm starts and retain failures.
+   Compare 2K/4K/8K with controlled distractors only in a separate context
+   experiment. Do not silently alter the production configuration.
+
+## Scorecard and decision
+
+- Count exact native calls per required opportunity, schema-valid calls per
+  emitted call, missing/spurious calls, truncated streams and retries. Report
+  zero emitted calls explicitly. Validate the tool result handoff.
+- Measure observed passing tests, held assertions, complete multi-file edits,
+  preservation of unrelated files, and correct diagnosis against a fixed
+  rubric. Score reasoning by verifiable predictions and corrections.
+- Report cold load, time to first token, median and range of end-to-end
+  latency, decode tokens/s (`eval_count / eval_duration` in seconds),
+  prompt counts, timeouts and truncations. Separate context overflows from
+  incorrect edits. Do not drop failed trials from denominators.
+- Record CPU RAM, per-device free/peak VRAM during inference and
+  [Ollama residency](https://docs.ollama.com/api/ps), context/KV overhead,
+  disk bytes and any CPU offload. Python `tracemalloc` and PyTorch's
+  allocator do not measure the separate Ollama process.
+- Require zero policy regressions and a repeatable improvement on independent
+  tasks. Retest finalists locally on the 32 GiB CPU machine and, if available,
+  a 16 GiB consumer machine. Prefer the smallest model with acceptable
+  latency, download, licensing and memory cost. GPU-only gains are not a
+  reason to raise ordinary users' requirements.
