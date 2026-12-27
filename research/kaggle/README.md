@@ -9,10 +9,11 @@ Results are files, never a remote inference endpoint.
 
 ## Run from the repository root
 
-Use the terminal in which `kaggle` is already authenticated. If OpenCode
-was started before that shell acquired its environment, use the authenticated
-shell directly or start the next development session there. Do not print,
-copy into source or pass tokens on the command line.
+Use the existing Kaggle CLI login. Browser OAuth via
+[`kaggle auth login`](https://github.com/Kaggle/kaggle-cli/blob/main/skills/references/auth.md)
+works with this workflow. The CLI handles authentication; the runner needs
+no explicit token environment variable and does not read credential files.
+If already signed in, go straight to `check` or resume an existing run.
 
 ```powershell
 python -I -B research/kaggle/workflow.py check

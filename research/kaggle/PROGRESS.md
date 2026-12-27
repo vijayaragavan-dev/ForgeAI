@@ -23,8 +23,19 @@ installer, source distribution and wheel.
   and real registry with synthetic replies. The standalone scorer and
   evidence validator were also exercised on synthetic responses. These do
   not establish GPU generation, runtime 0.40.26 or GPT-OSS compatibility.
-- The earlier authenticated shell ended. The current session's `check --live`
-  stopped at quota authentication; no live submission at this checkpoint.
+- After the original shell ended, the first `check --live` stopped at
+  authentication. The owner's existing browser OAuth login worked with
+  Kaggle CLI 2.2.6. Account and quota checks passed (28.72 GPU hours
+  remaining), including the repeat check immediately before submission.
+  No custom credential handling was necessary.
+
+### Live submission
+
+One new private T4 script was submitted from `7762ef7`, with a one-hour
+execution cap. A separate retrieval of version 1 matched the submitted
+script digest, owner/slug, private flag, GPU and internet settings and
+empty input lists. Its first status was `QUEUED`. Use the ignored run
+record and `resume` for this version; do not submit a replacement.
 
 ## Phase 21 · validation · 2026-12-27
 
