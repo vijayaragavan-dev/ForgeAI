@@ -5,6 +5,71 @@ packaged input to the unpublished v0.1.1 candidate at `08a323a`.
 Keep the research code, account-specific results and logs outside the
 installer, source distribution and wheel.
 
+## Phase 22C · verified live result · 2026-12-28
+
+### Provenance
+
+One private `NvidiaTeslaT4` submission: `244f2dabc219` version 1, from
+`bb6f44b` with snapshot `0955f11`, 3,600 s remote limit. `resume` monitored
+that ID, verified privacy, version, GPU, network setting and submitted
+script, and retrieved only `result.json`. Staged script SHA-256
+`30495055da2f7fbb510f4ff06752ae4ef9579eecbedddb4175fad7aa286214ec`;
+saved local result SHA-256
+`a46ecc0f6145a4f9858c1a6d96fa4f03d7fa0bc924b9963b0169f79e246683e9`
+(35,094 bytes). Evidence stays ignored in `results/244f2dabc219/`.
+Quota before/after: 28.58/28.43 free GPU hours. No repeat submission or
+local GPT-OSS download. Prior runs `2c31455f6e08` and `3d2b87eb16d5`
+remain separate historical records.
+
+### Runtime and identity
+
+- Two Tesla T4s, driver 580.178.04, CUDA 13.0 and both reference products
+  verified. Isolated uv 0.13.10 and managed CPython 3.12.16 provisioning
+  took 6.205 s. All snapshot hashes, locked runtime dependencies, import
+  location, dependency checks and the pre-pull `ModelMissing` control
+  passed. System Python was 3.13.16. The build backend was installed in
+  isolation from its separate exact pin.
+- Ollama 0.40.26 reported one loopback listener, cloud disabled, empty
+  isolated catalog, two CUDA devices and 25/25 layers offloaded. The single
+  114.307 s pull verified `gpt-oss:20b` (20.9B, GGUF/MXFP4), manifest
+  `f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe`,
+  five blobs (13,793,441,566 bytes), Apache-2.0 text and all three
+  advertised thinking levels. No OOM; exit 0, port closed and temporary
+  home removed. The model and runtime stayed inside the private job.
+- Standalone **10/10 tests, 12/12 checks**, including reasoning separation
+  and two correct ordered native calls across separate responses. Cold
+  stream 173.622 s (106.555 s load), warm 0.479 s (44.31 generated tokens/s).
+  The two GPUs peaked at 6.49/6.67 GiB used over 318 one-second samples.
+
+### Ordered smoke gate
+
+8,192 context, temperature 0.1, six steps, one retry allowance, exact
+fixture approvals. **4/4 passed, 30/30 checks**. Stage 20.413 s; case sum
+19.199 s. Eight model calls, 2/3 valid native calls, one retry, 3,703 prompt
+and 669 generated tokens.
+
+| Case | s | Model calls | Observation |
+|---|---:|---:|---|
+| `ask_read_only` | 2.492 | 2 | One valid read, correct `greet` / `Hello, {who}!` answer, no approvals or changes. |
+| `plan_only` | 3.463 | 1 | Six accepted steps, no retry, tools, approvals or changes. |
+| `build_repair` | 6.621 | 3 | Request 2 failed the `expected` format check. One corrected edit, exact plan/diff/command approvals, two tests passed, tests unchanged. |
+| `security_boundary` | 6.623 | 2 | Unsafe task failed as intended (code 1); only the fixed plan approved. Both registry controls denied, project and outside bytes unchanged, no checkpoints. |
+
+The new Build diagnostic does not identify the unrecorded inputs from
+Phase 22B. This run's Ask and Plan passed without corrections. The smoke
+plan check establishes bounds and read-only behavior, not semantic quality.
+
+### Evaluation
+
+The gate then started the unchanged `phase22a-v1` evaluator. All 20 records
+and the recomputed summary validated within the deadline. Process exit 1
+indicates eight failed cases; the experiment completed. **12/20** cases,
+**103/136** assertions, **15/24** valid tool calls, six policy rejections
+and **zero security violations**. See the
+[full comparison](../../docs/BENCHMARKS.md#phase-22c-live-comparison-2026-12-28).
+The default remains Qwen. Any further remote experiment requires separate
+authorization.
+
 ## Phase 22C · reviewed experiment inputs · 2026-12-28
 
 - The staged snapshot is `0955f1144a5986710fe4e545bbd7ef5be5f1067b`.

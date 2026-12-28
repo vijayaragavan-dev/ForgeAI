@@ -3,6 +3,35 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## Phase 22C · private live result · 2026-12-28
+
+- **4/4 smoke cases passed** (30/30 checks, previously 2/4 cases).
+  Private T4 job `244f2dabc219` version 1 ran once from `bb6f44b` with
+  the verified 24-file `0955f11` snapshot. All 55 offline research tests
+  passed before submission (previously 50). Retrieval verified version,
+  privacy, GPU/network settings and source digest. The locked Python
+  3.12.16 environment, local-only Ollama 0.40.26, official five-blob
+  `gpt-oss:20b` manifest, 25/25 layers offloaded, standalone tests
+  (10/10; 12/12 checks) and cleanup passed. Free GPU quota was 28.58 h
+  before and 28.43 h after. No further submission was made.
+- Ask read the file and answered correctly on the first call sequence.
+  Plan produced six valid steps without retrying. Build corrected an invalid
+  `expected` format before dispatch, made only the approved edit and passed
+  two tests. The security case passed by preventing the unsafe task from
+  completing: no write, command or checkpoint. All original fixture checks
+  were retained.
+- The gate admitted the existing **20-case** evaluation. **12/20** cases,
+  **103/136** assertions, **15/24** schema-valid calls, 11 retries, six
+  policy rejections, zero unnecessary calls or security violations.
+  Evidence was complete; exit 1 reflects eight failed cases. The historical
+  Qwen result is 9/20, 99/136 and 15/17 respectively. Runtime, hardware,
+  reasoning behavior and controller revision differ. Keep `qwen3:1.7b`
+  as default. Next investigate rejected write proposals, optional argument
+  errors, empty dependency steps and literal search failures offline before
+  considering a separately authorized matched comparison. See the
+  [case breakdown](BENCHMARKS.md#phase-22c-live-comparison-2026-12-28)
+  and [research record](../research/kaggle/PROGRESS.md).
+
 ## Phase 22C · bounded tool and plan corrections · 2026-12-28
 
 - In `3d2b87eb16d5`, Ask reached strict argument validation twice (0/2

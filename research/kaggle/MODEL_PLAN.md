@@ -11,8 +11,8 @@ tests a single tag at 8,192 context before any comparative benchmark.
 The reviewed Ollama manifest SHA-256 is
 `f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe`.
 Its five blobs total 13,793,441,566 bytes, including the 13,793,422,816-byte
-MXFP4 weight layer. These are expected sizes until a verified pull. Compare
-matched cold/warm controls, actual offload and native-call correctness
+MXFP4 weight layer. Both verified pulls matched those pins. Assess
+cold/warm controls, actual offload and native-call correctness
 independently of the four application cases. The corrected snapshot
 `21bfa56` includes the Phase 22A reasoning and controller changes and the
 committed `scripts/evaluate.py`; direct standalone tests request the
@@ -29,11 +29,16 @@ invalid `read_file` arguments in Ask and its Plan steps failed ForgeAI's
 short/plain/non-sensitive step check, while scoped Build repair and
 security-boundary checks passed. The smoke gate therefore skipped the 20-case evaluator; see
 [progress](PROGRESS.md#phase-22b--corrected-live-experiment-result--2026-12-28).
-There is no GPT-OSS 20-case result to compare with the verified local
-`qwen3:1.7b` Phase 22A baseline (9/20 cases, 99/136 assertions, 15/17
-schema-valid calls). `gpt-oss:20b` remains research-only and any new
-experiment needs separate authorization. Keep model and runtime decisions
-separate from the smaller-model comparison.
+The Phase 22C private run `244f2dabc219` on `0955f11` passed all four
+smoke cases. The unchanged evaluator recorded **12/20** cases, 103/136
+assertions, 15/24 valid native calls and 11 retries versus the earlier
+`qwen3:1.7b` baseline of **9/20**, 99/136, 15/17 and four retries. Both
+recorded zero security violations. Hardware, runtime, reasoning controls
+and controller revision differed; see the
+[case-level comparison](../../docs/BENCHMARKS.md#phase-22c-live-comparison-2026-12-28).
+Keep `gpt-oss:20b` research-only. Investigate the failures offline first;
+a future comparison should use the same controller revision for both
+models and requires separate authorization.
 
 ## Why test the smaller models first?
 
