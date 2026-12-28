@@ -6,6 +6,6 @@
   "poll_seconds": 30,
   "monitor_seconds": 720,
   "live_monitor_seconds": 5400,
-  "smoke_sha256": "6ef8ae400bac9751bccf8df476fb6c4cce993e94bd4273571d6f06714da16ce6",
-  "probe_sha256": "13983b6814278a7378ac5badcfc7bc7cab97b6140ac534a297636af566a00bc5"
+  "smoke_sha256": "b797801e53204af34a6145de8509e1f0521661beb0f9a715322577ebeedc74e0",
+  "probe_sha256": "eed1fd9e4f37db417512594296aa95a125804cf888f1a493af82c58e7a4216a1"
 }

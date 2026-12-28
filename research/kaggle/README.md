@@ -114,15 +114,15 @@ separately approved model. No tunnels or browser-facing listeners.
 ## One private live experiment
 
 Use only with explicit permission for a new run, the snapshot and the model.
-`check --live` needs Git history containing `21bfa56c6e95a0778cb027bf09e7034ac8fb0130`.
+`check --live` needs Git history containing `0955f1144a5986710fe4e545bbd7ef5be5f1067b`.
 The workflow reads 24 blobs from that exact commit: `scripts/evaluate.py`,
 `src/forgeai/*.py`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`,
-`pyproject.toml` and `uv.lock`. The deterministic 645,120-byte tar
-(SHA-256 `4fc69dfa2f8087877dc1d2249725910029e542f08415d0b9403ead80e630c56f`)
-compresses to a 150,778-byte archive (SHA-256
-`bfb9740523d7338d78d3a3c22dc636ca21ff4cb9b9776f378d7188b54426769f`);
+`pyproject.toml` and `uv.lock` (626,051 bytes). The deterministic 645,120-byte tar
+(SHA-256 `ce3de1e1096ce57cbbdc4a23dbb143046f02c1cfd92fdb2a7f9ea765f04649df`)
+compresses to a 152,699-byte archive (SHA-256
+`6638831dcadb6dc443aaf8dbf67bf7e2d22e40acb7b5fb419f1e37f9fe75ba06`);
 its base64 payload SHA-256 is
-`104e85b0aec14ddc419836c84da88594ee1635c166b1409e2e711922e8a977a5`.
+`910a7a7f641ed09d4d93e2a7ade039824601be1ea785c9cc74d42acec1cd9d56`.
 It verifies the deterministic tar and encoded payload digests,
 injects the payload and the separately pinned smoke script in memory and
 rejects scripts over 512 KiB. Neither diagnostic-only mode embeds these
@@ -171,7 +171,11 @@ files. The Linux job checks archive and member hashes before extraction.
    hashes. Two direct registry rejection controls are separate from model
    calls. Sessions, server logs and weights stay in the temporary tree.
    Only a bounded `result.json` with metrics and short sanitized answer
-   excerpts is written to working storage. Reasoning text is discarded.
+   excerpts is written to working storage. Per case, `validation_issues`
+   retains at most six request numbers, stages and controller-authored
+   validation messages (160 characters each). Rejected plan text, argument
+   objects and reasoning are discarded. The gate requires the four cases
+   in the specified order, each passing with nonempty, all-true checks.
 6. Only after the ForgeAI smoke passes, run the committed
    `scripts/evaluate.py --live --model gpt-oss:20b --comparison --summary`
    within the evaluation budget (up to 1,500 seconds, minimum 300). The

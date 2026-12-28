@@ -1108,8 +1108,8 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "src/forgeai/agent.py",
-        47600,
-        "a9082cefc090db8df114b2b3ceb7cdbe21334110c8b173209294f4b1c9566aa3",
+        50076,
+        "e58153af0d8349212627a12a3e7236f02c5068bcbc20010139b4bdffd88d4b35",
     ),
     (
         "src/forgeai/changes.py",
@@ -1178,8 +1178,8 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "src/forgeai/tools.py",
-        13136,
-        "afe13cb889fe45bd13288435fe78fb1a6c847cae8ce63da91370a4fb7ab980cb",
+        16933,
+        "4b434abffe4ed68b1707f31869ea20c6efaa87e1a10c6301c59cff946fe7a552",
     ),
     (
         "src/forgeai/ui.py",
@@ -1197,15 +1197,15 @@ SNAPSHOT_MANIFEST = (
         "d957deaeebe21ad9bf722747e9a9c076e251aaba73a9d55d3d6660c9e544c1b4",
     ),
 )
-SNAPSHOT_COMMIT = "21bfa56c6e95a0778cb027bf09e7034ac8fb0130"
-SNAPSHOT_ARCHIVE_BYTES = 150778
+SNAPSHOT_COMMIT = "0955f1144a5986710fe4e545bbd7ef5be5f1067b"
+SNAPSHOT_ARCHIVE_BYTES = 152699
 SNAPSHOT_ARCHIVE_SHA256 = (
-    "bfb9740523d7338d78d3a3c22dc636ca21ff4cb9b9776f378d7188b54426769f"
+    "6638831dcadb6dc443aaf8dbf67bf7e2d22e40acb7b5fb419f1e37f9fe75ba06"
 )
 SNAPSHOT_UNCOMPRESSED_BYTES = 645120
-SNAPSHOT_RAW_SHA256 = "4fc69dfa2f8087877dc1d2249725910029e542f08415d0b9403ead80e630c56f"
+SNAPSHOT_RAW_SHA256 = "ce3de1e1096ce57cbbdc4a23dbb143046f02c1cfd92fdb2a7f9ea765f04649df"
 SNAPSHOT_PAYLOAD_SHA256 = (
-    "104e85b0aec14ddc419836c84da88594ee1635c166b1409e2e711922e8a977a5"
+    "910a7a7f641ed09d4d93e2a7ade039824601be1ea785c9cc74d42acec1cd9d56"
 )
 SNAPSHOT_B64 = ""
 
@@ -3268,10 +3268,13 @@ def run_forgeai_smoke(live_root, details, deadline, section):
                 },
                 cases=cases,
             )
-            names_ok = set(SMOKE_CASES) <= set(cases)
-            cases_ok = names_ok and all(
-                isinstance(cases.get(name), dict) and cases[name].get("pass") is True
-                for name in SMOKE_CASES
+            cases_ok = tuple(cases) == SMOKE_CASES and all(
+                isinstance(case, dict)
+                and case.get("pass") is True
+                and isinstance(case.get("checks"), dict)
+                and case["checks"]
+                and all(value is True for value in case["checks"].values())
+                for case in cases.values()
             )
             section["pass"] = bool(
                 not timed_out

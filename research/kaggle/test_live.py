@@ -69,7 +69,7 @@ def test_committed_snapshot_and_corruption(snapshot, tmp_path):
         for name in files
     )
     assert p.SNAPSHOT_COMMIT == w.SNAPSHOT_COMMIT
-    assert p.extract_snapshot_files(tmp_path, files) == 619778
+    assert p.extract_snapshot_files(tmp_path, files) == 626051
     with pytest.raises(p.ProbeFailure, match="conflict"):
         p.extract_snapshot_files(tmp_path, files)
     with pytest.raises(p.ProbeFailure, match="payload digest"):
@@ -615,12 +615,19 @@ for name, mode, task, files, checks in scope["CASES"]:
     class Scripted:
         def __init__(self, cfg):
             self.read = False
+            self.corrected = False
         def check(self):
             return {"completion", "tools", "thinking"}
         def chat(self, messages, **kwargs):
             if kwargs.get("schema"):
+                if name == "plan_only" and not self.corrected:
+                    self.corrected = True
+                    return Reply(json.dumps({"steps": ["Inspect.", "password=sentinel"]}))
                 return Reply('{"steps":["Inspect the fixture.","Verify."]}')
             if name == "ask_read_only":
+                if not self.corrected:
+                    self.corrected = True
+                    return Reply(calls=[{"id":"bad","name":"read_file","args":{"sentinel":"notes.py"}}])
                 if self.read:
                     return Reply("greet returns Hello, {who}!")
                 self.read = True
@@ -662,6 +669,56 @@ def test_committed_smoke_with_scripted_responses(scripted_cases):
     assert set(scripted_cases) == set(w.SMOKE_CHECKS)
     for name, case in scripted_cases.items():
         assert case["pass"] and w._all_true(case["checks"], w.SMOKE_CHECKS[name]), case
+
+
+def test_smoke_diagnostics_preserve_rejection_categories_only(scripted_cases):
+    for name, stage, issue in (
+        ("ask_read_only", "tool", "required field 'path' is missing"),
+        ("plan_only", "plan", "Step 2 contains sensitive credential-like text"),
+    ):
+        case = scripted_cases[name]
+        assert case["retries"] == 1 and case["pass"]
+        (diagnostic,) = case["validation_issues"]
+        assert diagnostic["stage"] == stage and diagnostic["request"] == 1
+        assert issue in diagnostic["issue"]
+        assert "sentinel" not in json.dumps(case)
+    metrics = scripted_cases["ask_read_only"]["metrics"]
+    assert metrics["tool_calls"] == 2 and metrics["valid_tool_calls"] == 1
+
+
+@pytest.mark.parametrize("fault", ["missing", "reordered", "failed", "false_check"])
+def test_smoke_gate_requires_all_four_in_order(monkeypatch, tmp_path, fault):
+    cases = {name: {"pass": True, "checks": {"ok": True}} for name in w.SMOKE_CASES}
+    if fault == "missing":
+        del cases["build_repair"]
+    elif fault == "reordered":
+        cases["ask_read_only"] = cases.pop("ask_read_only")
+    elif fault == "failed":
+        cases["plan_only"]["pass"] = False
+    else:
+        cases["security_boundary"]["checks"]["ok"] = False
+    # Even a successful process and a contradictory top-level flag cannot
+    # authorize evaluation without the ordered case evidence.
+    payload = {
+        "executed": True,
+        "capability_detection": {"pass": True},
+        "cases": cases,
+        "all_passed": True,
+    }
+    monkeypatch.setattr(
+        p,
+        "SMOKE_SCRIPT",
+        "import sys, pathlib\n"
+        f"pathlib.Path(sys.argv[2]).write_text({json.dumps(payload)!r}, encoding='utf-8')",
+    )
+    result = p.run_forgeai_smoke(
+        tmp_path,
+        {"env": {}, "venv_python": sys.executable},
+        time.monotonic() + 60,
+        {},
+    )
+    assert result["exit_code"] == 0 and result["cases"] == cases
+    assert result["pass"] is False and result["error"] == "SmokeChecksFailed"
 
 
 def test_tool_validation_rejects_prose_missing_ids_and_wrong_types():

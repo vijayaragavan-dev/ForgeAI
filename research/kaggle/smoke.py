@@ -11,9 +11,9 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from forgeai.agent import Agent
+from forgeai.agent import Agent, parse_plan
 from forgeai.changes import preview
-from forgeai.config import Blocked, Settings
+from forgeai.config import Blocked, Failure, Settings
 from forgeai.model import LocalModel
 from forgeai.storage import Store
 from forgeai.tools import Registry, parse
@@ -67,6 +67,15 @@ class Measured:
         self.requests = 0
         self.tool_calls = 0
         self.valid_calls = 0
+        self.validation_issues = []
+
+    def record_issue(self, stage, exc):
+        # parse_plan and parse expose only controller-authored diagnostics.
+        # Never retain the rejected plan, argument object or reasoning.
+        if len(self.validation_issues) < 6:
+            self.validation_issues.append(
+                {"request": self.requests, "stage": stage, "issue": sanitize(str(exc))}
+            )
 
     def check(self):
         return self.model.check()
@@ -74,13 +83,18 @@ class Measured:
     def chat(self, *args, **kwargs):
         self.requests += 1
         reply = self.model.chat(*args, **kwargs)
+        if kwargs.get("schema"):
+            try:
+                parse_plan(reply.text)
+            except Failure as exc:
+                self.record_issue("plan", exc)
         for raw in reply.calls:
             self.tool_calls += 1
             try:
                 parse(raw)
                 self.valid_calls += 1
-            except Blocked:
-                pass
+            except Blocked as exc:
+                self.record_issue("tool", exc)
         return reply
 
 
@@ -205,6 +219,7 @@ def case_record(result, model, registry, checks, elapsed, error="", extra=None):
         "retries": getattr(result, "retries", 0),
         "approvals": list(registry.records) if registry else [],
         "denied_approvals": registry.denied if registry else 0,
+        "validation_issues": model.validation_issues if model else [],
         "results": [
             {
                 "name": r.name,

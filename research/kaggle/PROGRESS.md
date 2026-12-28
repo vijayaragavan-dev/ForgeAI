@@ -5,6 +5,25 @@ packaged input to the unpublished v0.1.1 candidate at `08a323a`.
 Keep the research code, account-specific results and logs outside the
 installer, source distribution and wheel.
 
+## Phase 22C · reviewed experiment inputs · 2026-12-28
+
+- The staged snapshot is `0955f1144a5986710fe4e545bbd7ef5be5f1067b`.
+  The allowlist and 22 of 24 blobs match `21bfa56`, including the lock
+  and independent evaluator. Only `agent.py` and `tools.py` changed.
+  Extracted 626,051 bytes; tar 645,120 bytes; gzip 152,699 bytes. See the
+  [pinned digests](README.md#one-private-live-experiment). The local dry
+  stage (378,815 bytes) verified the private, unattached T4 payload, both
+  scripts, archive, members, direct dependency versions, model manifest
+  pin, 8,192 context, original smoke fixtures and comparison profile.
+- The smoke recorder now retains bounded validator feedback, including
+  recovered failures, without raw arguments, rejected text or reasoning.
+  Only four ordered passing cases with nonempty all-true checks can open
+  the comparison gate. Offline research verification: **55 passed** (50
+  previously), including a scripted snapshot run with synthetic corrections
+  and gate failures for missing, reordered, failed or contradictory cases.
+  Ruff passed. `check --live` verified the account and **28.58 free GPU
+  hours** before the single authorized submission.
+
 ## Phase 22B · corrected live experiment result · 2026-12-28
 
 ### Submission and provenance
