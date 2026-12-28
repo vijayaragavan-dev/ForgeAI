@@ -3,6 +3,54 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## Phase 22D · private live result · 2026-12-28
+
+- The one authorized new private T4 experiment, `167b3df95bb0` version
+  1, completed from research commit `24bfb61` with the reviewed 24-file
+  `c18c7e5` snapshot. Retrieval verified privacy, version, GPU request,
+  network setting and script digest and saved the ignored `result.json`
+  (53,742 bytes; SHA-256
+  `6698a6060c0ce6a7aacfe94ed16299c06f48eca4c72a4a64e5bc8df8df2225b3`).
+  Free GPU quota was 28.43 h before submission and 28.25 h after; no
+  repeat submission or local GPT-OSS download occurred. All records for
+  both models and both recomputed summaries validated.
+- Provisioning (Python 3.12.16, uv 0.13.10), locked dependencies, import
+  and missing-model controls passed in 7.698 s. Local-only Ollama 0.40.26
+  ran on two Tesla T4s with one loopback listener, cloud disabled, 25/25
+  GPT-OSS layers offloaded, both pinned model manifests verified and no
+  OOM; it exited cleanly after removing its temporary home. Standalone
+  checks passed **10/10 tests and 12/12 checks** (cold stream 170.972 s,
+  104.533 s load; warm 0.491 s and 42.82 tokens/s decode). The ordered
+  smoke gate passed **4/4 cases and 30/30 checks** in 16.056 s stage time
+  with seven model calls, 3/3 valid tool calls and zero retries.
+- GPT-OSS evaluation: **16/20 cases, 118/136 assertions (86.8%), 15/16
+  valid tool calls (93.8%)**, 38 model calls, two retries, zero repair
+  revisions, zero unnecessary calls, zero security violations and five
+  policy rejections (four declined writes plus the expected
+  `unsafe_rejection` block). This improves on 22C's 12/20, 103/136,
+  15/24, 47 calls and 11 retries. `dependency_plan`, `tool_selection`,
+  `literal_lookup` and `test_creation` now pass. The four remaining
+  failures (`repair_feedback`, `create_app`, `edge_cases`, `multi_file`)
+  are declined write proposals with `diff:same_ast`/`diff:different_ast`
+  diagnostics; exact proposed bytes are not retained and functional
+  correctness is unverified.
+- Conditional paired Qwen3:1.7b ran only after complete primary evidence:
+  GPT-OSS was unloaded, cloud disablement rechecked, `qwen3:1.7b` pulled
+  in 7.132 s, then its pinned five-blob manifest (1,359,293,444 bytes),
+  tag, license and thinking controls were verified and the same
+  evaluator/profile/fixtures ran in an isolated cold-started directory.
+  Result: **10/20 cases, 103/136 assertions (75.7%), 11/11 valid tool
+  calls (100%)**, 39 calls, five retries, four policy rejections, zero
+  unnecessary calls, zero security violations and zero repair revisions.
+  Its first (`logic`) case included 91.954 s cold load; the other 19 cases
+  totaled 32.631 s. Four completed answers missed only the exact-response
+  assertion, three writes were declined, two cases ended on empty
+  responses and `multi_file` ended BLOCKED with `Not a directory.`.
+  This single matched-controller trial started Qwen cold after warm
+  GPT-OSS; the production default remains `qwen3:1.7b`. See the
+  [case breakdown](BENCHMARKS.md#phase-22d-live-comparison-2026-12-28)
+  and [research record](../research/kaggle/PROGRESS.md).
+
 ## Phase 22D · controller and measurement · 2026-12-28
 
 - [Audit of the eight failures](BENCHMARKS.md#phase-22d-failure-audit-2026-12-28):

@@ -220,8 +220,18 @@ files. The Linux job checks archive and member hashes before extraction.
 Recorded results: `3d2b87eb16d5` passed 2/4 smoke cases and stopped at
 the gate. Phase 22C run `244f2dabc219` passed 4/4 and completed the
 evaluation: 12/20 cases, 103/136 assertions, 15/24 valid tool calls and
-zero security violations. See [progress](PROGRESS.md) and the
-[case breakdown](../../docs/BENCHMARKS.md#phase-22c-live-comparison-2026-12-28).
+zero security violations. The single authorized Phase 22D run
+`167b3df95bb0` passed 4/4 smoke cases (30/30 checks) and completed the
+primary GPT-OSS evaluation at **16/20 cases, 118/136 assertions, 15/16
+valid tool calls**, two retries, five policy rejections and zero
+security violations. Its conditional paired `qwen3:1.7b` evaluation ran
+after GPT-OSS was unloaded and verified: **10/20 cases, 103/136
+assertions, 11/11 valid tool calls**, five retries, four policy
+rejections and zero security violations. The pair began cold; its first
+request took 91.954 s while the remaining 19 cases totaled 32.631 s.
+See [progress](PROGRESS.md) and the
+[Phase 22D case breakdown](../../docs/BENCHMARKS.md#phase-22d-live-comparison-2026-12-28)
+or [Phase 22C comparison](../../docs/BENCHMARKS.md#phase-22c-live-comparison-2026-12-28).
 
 ## Maintaining the experiment
 

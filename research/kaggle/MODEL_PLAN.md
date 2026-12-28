@@ -40,23 +40,41 @@ Keep `gpt-oss:20b` research-only. Investigate the failures offline first;
 a future comparison should use the same controller revision for both
 models and requires separate authorization.
 
-## Phase 22D paired comparison plan
+## Phase 22D paired comparison result
 
-The private Phase 22D experiment pairs both models on the same committed
-controller snapshot (`c18c7e5`) within one job. GPT-OSS remains the gated
-primary: standalone checks and the four ordered smoke cases must pass
-before its complete 20-case evaluation. Only then, if runtime and storage
-remain, GPT-OSS is unloaded and the installed production default
-`qwen3:1.7b` is pulled and verified from its pinned official manifest
+The private Phase 22D run `167b3df95bb0` paired both models on the same
+committed controller snapshot (`c18c7e5`) within one job. GPT-OSS passed
+the gated standalone checks (10/10 tests, 12/12 checks) and ordered smoke
+cases (4/4, 30/30 checks), then completed its 20-case evaluation. Only
+then, with 2,480 s remaining, GPT-OSS was unloaded and the
+production-default tag `qwen3:1.7b` was pulled and verified from its
+pinned official manifest
 (`8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7`,
-five blobs, 1,359,293,444 bytes, Apache-2.0, Q4_K_M, local-only). The same
-committed evaluator, fixtures and `--comparison` profile run in a separate
-isolated directory. This is a two-model, one-trial paired check, not the
-three paired trials proposed below. Qwen starts cold for the paired
-evaluation while GPT-OSS follows standalone and smoke warm-up, so first-case
-latency includes Qwen's model load; compare correctness and assertion counts
-primarily, and retain the raw latency caveat. The production default does
-not change and no new submission is implied by this plan.
+five blobs, 1,359,293,444 bytes, Apache-2.0, Q4_K_M, local-only) into
+the isolated model home in 7.132 s; manifest, blobs and metadata then
+verified. The same committed evaluator, fixtures and `--comparison`
+profile ran in a separate cold-started directory.
+
+| Metric | GPT-OSS 20B | Qwen3 1.7B pair |
+|---|---:|---:|
+| Cases passed | 16/20 | 10/20 |
+| Assertions passed | 118/136 | 103/136 |
+| Schema-valid native calls | 15/16 | 11/11 |
+| Model calls / retries | 38 / 2 | 39 / 5 |
+| Policy rejections / security violations | 5 / 0 | 4 / 0 |
+| Summed case time | 90.514 s | 124.745 s |
+
+This is a two-model, one-trial paired check, not the three paired trials
+proposed below. GPT-OSS was warm after standalone and smoke, while Qwen
+started cold: its first case (`logic`) took 91.954 s and the remaining 19
+cases totaled 32.631 s. Compare correctness and assertion counts
+primarily and retain that latency caveat. GPT-OSS's four failures were
+all declined write proposals (two same-AST, two different-AST). Qwen
+missed four exact-response assertions, had three declined writes, two
+empty-response failures and one `Not a directory.` boundary failure. No
+security violations occurred for either model. The production default
+did not change and no new submission is implied by this result. See the
+[case-level comparison](../../docs/BENCHMARKS.md#phase-22d-live-comparison-2026-12-28).
 
 ## Why test the smaller models first?
 
