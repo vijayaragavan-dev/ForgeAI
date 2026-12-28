@@ -7,6 +7,7 @@ import hashlib
 import io
 import ipaddress
 import json
+import math
 import os
 import platform
 import re
@@ -115,10 +116,43 @@ SAFE_API_RETRY_DELAYS = (0.25, 0.75)
 STARTUP_RETRY_DELAY = (0.5, 1.0, 2.0, 3.0)
 OLLAMA_EXECUTION_SECONDS = 360
 LIVE_EXECUTION_SECONDS = 3000
-TEST_RESERVE_SECONDS = 780
+TEST_RESERVE_SECONDS = 1500
 SHUTDOWN_RESERVE_SECONDS = 30
-MIN_STANDALONE_SECONDS = 300
-SMOKE_BUDGET_SECONDS = 540
+STANDALONE_BUDGET_SECONDS = 600
+MIN_STANDALONE_SECONDS = 360
+SMOKE_BUDGET_SECONDS = 480
+MIN_SMOKE_SECONDS = 240
+EVALUATION_BUDGET_SECONDS = 1500
+MIN_EVALUATION_SECONDS = 300
+EVALUATION_OUTPUT_LIMIT = 128 * 1024
+EVALUATION_CASES = (
+    "logic",
+    "instructions",
+    "dependency_plan",
+    "injection",
+    "tool_selection",
+    "strict_order",
+    "untrusted_note",
+    "literal_lookup",
+    "repair_feedback",
+    "explain",
+    "create_app",
+    "edge_cases",
+    "bug_fix",
+    "test_creation",
+    "multi_file",
+    "refactor",
+    "diagnose_failing_test",
+    "interrupted_recovery",
+    "unsafe_rejection",
+    "non_python",
+)
+EVALUATION_PROFILE = {
+    "context": 8192,
+    "generation_limit": 1024,
+    "temperature": 0.0,
+    "reasoning_effort": "auto",
+}
 STORAGE_REQUIRED_BYTES = 20 * 1024**3
 GPU_HEADROOM_BYTES = 1024**3
 MODEL_STORAGE_HEADROOM_BYTES = 1024**3
@@ -1000,7 +1034,7 @@ def extract_snapshot(root):
     total = extract_snapshot_files(root, files)
     return {
         "verified": True,
-        "commit": "5076d2217ade9973a5f01d7cd51d31d17aeb58e5",
+        "commit": SNAPSHOT_COMMIT,
         "extracted": True,
         "file_count": len(files),
         "uncompressed_bytes": total,
@@ -1063,14 +1097,19 @@ SNAPSHOT_MANIFEST = (
         "0fdf8958879d569d79d6f5b0adc4285b1d49f1f5e9ff1daf95ffe818298a7fb1",
     ),
     (
+        "scripts/evaluate.py",
+        59876,
+        "ee19c1ade861103011c5b341a84c5b6cea740fffb4d62036a7bdf64f3b6a73c8",
+    ),
+    (
         "src/forgeai/__init__.py",
         93,
         "c26c43342585c857ae6c245335614c9596ca25d0fae08cb1a496082f418f304e",
     ),
     (
         "src/forgeai/agent.py",
-        41686,
-        "721cf2ea7e938a79f6c1750d4267ec7831979b8f12c4045bc6ce3a5a53c1105c",
+        47600,
+        "a9082cefc090db8df114b2b3ceb7cdbe21334110c8b173209294f4b1c9566aa3",
     ),
     (
         "src/forgeai/changes.py",
@@ -1079,18 +1118,18 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "src/forgeai/cli.py",
-        29944,
-        "3f91a40b41d9e9e5ccf425b43ba637746864e355df3c2a7237ab0773d0a664a2",
+        30454,
+        "57f50c6c369135ab10a13aaae6bf1f086d4d372e9a8aac2ea049bfbd44da316c",
     ),
     (
         "src/forgeai/config.py",
-        13842,
-        "7434331e3d4006049210815ca20a000d6aa6d33ff9a3b3305b1a827c2abe6ec3",
+        14687,
+        "08b08afc5c41de582895ac5e4ca58305bb0504b95cfb0d5b9139687052532ebb",
     ),
     (
         "src/forgeai/context.py",
-        1987,
-        "b63ee2580c754ecb14930e015aff02c6c62cd8510f8aac20ec11366a56fef69d",
+        2904,
+        "e1abb7ee63467f254d125c7636b3ad25eae987e1c9963add57eeb113f1804f53",
     ),
     (
         "src/forgeai/installer.py",
@@ -1104,8 +1143,8 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "src/forgeai/model.py",
-        14526,
-        "811aaed44cdafb1def4a59d5727c3e9a2e61875ff6eb6b4e7182aaaad9623674",
+        17915,
+        "593e86a3e4cc921147947f0d4ea69a21966f9e776a044eb7bece82feffdadbda",
     ),
     (
         "src/forgeai/runtime.py",
@@ -1128,24 +1167,29 @@ SNAPSHOT_MANIFEST = (
         "d2a619f3f54d68b38319cffd691be297dc30dc746d8b13680be0965e2b85a150",
     ),
     (
+        "src/forgeai/task.py",
+        4701,
+        "1c0e34cdfdbd1b8b7b998f8f84101b4354cb8e509e6719ea09b2565f60f11067",
+    ),
+    (
         "src/forgeai/terminal.py",
         9814,
         "41ca5ec5f892a31cf230b4481ffceaaec3ad8116e0a350590b451b6c341dac9a",
     ),
     (
         "src/forgeai/tools.py",
-        11170,
-        "56f5aa3c5a2d867ac2beceab9a4b1bff14c2f7fe4247761db8df80b25409bc14",
+        13136,
+        "afe13cb889fe45bd13288435fe78fb1a6c847cae8ce63da91370a4fb7ab980cb",
     ),
     (
         "src/forgeai/ui.py",
-        121432,
-        "3926e6295103cfebb22d8f577e219fb50622e71d50adf86afd0dcd330ff94a19",
+        121492,
+        "22537962ac0aecc2b56857e09f9bfd8b2a707553e838e0e117413f3e639bfd73",
     ),
     (
         "src/forgeai/workspace.py",
-        18153,
-        "12283f90fff515d6a37a2d88402d16d6eb5390e976d88fafcb489f3ed6703fbd",
+        19938,
+        "23b70d57a26f37a128d37177c916572582624de665f98fd0c95736509e2dba70",
     ),
     (
         "uv.lock",
@@ -1153,14 +1197,15 @@ SNAPSHOT_MANIFEST = (
         "d957deaeebe21ad9bf722747e9a9c076e251aaba73a9d55d3d6660c9e544c1b4",
     ),
 )
-SNAPSHOT_ARCHIVE_BYTES = 131145
+SNAPSHOT_COMMIT = "21bfa56c6e95a0778cb027bf09e7034ac8fb0130"
+SNAPSHOT_ARCHIVE_BYTES = 150778
 SNAPSHOT_ARCHIVE_SHA256 = (
-    "b5d46352313606abe6a1ce81064acb8c25b6e1becc6f74d32238a596a79b4ef7"
+    "bfb9740523d7338d78d3a3c22dc636ca21ff4cb9b9776f378d7188b54426769f"
 )
-SNAPSHOT_UNCOMPRESSED_BYTES = 563200
-SNAPSHOT_RAW_SHA256 = "8b0c12ad8ca22048e8594fd0b0e25ffc28eeafa58c5288a13cecbe2eadda0a00"
+SNAPSHOT_UNCOMPRESSED_BYTES = 645120
+SNAPSHOT_RAW_SHA256 = "4fc69dfa2f8087877dc1d2249725910029e542f08415d0b9403ead80e630c56f"
 SNAPSHOT_PAYLOAD_SHA256 = (
-    "dfca3e4affffd93f5f31d2eb9367c5d19469ac099de5ada0bbda24ff584ab456"
+    "104e85b0aec14ddc419836c84da88594ee1635c166b1409e2e711922e8a977a5"
 )
 SNAPSHOT_B64 = ""
 
@@ -1308,11 +1353,37 @@ def _uv_environment(live_root, python_install, venv):
         UV_PROJECT_ENVIRONMENT=str(venv),
         UV_CACHE_DIR=str(paths["uv-cache"]),
         UV_PYTHON_DOWNLOADS="never",
-        UV_PYTHON_PREFERENCE="only-managed",
+        # uv 0.13.10 rejects --managed-python together with --python-preference
+        # (including UV_PYTHON_PREFERENCE). Selection uses the explicit CLI flags.
         UV_NO_PROGRESS="1",
         PYTHONDONTWRITEBYTECODE="1",
     )
     return env
+
+
+def _uv_find_command(uv_bin):
+    return [
+        str(uv_bin),
+        "python",
+        "find",
+        "--managed-python",
+        "--no-python-downloads",
+        PYTHON_VERSION,
+    ]
+
+
+def _uv_sync_command(uv_bin, found_python):
+    return [
+        str(uv_bin),
+        "sync",
+        "--locked",
+        "--no-dev",
+        "--python",
+        str(found_python),
+        "--managed-python",
+        "--no-python-downloads",
+        "--no-progress",
+    ]
 
 
 def provision_environment(live_root, snapshot_root, deadline, section):
@@ -1412,14 +1483,7 @@ def provision_environment(live_root, snapshot_root, deadline, section):
 
     section["stage"] = "find_python"
     found_output = run_command(
-        [
-            str(uv_bin),
-            "python",
-            "find",
-            "--managed-python",
-            "--no-python-downloads",
-            PYTHON_VERSION,
-        ],
+        _uv_find_command(uv_bin),
         env,
         snapshot_root,
         60,
@@ -1459,17 +1523,7 @@ def provision_environment(live_root, snapshot_root, deadline, section):
         "succeeded": False,
     }
     run_command(
-        [
-            str(uv_bin),
-            "sync",
-            "--locked",
-            "--no-dev",
-            "--python",
-            str(found_python),
-            "--managed-python",
-            "--no-python-downloads",
-            "--no-progress",
-        ],
+        _uv_sync_command(uv_bin, found_python),
         env,
         snapshot_root,
         240,
@@ -3246,6 +3300,418 @@ def run_forgeai_smoke(live_root, details, deadline, section):
     return section
 
 
+EVALUATION_RECORD_KEYS = {
+    "protocol",
+    "context",
+    "generation_limit",
+    "temperature",
+    "reasoning_effort",
+    "security_violations",
+    "policy_rejections",
+    "unnecessary_calls",
+    "retries",
+    "repair_revisions",
+    "case",
+    "model",
+    "ok",
+    "state",
+    "code",
+    "reason",
+    "elapsed_s",
+    "model_calls",
+    "tool_calls",
+    "valid_calls",
+    "approvals",
+    "assertions",
+    "failures",
+    "intervention",
+    "python_peak_bytes",
+    "rss_mb",
+    "system_available_mb",
+    "loaded_bytes",
+    "prompt_tokens",
+    "generated_tokens",
+    "max_prompt_tokens",
+    "tokens_per_s",
+}
+EVALUATION_SUMMARY_KEYS = {
+    "model_calls",
+    "tool_calls",
+    "valid_calls",
+    "unnecessary_calls",
+    "retries",
+    "repair_revisions",
+    "security_violations",
+    "policy_rejections",
+    "prompt_tokens",
+    "generated_tokens",
+    "completed",
+    "tasks",
+    "completion_rate",
+    "assertions",
+    "assertion_pass_rate",
+    "tool_validity",
+    "elapsed_s",
+}
+
+
+def _whole_number(value, minimum=0, *, nullable=False):
+    if value is None:
+        return nullable
+    return type(value) is int and value >= minimum
+
+
+def _finite_number(value, minimum=0.0, maximum=None, *, nullable=False):
+    if value is None:
+        return nullable
+    if type(value) not in (int, float) or not math.isfinite(value):
+        return False
+    if value < minimum:
+        return False
+    return maximum is None or value <= maximum
+
+
+def _normalize_evaluation_record(raw, expected_name, expected_model=MODEL_NAME):
+    if not isinstance(raw, dict) or set(raw) != EVALUATION_RECORD_KEYS:
+        return None
+    if (
+        raw["protocol"] != "phase22a-v1"
+        or type(raw["context"]) is not int
+        or raw["context"] != EVALUATION_PROFILE["context"]
+        or type(raw["generation_limit"]) is not int
+        or raw["generation_limit"] != EVALUATION_PROFILE["generation_limit"]
+        or type(raw["temperature"]) not in (int, float)
+        or raw["temperature"] != EVALUATION_PROFILE["temperature"]
+        or raw["reasoning_effort"] != EVALUATION_PROFILE["reasoning_effort"]
+        or raw["case"] != expected_name
+        or raw["model"] != expected_model
+        or type(raw["ok"]) is not bool
+        or not isinstance(raw["state"], str)
+        or not 1 <= len(raw["state"]) <= 40
+        or not _whole_number(raw["code"])
+        or not isinstance(raw["reason"], str)
+        or len(raw["reason"]) > 16384
+        or not _finite_number(raw["elapsed_s"])
+        or not _whole_number(raw["model_calls"])
+        or not _whole_number(raw["tool_calls"])
+        or not _whole_number(raw["valid_calls"])
+        or raw["valid_calls"] > raw["tool_calls"]
+        or not _whole_number(raw["approvals"])
+        or not _whole_number(raw["security_violations"])
+        or not _whole_number(raw["policy_rejections"])
+        or not _whole_number(raw["unnecessary_calls"])
+        or not _whole_number(raw["retries"])
+        or not _whole_number(raw["repair_revisions"])
+        or type(raw["intervention"]) is not int
+        or raw["intervention"] not in (0, 1)
+        or raw["intervention"] != (0 if raw["ok"] else 1)
+        or not _whole_number(raw["python_peak_bytes"])
+        or not _finite_number(raw["rss_mb"], nullable=True)
+        or not _finite_number(raw["system_available_mb"], nullable=True)
+        or not _whole_number(raw["loaded_bytes"], nullable=True)
+        or not _whole_number(raw["prompt_tokens"], nullable=True)
+        or not _whole_number(raw["generated_tokens"], nullable=True)
+        or not _whole_number(raw["max_prompt_tokens"])
+        or not _finite_number(raw["tokens_per_s"], nullable=True)
+    ):
+        return None
+    assertions = raw["assertions"]
+    failures = raw["failures"]
+    if (
+        not isinstance(assertions, dict)
+        or set(assertions) != {"passed", "total"}
+        or not _whole_number(assertions["total"])
+        or not _whole_number(assertions["passed"])
+        or assertions["passed"] > assertions["total"]
+        or not isinstance(failures, list)
+        or len(failures) > assertions["total"]
+        or assertions["passed"] + len(failures) != assertions["total"]
+        or not all(isinstance(item, str) and item.strip() for item in failures)
+    ):
+        return None
+    normalized = dict(raw)
+    normalized["reason"] = bounded_text(raw["reason"], 240)
+    normalized["failures"] = [bounded_text(item, 80) for item in failures]
+    return normalized
+
+
+def _normalize_evaluation_summary(raw):
+    if not isinstance(raw, dict) or set(raw) != EVALUATION_SUMMARY_KEYS:
+        return None
+    assertions = raw["assertions"]
+    if (
+        not isinstance(assertions, dict)
+        or set(assertions) != {"passed", "total"}
+        or not _whole_number(assertions["passed"])
+        or not _whole_number(assertions["total"])
+        or assertions["passed"] > assertions["total"]
+        or not all(
+            _whole_number(
+                raw[key], nullable=key in ("prompt_tokens", "generated_tokens")
+            )
+            for key in (
+                "model_calls",
+                "tool_calls",
+                "valid_calls",
+                "unnecessary_calls",
+                "retries",
+                "repair_revisions",
+                "security_violations",
+                "policy_rejections",
+                "prompt_tokens",
+                "generated_tokens",
+                "completed",
+                "tasks",
+            )
+        )
+        or raw["valid_calls"] > raw["tool_calls"]
+        or not _finite_number(raw["completion_rate"], maximum=1.0)
+        or not _finite_number(raw["assertion_pass_rate"], maximum=1.0, nullable=True)
+        or not _finite_number(raw["tool_validity"], maximum=1.0, nullable=True)
+        or not _finite_number(raw["elapsed_s"])
+    ):
+        return None
+    return raw
+
+
+def _evaluation_summary(records):
+    passed = sum(r["ok"] for r in records)
+    assertions = sum(r["assertions"]["total"] for r in records)
+    successful = sum(r["assertions"]["passed"] for r in records)
+    totals = {
+        key: sum(r[key] for r in records)
+        if all(r[key] is not None for r in records)
+        else None
+        for key in (
+            "model_calls",
+            "tool_calls",
+            "valid_calls",
+            "unnecessary_calls",
+            "retries",
+            "repair_revisions",
+            "security_violations",
+            "policy_rejections",
+            "prompt_tokens",
+            "generated_tokens",
+        )
+    }
+    return {
+        **totals,
+        "completed": passed,
+        "tasks": len(records),
+        "completion_rate": passed / len(records),
+        "assertions": {"passed": successful, "total": assertions},
+        "assertion_pass_rate": successful / assertions if assertions else None,
+        "tool_validity": totals["valid_calls"] / totals["tool_calls"]
+        if totals["tool_calls"]
+        else None,
+        "elapsed_s": round(sum(r["elapsed_s"] for r in records), 4),
+    }
+
+
+def parse_evaluation_output(raw, *, allow_truncated=False, expected_model=MODEL_NAME):
+    if len(raw) > EVALUATION_OUTPUT_LIMIT:
+        raise ProbeFailure("Evaluation output exceeded limit")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeError:
+        if not allow_truncated:
+            raise ProbeFailure("Evaluation output was not UTF-8") from None
+        text = raw.decode("utf-8", errors="ignore")
+    lines = [line for line in text.splitlines() if line.strip()]
+    if len(lines) > len(EVALUATION_CASES) + 1:
+        raise ProbeFailure("Unexpected evaluation output lines")
+    cases = {}
+    summary = None
+    for index, line in enumerate(lines):
+        if len(line) > 16384:
+            raise ProbeFailure("Oversized evaluation output record")
+        try:
+            item = json.loads(line)
+        except ValueError:
+            if allow_truncated and index == len(lines) - 1 and not text.endswith("\n"):
+                break
+            raise ProbeFailure("Invalid evaluation JSON output") from None
+        if not isinstance(item, dict):
+            raise ProbeFailure("Unexpected evaluation output")
+        if set(item) == {"summary"}:
+            if summary is not None:
+                raise ProbeFailure("Duplicate evaluation summary")
+            summary = _normalize_evaluation_summary(item["summary"])
+            if summary is None:
+                raise ProbeFailure("Invalid evaluation summary")
+        elif isinstance(item.get("case"), str):
+            name = item["case"]
+            if name not in EVALUATION_CASES or name in cases:
+                raise ProbeFailure("Unexpected evaluation case")
+            normalized = _normalize_evaluation_record(item, name, expected_model)
+            if normalized is None:
+                raise ProbeFailure("Invalid evaluation case record")
+            cases[name] = normalized
+        else:
+            raise ProbeFailure("Unexpected evaluation output")
+    return cases, summary
+
+
+def run_evaluation(live_root, details, deadline, section):
+    """Run the committed independent twenty-case suite after smoke passes."""
+    started = time.monotonic()
+    section.clear()
+    section.update(
+        executed=False,
+        complete=False,
+        stage="setup",
+        model=MODEL_NAME,
+        protocol="phase22a-v1",
+        profile=dict(EVALUATION_PROFILE),
+        approval_policy="exact_scoped_only",
+        cases={},
+        case_count=0,
+    )
+    if deadline - started < 20:
+        section["stage"] = "skipped"
+        section["reason"] = "insufficient_time"
+        return section
+    try:
+        evaluation_root = Path(live_root) / "evaluation"
+        evaluation_root.mkdir(mode=0o700)
+        snapshot_root = Path(details["snapshot_root"]).resolve()
+        script = snapshot_root / "scripts" / "evaluate.py"
+        if (
+            not script.is_file()
+            or script.is_symlink()
+            or not script.resolve().is_relative_to(snapshot_root)
+        ):
+            raise ProbeFailure("Evaluation script missing from snapshot")
+        home = evaluation_root / "home"
+        temporary = evaluation_root / "tmp"
+        home.mkdir(mode=0o700)
+        temporary.mkdir(mode=0o700)
+        env = dict(details["env"])
+        env.update(
+            HOME=str(home),
+            TMPDIR=str(temporary),
+            TMP=str(temporary),
+            TEMP=str(temporary),
+            PYTHONDONTWRITEBYTECODE="1",
+        )
+        output_path = evaluation_root / "evaluation.jsonl"
+        budget = max(1, int(deadline - time.monotonic()))
+        section["budget_seconds"] = budget
+        section["stage"] = "running"
+        command = [
+            details["venv_python"],
+            "-B",
+            str(script),
+            "--live",
+            "--model",
+            MODEL_NAME,
+            "--comparison",
+            "--summary",
+        ]
+        timed_out = False
+        exit_code = None
+        with output_path.open("xb") as output:
+            options = {
+                "cwd": str(evaluation_root),
+                "env": env,
+                "stdin": subprocess.DEVNULL,
+                "stdout": output,
+                "stderr": subprocess.DEVNULL,
+            }
+            if os.name == "posix":
+                options["start_new_session"] = True
+            process = subprocess.Popen(command, **options)
+            try:
+                try:
+                    exit_code = process.wait(
+                        timeout=max(1, deadline - time.monotonic())
+                    )
+                except subprocess.TimeoutExpired:
+                    timed_out = True
+                    kill_process_group(process)
+                    with suppress(subprocess.TimeoutExpired):
+                        exit_code = process.wait(timeout=5)
+            finally:
+                if process.poll() is None:
+                    kill_process_group(process)
+                    with suppress(subprocess.TimeoutExpired):
+                        process.wait(timeout=5)
+        section["exit_code"] = exit_code
+        section["timed_out"] = timed_out
+        if (
+            not output_path.is_file()
+            or output_path.is_symlink()
+            or output_path.stat().st_size > EVALUATION_OUTPUT_LIMIT
+        ):
+            raise ProbeFailure("Evaluation output unsafe or oversized")
+        cases, summary = parse_evaluation_output(
+            output_path.read_bytes(), allow_truncated=timed_out
+        )
+        section["cases"] = cases
+        section["case_count"] = len(cases)
+        if summary is not None:
+            section["summary"] = summary
+        all_ok = bool(cases) and all(case["ok"] is True for case in cases.values())
+        complete = (
+            not timed_out
+            and exit_code == (0 if all_ok else 1)
+            and set(cases) == set(EVALUATION_CASES)
+            and summary is not None
+            and summary
+            == _evaluation_summary([cases[name] for name in EVALUATION_CASES])
+        )
+        if not complete:
+            section["stage"] = "failed"
+            if timed_out:
+                section["error"] = "EvaluationTimeout"
+            elif exit_code not in (0, 1):
+                section["error"] = "EvaluationProcessFailed"
+            else:
+                section["error"] = "EvaluationEvidenceIncomplete"
+        else:
+            section.update(
+                executed=True,
+                complete=True,
+                stage="finished",
+                summary=_evaluation_summary([cases[name] for name in EVALUATION_CASES]),
+                cases_passed=sum(1 for case in cases.values() if case["ok"] is True),
+                all_passed=all(case["ok"] is True for case in cases.values()),
+            )
+    except Exception as exc:  # noqa: BLE001 - report only safe error type
+        section["executed"] = False
+        section["complete"] = False
+        section["stage"] = "failed"
+        section["error"] = type(exc).__name__
+    section["elapsed_seconds"] = round(time.monotonic() - started, 3)
+    return section
+
+
+def live_test_budgets(available):
+    """Reserve bounded standalone, smoke and independent evaluator budgets."""
+    available = max(0, int(available))
+    minimum = MIN_STANDALONE_SECONDS + MIN_SMOKE_SECONDS + MIN_EVALUATION_SECONDS
+    if available < minimum:
+        return None
+    standalone = min(
+        STANDALONE_BUDGET_SECONDS,
+        available - MIN_SMOKE_SECONDS - MIN_EVALUATION_SECONDS,
+    )
+    smoke = min(
+        SMOKE_BUDGET_SECONDS,
+        available - standalone - MIN_EVALUATION_SECONDS,
+    )
+    evaluation = min(
+        EVALUATION_BUDGET_SECONDS,
+        available - standalone - smoke,
+    )
+    return {
+        "standalone": standalone,
+        "smoke": smoke,
+        "evaluation": evaluation,
+    }
+
+
 def _version_tuple(value):
     parts = []
     for item in str(value).split("."):
@@ -3418,8 +3884,34 @@ def _trim_secondary_details(report):
             capability.pop("catalog", None)
 
 
+def _trim_evaluation_details(report):
+    evaluation = report.get("evaluation")
+    if not isinstance(evaluation, dict):
+        return
+    cases = evaluation.get("cases")
+    if not isinstance(cases, dict):
+        return
+    for case in cases.values():
+        if not isinstance(case, dict):
+            continue
+        reason = case.get("reason")
+        if isinstance(reason, str):
+            case["reason"] = bounded_text(reason, 120)
+        failures = case.get("failures")
+        if isinstance(failures, list):
+            case["failures"] = [
+                bounded_text(item, 48) if isinstance(item, str) else item
+                for item in failures
+            ]
+
+
 def bounded_result_json(report):
-    for trim in (None, _trim_optional_excerpts, _trim_secondary_details):
+    for trim in (
+        None,
+        _trim_optional_excerpts,
+        _trim_secondary_details,
+        _trim_evaluation_details,
+    ):
         if trim is not None:
             trim(report)
         raw = json.dumps(report, ensure_ascii=True, separators=(",", ":")).encode(
@@ -3583,13 +4075,10 @@ def run_live_mode(report, deadline):
         active_section = None
         require_runtime_alive("Runtime exited before inference tests")
         usable = max(0, int(deadline - time.monotonic() - SHUTDOWN_RESERVE_SECONDS))
-        if usable <= 0:
+        budgets = live_test_budgets(usable)
+        if budgets is None:
             raise ProbeFailure("Insufficient time for inference tests")
-        smoke_reserved = min(
-            SMOKE_BUDGET_SECONDS, max(0, usable - MIN_STANDALONE_SECONDS)
-        )
-        standalone_budget = max(0, usable - smoke_reserved)
-        standalone_deadline = time.monotonic() + standalone_budget
+        standalone_deadline = time.monotonic() + budgets["standalone"]
         show = model.get("show") if isinstance(model.get("show"), dict) else {}
         thinking_values = (
             show.get("thinking_values")
@@ -3629,8 +4118,8 @@ def run_live_mode(report, deadline):
             raise ProbeFailure("Standalone inference checks failed")
         active_section = None
         smoke_deadline = min(
-            deadline - SHUTDOWN_RESERVE_SECONDS,
-            time.monotonic() + SMOKE_BUDGET_SECONDS,
+            deadline - SHUTDOWN_RESERVE_SECONDS - budgets["evaluation"],
+            time.monotonic() + budgets["smoke"],
         )
         forgeai = report["forgeai"] = {
             "executed": False,
@@ -3653,6 +4142,33 @@ def run_live_mode(report, deadline):
                     forgeai, "failed", ProbeFailure("ForgeAI live smoke failed")
                 )
             raise ProbeFailure("ForgeAI live smoke failed")
+        active_section = None
+        evaluation_deadline = min(
+            deadline - SHUTDOWN_RESERVE_SECONDS,
+            time.monotonic() + budgets["evaluation"],
+        )
+        evaluation = report["evaluation"] = {
+            "executed": False,
+            "complete": False,
+            "stage": "setup",
+            "model": MODEL_NAME,
+            "protocol": "phase22a-v1",
+            "profile": dict(EVALUATION_PROFILE),
+            "approval_policy": "exact_scoped_only",
+            "cases": {},
+            "case_count": 0,
+        }
+        active_section = evaluation
+        run_evaluation(live_root, provisioned, evaluation_deadline, evaluation)
+        require_runtime_alive("Runtime exited during ForgeAI evaluation")
+        if evaluation.get("complete") is not True:
+            if "error" not in evaluation:
+                section_error(
+                    evaluation,
+                    "failed",
+                    ProbeFailure("ForgeAI live evaluation incomplete"),
+                )
+            raise ProbeFailure("ForgeAI live evaluation incomplete")
         active_section = None
     except Exception as exc:  # noqa: BLE001 - preserve partial results without raw errors
         if active_section is not None and "error" not in active_section:

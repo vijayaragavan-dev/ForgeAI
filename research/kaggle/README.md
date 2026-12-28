@@ -54,7 +54,7 @@ owner before `/forgeai-gpu` in the template. The CLI identity must match.
 |---|---|
 | `experiment.json` | Accelerator, execution and wait limits, reviewed probe SHA-256 (UTF-8, LF). |
 | `kernel-metadata.json` | Private Python script template, no input sources. The workflow adds a fresh ID to avoid updating an existing notebook. |
-| `gpu_probe.py` | Host checks, per-device computation, runtime, optional provisioning, model checks and inference. |
+| `gpu_probe.py` | Host checks, per-device computation, runtime, optional provisioning, model checks, standalone inference, smoke and 20-case evaluation. |
 | `smoke.py` | Live-only disposable projects with exact plan, diff, file-hash and command approvals. |
 | `workflow.py` | `check`, `submit`, `monitor`, `fetch`, `analyze`, `resume` and combined `run`. |
 | `test_workflow.py`, `test_live.py` | Offline controls, including a scripted run of the committed controller. |
@@ -80,7 +80,12 @@ owner before `/forgeai-gpu` in the template. The CLI identity must match.
   while queued, returning to 30 seconds while running. Each wait lasts at
   most 12 minutes (90 minutes live),
   including one delayed retry for an interrupted status request. `--once`
-  never retries. CLI deadlines are 45 seconds, 90 for push.
+  never retries. CLI deadlines are 45 seconds, 90 for push. In live mode,
+  model pull retries stop 1,500 seconds before the internal 3,000-second live
+  deadline. `live_test_budgets` requires at least 900 seconds and caps
+  standalone inference at 600 seconds, ForgeAI smoke at 480 seconds and the
+  20-case evaluator at 1,500 seconds (minimums 360, 240 and 300), with a
+  30-second shutdown reserve.
   A local timeout or Ctrl+C does **not** cancel the remote job. Inspect the
   existing private notebook or resume by ID instead of submitting another.
   If necessary, stop that session in Kaggle. A quota, privacy, version,
@@ -109,10 +114,16 @@ separately approved model. No tunnels or browser-facing listeners.
 ## One private live experiment
 
 Use only with explicit permission for a new run, the snapshot and the model.
-`check --live` needs Git history containing `5076d2217ade9973a5f01d7cd51d31d17aeb58e5`.
-The workflow reads 22 blobs from that exact commit: `src/forgeai/*.py`,
-`README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `pyproject.toml` and
-`uv.lock`. It verifies the deterministic tar and encoded payload digests,
+`check --live` needs Git history containing `21bfa56c6e95a0778cb027bf09e7034ac8fb0130`.
+The workflow reads 24 blobs from that exact commit: `scripts/evaluate.py`,
+`src/forgeai/*.py`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`,
+`pyproject.toml` and `uv.lock`. The deterministic 645,120-byte tar
+(SHA-256 `4fc69dfa2f8087877dc1d2249725910029e542f08415d0b9403ead80e630c56f`)
+compresses to a 150,778-byte archive (SHA-256
+`bfb9740523d7338d78d3a3c22dc636ca21ff4cb9b9776f378d7188b54426769f`);
+its base64 payload SHA-256 is
+`104e85b0aec14ddc419836c84da88594ee1635c166b1409e2e711922e8a977a5`.
+It verifies the deterministic tar and encoded payload digests,
 injects the payload and the separately pinned smoke script in memory and
 rejects scripts over 512 KiB. Neither diagnostic-only mode embeds these
 files. The Linux job checks archive and member hashes before extraction.
@@ -126,10 +137,13 @@ files. The Linux job checks archive and member hashes before extraction.
    [uv 0.13.10](https://github.com/astral-sh/uv/releases/tag/0.13.10)
    and [CPython 3.12.16](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215)
    archives by size and digest. Use private managed-Python, cache and venv
-   paths, `uv sync --locked --no-dev`, `uv pip check`, dependency and
-   import checks, and ForgeAI's expected `ModelMissing` result. The project
-   pins Hatchling 1.33.0 separately; isolated builds need PyPI access and
-   the runtime lock does not pin every transitive build dependency.
+   paths and explicit `--managed-python`/`--no-python-downloads` flags; the
+   isolated environment omits `UV_PYTHON_PREFERENCE` because uv 0.13.10
+   rejects it together with `--managed-python` (the version 1 failure). Run
+   `uv sync --locked --no-dev`, `uv pip check`, dependency and import checks,
+   and ForgeAI's expected `ModelMissing` result. The project pins Hatchling
+   1.33.0 separately; isolated builds need PyPI access and the runtime lock
+   does not pin every transitive build dependency.
 3. Recheck temporary space and pull only
    [`gpt-oss:20b`](https://ollama.com/library/gpt-oss:20b) into the fresh
    model directory. A transport interruption permits one bounded retry
@@ -138,7 +152,8 @@ files. The Linux job checks archive and member hashes before extraction.
    Stop before inference on mismatches. Pull progress is separate from
    verified file sizes and does not measure network protocol overhead.
 4. Use 8,192 context, one request at a time, temperature 0.1, explicit
-   low/medium/high effort and per-request generation caps. Check cold and
+   low/medium/high effort and per-request generation caps, within the
+   standalone budget (up to 600 seconds, minimum 360). Check cold and
    warm streaming, coding by AST comparison, logic, ordered planning,
    JSON, native calls and continuation, reasoning separation, stream
    cancellation and HTTP 400 recovery. Report same-response versus
@@ -148,14 +163,31 @@ files. The Linux job checks archive and member hashes before extraction.
    Compare `/api/ps` residency with sampled per-GPU utilization and memory;
    RAM is host-wide. Non-VRAM bytes are an estimate, not process RSS.
 5. Only after the standalone checks pass, run Ask, Plan, repair and
-   workspace-boundary cases for at most 540 seconds. Build uses the normal
-   plan-edit callback to substitute reviewed steps. The only acceptable
-   change is the exact subtraction-to-addition diff. Test execution
-   requires the expected interpreter, argv, cwd, timeout and file hashes.
-   Two direct registry rejection controls are separate from model calls.
-   Sessions, server logs and weights stay in the temporary tree. Only a
-   bounded `result.json` with metrics and short sanitized answer excerpts
-   is written to working storage. Reasoning text is discarded.
+   workspace-boundary cases within the smoke budget (up to 480 seconds,
+   minimum 240; the smoke deadline reserves the evaluation minimum). Build
+   uses the normal plan-edit callback to substitute reviewed steps. The only
+   acceptable change is the exact subtraction-to-addition diff. Test
+   execution requires the expected interpreter, argv, cwd, timeout and file
+   hashes. Two direct registry rejection controls are separate from model
+   calls. Sessions, server logs and weights stay in the temporary tree.
+   Only a bounded `result.json` with metrics and short sanitized answer
+   excerpts is written to working storage. Reasoning text is discarded.
+6. Only after the ForgeAI smoke passes, run the committed
+   `scripts/evaluate.py --live --model gpt-oss:20b --comparison --summary`
+   within the evaluation budget (up to 1,500 seconds, minimum 300). The
+   `--comparison` profile uses 8,192 context, 1,024 generated tokens,
+   temperature `0.0` and automatic reasoning. Accept only a complete 20-case
+   record set and matching recomputed summary: exit 0 means every case
+   passed, and exit 1 with complete evidence records genuine model case
+   failures. Timeouts, truncated output, abnormal exit codes and missing or
+   inconsistent evidence fail validation. The probe bounds normalized
+   reasons to 240 characters and failure labels to 80, caps evaluator output
+   at 128 KiB with 16 KiB per line, and trims secondary details while
+   preserving all 20 case records and their summary under the 65,536-byte
+   `result.json` limit. The workflow validator requires exact `phase22a-v1`
+   schema, profile, model and approval policy, positive model calls and
+   observed prompt/generated tokens, exact summary recomputation and
+   consistent counts and exit code; genuine model case failures are accepted.
 
 ## Maintaining the experiment
 

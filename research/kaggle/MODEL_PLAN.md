@@ -13,14 +13,20 @@ The reviewed Ollama manifest SHA-256 is
 Its five blobs total 13,793,441,566 bytes, including the 13,793,422,816-byte
 MXFP4 weight layer. These are expected sizes until a verified pull. Compare
 matched cold/warm controls, actual offload and native-call correctness
-independently of the four application cases. The submitted snapshot
-`5076d22` sends `think=False` and limits generation to 512 tokens; direct
-tests request the advertised effort strings. Version 1 (`2c31455f6e08`)
-passed GPU and Ollama checks, then failed at provisioning before any model
-download or inference; see [progress](PROGRESS.md#version-1-result--2026-12-28).
-Any corrected future run needs separate authorization. The Phase 22A
-reasoning and comparison changes are not measured by that snapshot. Keep
-model and runtime decisions separate from the smaller-model comparison.
+independently of the four application cases. The corrected snapshot
+`21bfa56` includes the Phase 22A reasoning and controller changes and the
+committed `scripts/evaluate.py`; direct standalone tests request the
+advertised effort strings at temperature 0.1, and the post-smoke comparison
+evaluator runs the full 20-case suite with `--comparison` (8,192 context,
+1,024 generated tokens, temperature 0.0, automatic reasoning). Version 1
+(`2c31455f6e08`) passed GPU and Ollama checks, then failed at provisioning
+before any model download or inference; see
+[progress](PROGRESS.md#version-1-result--2026-12-28). The corrected run
+requires separate authorization and had not been submitted at the Phase 22B
+integration checkpoint. If it completes, compare it against the verified
+local `qwen3:1.7b` Phase 22A baseline (9/20 cases, 99/136 assertions, 15/17
+schema-valid calls). Keep model and runtime decisions separate from the
+smaller-model comparison.
 
 ## Why test the smaller models first?
 

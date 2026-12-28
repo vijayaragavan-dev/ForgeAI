@@ -603,8 +603,17 @@ did not produce verified file changes for several build cases. Three build
 proposals were refused by the strict reviewed-bytes fixture policy before
 approval. This single CPU run supports only the specific Phase 22A local
 baseline; it does not establish general coding ability or any GPT-OSS result.
-The earlier-snapshot Kaggle experiment is recorded in
-[research/kaggle/PROGRESS.md](../research/kaggle/PROGRESS.md).
+The earlier-snapshot Kaggle experiment `2c31455f6e08` passed GPU and Ollama
+0.40.26 checks but failed provisioning at `uv python find` before any model
+download or inference; its immutable record is in
+[research/kaggle/PROGRESS.md](../research/kaggle/PROGRESS.md). The corrected
+Phase 22B research integration fixes the uv environment conflict, pins a
+24-file snapshot at `21bfa56` including the evaluator, and stages standalone
+inference, ForgeAI smoke and the committed 20-case `--comparison` evaluator
+under bounded budgets and strict evidence validation. At that integration
+checkpoint the corrected private experiment had not been submitted and no
+GPT-OSS result existed; the verified local `qwen3:1.7b` baseline above
+remains the only model result in this comparison.
 
 ## Earlier benchmark attempts and limitations
 

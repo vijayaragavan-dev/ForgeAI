@@ -3,6 +3,48 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## Phase 22B · corrected Kaggle provisioning and live evaluation integration · 2026-12-28
+
+- Confirmed the earlier private experiment's provisioning root cause: uv
+  0.13.10 rejects `UV_PYTHON_PREFERENCE=only-managed` combined with the
+  explicit `--managed-python` flag. The research probe now omits the
+  environment preference and selects isolated uv-managed CPython 3.12.16
+  with explicit CLI flags, without changing Kaggle's system Python or
+  ForgeAI's `requires-python`.
+- Updated the live snapshot to 24 blobs from `21bfa56`, including
+  `scripts/evaluate.py` (extracted 619,778 bytes; deterministic tar raw
+  SHA-256 `4fc69dfa2f8087877dc1d2249725910029e542f08415d0b9403ead80e630c56f`,
+  gzip archive SHA-256
+  `bfb9740523d7338d78d3a3c22dc636ca21ff4cb9b9776f378d7188b54426769f`,
+  payload base64 SHA-256
+  `104e85b0aec14ddc419836c84da88594ee1635c166b1409e2e711922e8a977a5`).
+  The smoke digest is unchanged and `experiment.json` pins the reviewed
+  probe digest.
+- Integrated the post-smoke committed 20-case evaluator under
+  `--comparison` (8,192 context, 1,024 generated tokens, temperature 0.0,
+  automatic reasoning). Probe parsing and workflow analysis require all 20
+  `phase22a-v1` records, exact profile/model/approval-policy consistency, a
+  recomputed matching summary, positive model calls and observed token
+  usage, and a consistent exit code. Genuine model case failures with
+  complete evidence are accepted; timeouts, truncation, abnormal exits and
+  incomplete or inconsistent evidence are rejected. Result bounding preserves
+  all 20 records and summary within 65,536 bytes.
+- Live budgets use an internal 3,000 s deadline inside the 3,600 s Kaggle
+  limit, a 1,500 s pull test reserve, a 30 s shutdown reserve, and allocation
+  requiring at least 900 s: standalone inference up to 600 s (minimum 360),
+  ForgeAI smoke up to 480 s (minimum 240) and evaluation up to 1,500 s
+  (minimum 300), with evaluator process-group timeout.
+- Verification: `uv sync --locked`, lock check, **468 passed, 1 skipped,
+  84.79% coverage**, Ruff lint/format clean across 66 files, isolated
+  temporary `uv build`, **50 offline research tests passed**, scripted
+  evaluator 20/20 (156/156 assertions, 19/19 valid calls). All four protected
+  v0.1.1 candidate hashes remained unchanged. `check --live` authenticated
+  and reported **28.69 GPU hours** remaining.
+- At this integration checkpoint the corrected private experiment had not
+  been submitted, no GPT-OSS weights were downloaded locally or remotely, and
+  no GPT-OSS inference or comparison result existed. `qwen3:1.7b` remains
+  the production default; `gpt-oss:20b` remains research-only.
+
 ## Phase 22A · controller foundation · 2026-12-28
 
 - Resumed the in-progress local adapter and configuration changes on

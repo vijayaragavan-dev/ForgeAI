@@ -5,6 +5,58 @@ packaged input to the unpublished v0.1.1 candidate at `08a323a`.
 Keep the research code, account-specific results and logs outside the
 installer, source distribution and wheel.
 
+## Phase 22B · provisioning correction and live-evaluator integration · 2026-12-28
+
+- Confirmed and fixed the version-1 provisioning failure. uv 0.13.10 exits 2
+  when `UV_PYTHON_PREFERENCE=only-managed` is present together with the
+  explicit `--managed-python` flag. `_uv_environment` no longer passes that
+  preference; `uv python find --managed-python --no-python-downloads 3.12.16`
+  and `uv sync --locked --no-dev` use the explicit flags against the isolated
+  uv-managed Python. Kaggle's system Python and ForgeAI's `requires-python`
+  are unchanged.
+- Updated the live snapshot to 24 blobs from
+  `21bfa56c6e95a0778cb027bf09e7034ac8fb0130`, including
+  `scripts/evaluate.py`: 619,778 extracted source bytes, 645,120-byte USTAR
+  tar (SHA-256 `4fc69dfa2f8087877dc1d2249725910029e542f08415d0b9403ead80e630c56f`),
+  150,778-byte gzip archive (SHA-256
+  `bfb9740523d7338d78d3a3c22dc636ca21ff4cb9b9776f378d7188b54426769f`) and
+  payload SHA-256
+  `104e85b0aec14ddc419836c84da88594ee1635c166b1409e2e711922e8a977a5`.
+  The smoke digest remains
+  `6ef8ae400bac9751bccf8df476fb6c4cce993e94bd4273571d6f06714da16ce6`;
+  `experiment.json` pins the reviewed probe digest.
+- The post-smoke stage runs the committed 20-case
+  `scripts/evaluate.py --live --model gpt-oss:20b --comparison --summary`
+  (8,192 context, 1,024 generated tokens, temperature 0.0, automatic
+  reasoning) and requires complete `phase22a-v1` records plus a matching
+  recomputed summary. Probe normalization bounds raw reasons to 240
+  characters and failure labels to 80; parser limits are 128 KiB output and
+  16 KiB per line. The 65,536-byte result keeps all 20 records and summary
+  while trimming secondary details. `analyze_live` requires positive model
+  calls and observed prompt/generated tokens, exact
+  profile/model/approval-policy consistency and expected exit code (0 when
+  all pass; 1 with complete evidence for genuine model failures); timeouts,
+  truncation, abnormal exits and incomplete or inconsistent evidence are
+  rejected.
+- The internal live deadline is 3,000 s inside the 3,600 s Kaggle limit.
+  `TEST_RESERVE_SECONDS=1500` stops pull retries with test time left;
+  `live_test_budgets` requires at least 900 s and allocates standalone up to
+  600 s (minimum 360), smoke up to 480 s (minimum 240; capped to reserve
+  evaluation) and evaluation up to 1,500 s (minimum 300). The evaluation
+  deadline is `min(global - 30 s shutdown reserve, now + budget)`, and its
+  process group is killed on timeout.
+- Offline validation: `uv sync --locked`, `uv lock --check`, **468 passed,
+  1 skipped, 84.79% coverage**, Ruff lint and format clean across 66 files,
+  isolated temporary sdist/wheel build passed, **50 offline research tests
+  passed**, and the scripted evaluator self-test exited 0 (20/20 cases,
+  156/156 assertions, 19/19 valid calls). Protected v0.1.1 candidate artifact
+  hashes were unchanged before and after validation. Existing Kaggle CLI
+  authentication passed `check --live` with **28.69 GPU hours** remaining.
+- **Not yet submitted at this checkpoint:** no corrected private experiment
+  has run, no GPT-OSS weights have been downloaded locally or remotely, and
+  no GPT-OSS inference or comparison result exists. `qwen3:1.7b` remains the
+  production default; `gpt-oss:20b` remains research-only.
+
 ## Phases 21B and 22B · pre-submission review · 2026-12-27
 
 - Added the [bounded live workflow](README.md#one-private-live-experiment).

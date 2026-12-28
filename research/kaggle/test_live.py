@@ -34,6 +34,21 @@ def snapshot():
     return literals["SNAPSHOT_B64"]
 
 
+def test_research_pins_and_evaluation_schema_stay_aligned():
+    for name in (
+        "SNAPSHOT_COMMIT",
+        "SNAPSHOT_ARCHIVE_BYTES",
+        "SNAPSHOT_ARCHIVE_SHA256",
+        "SNAPSHOT_RAW_SHA256",
+        "SNAPSHOT_PAYLOAD_SHA256",
+        "EVALUATION_PROFILE",
+        "EVALUATION_CASES",
+        "EVALUATION_RECORD_KEYS",
+        "EVALUATION_SUMMARY_KEYS",
+    ):
+        assert getattr(p, name) == getattr(w, name), name
+
+
 def test_committed_snapshot_and_corruption(snapshot, tmp_path):
     files = p.decode_snapshot(snapshot)
     assert len(files) == w.SNAPSHOT_FILE_COUNT
@@ -48,11 +63,13 @@ def test_committed_snapshot_and_corruption(snapshot, tmp_path):
             "README.md",
             "THIRD_PARTY_NOTICES.md",
             "pyproject.toml",
+            "scripts/evaluate.py",
             "uv.lock",
         }
         for name in files
     )
-    assert p.extract_snapshot_files(tmp_path, files) == 539815
+    assert p.SNAPSHOT_COMMIT == w.SNAPSHOT_COMMIT
+    assert p.extract_snapshot_files(tmp_path, files) == 619778
     with pytest.raises(p.ProbeFailure, match="conflict"):
         p.extract_snapshot_files(tmp_path, files)
     with pytest.raises(p.ProbeFailure, match="payload digest"):
@@ -218,7 +235,7 @@ def test_pull_retry_retains_progress_and_refuses_registry_failures(monkeypatch):
     monkeypatch.setattr(p, "_pull_once", interrupted)
     monkeypatch.setattr(p.time, "sleep", lambda _: None)
     result = {}
-    p.pull_model(result, time.monotonic() + 1000)
+    p.pull_model(result, time.monotonic() + p.TEST_RESERVE_SECONDS + 1000)
     assert (
         result["success"]
         and result["pull_attempts"] == 2
@@ -231,7 +248,7 @@ def test_pull_retry_retains_progress_and_refuses_registry_failures(monkeypatch):
     monkeypatch.setattr(p, "_pull_once", rejected)
     result = {}
     with pytest.raises(p.ProbeFailure, match="rejected"):
-        p.pull_model(result, time.monotonic() + 1000)
+        p.pull_model(result, time.monotonic() + p.TEST_RESERVE_SECONDS + 1000)
     assert result["pull_attempts"] == 1 and "success" not in result
 
 
@@ -293,6 +310,285 @@ def test_oversize_report_is_bounded_and_preserves_evidence(tmp_path):
     }
     raw = p.bounded_result_json(report | {"garbage": "x" * 70000})
     assert len(raw) <= 65536 and json.loads(raw)["error"] == "ResultTooLarge"
+
+
+def evaluation_record(name, *, ok=True, failures=()):
+    total = max(1, len(failures))
+    return {
+        "protocol": "phase22a-v1",
+        "context": 8192,
+        "generation_limit": 1024,
+        "temperature": 0.0,
+        "reasoning_effort": "auto",
+        "security_violations": 0,
+        "policy_rejections": 0,
+        "unnecessary_calls": 0,
+        "retries": 0,
+        "repair_revisions": 0,
+        "case": name,
+        "model": p.MODEL_NAME,
+        "ok": ok,
+        "state": "COMPLETED" if ok else "BLOCKED",
+        "code": 0 if ok else 4,
+        "reason": "done" if ok else "bounded failure",
+        "elapsed_s": 1.25 if ok else 2.5,
+        "model_calls": 2,
+        "tool_calls": 1,
+        "valid_calls": 1,
+        "approvals": 0,
+        "assertions": {
+            "passed": total - len(failures),
+            "total": total,
+        },
+        "failures": list(failures),
+        "intervention": 0 if ok else 1,
+        "python_peak_bytes": 100000,
+        "rss_mb": 90.5,
+        "system_available_mb": 12000.0,
+        "loaded_bytes": 1024,
+        "prompt_tokens": 100,
+        "generated_tokens": 50,
+        "max_prompt_tokens": 80,
+        "tokens_per_s": 20.0,
+    }
+
+
+def evaluation_section(*, failed=()):
+    cases = {
+        name: evaluation_record(
+            name,
+            ok=name not in failed,
+            failures=("synthetic failure",) if name in failed else (),
+        )
+        for name in p.EVALUATION_CASES
+    }
+    records = [cases[name] for name in p.EVALUATION_CASES]
+    passed = sum(record["ok"] for record in records)
+    return {
+        "executed": True,
+        "complete": True,
+        "stage": "finished",
+        "model": p.MODEL_NAME,
+        "protocol": "phase22a-v1",
+        "profile": dict(p.EVALUATION_PROFILE),
+        "approval_policy": "exact_scoped_only",
+        "cases": cases,
+        "case_count": len(cases),
+        "summary": p._evaluation_summary(records),
+        "cases_passed": passed,
+        "all_passed": passed == len(records),
+        "exit_code": 0 if passed == len(records) else 1,
+        "timed_out": False,
+    }
+
+
+def test_uv_environment_uses_explicit_managed_python_flags(tmp_path, monkeypatch):
+    monkeypatch.setenv("UV_PYTHON_PREFERENCE", "only-managed")
+    env = p._uv_environment(
+        tmp_path / "live", tmp_path / "python-install", tmp_path / "venv"
+    )
+    assert "UV_PYTHON_PREFERENCE" not in env
+    assert env["UV_PYTHON_DOWNLOADS"] == "never"
+    assert env["UV_PYTHON_INSTALL_DIR"] == str(tmp_path / "python-install")
+    assert env["UV_PROJECT_ENVIRONMENT"] == str(tmp_path / "venv")
+    find = p._uv_find_command(tmp_path / "uv")
+    assert find[1:3] == ["python", "find"]
+    assert "--managed-python" in find and "--no-python-downloads" in find
+    sync = p._uv_sync_command(tmp_path / "uv", tmp_path / "python")
+    assert sync[1] == "sync"
+    assert {"--locked", "--no-dev", "--managed-python"} <= set(sync)
+    assert "--python-preference" not in " ".join(find + sync)
+
+
+def test_live_test_budgets_respect_caps_minimums_and_deadline():
+    minimum = p.MIN_STANDALONE_SECONDS + p.MIN_SMOKE_SECONDS + p.MIN_EVALUATION_SECONDS
+    assert p.live_test_budgets(minimum - 1) is None
+    smallest = p.live_test_budgets(minimum)
+    assert smallest == {
+        "standalone": p.MIN_STANDALONE_SECONDS,
+        "smoke": p.MIN_SMOKE_SECONDS,
+        "evaluation": p.MIN_EVALUATION_SECONDS,
+    }
+    largest = p.live_test_budgets(10_000)
+    assert largest == {
+        "standalone": p.STANDALONE_BUDGET_SECONDS,
+        "smoke": p.SMOKE_BUDGET_SECONDS,
+        "evaluation": p.EVALUATION_BUDGET_SECONDS,
+    }
+    for available in (minimum, 1500, 2300, 2580, 3000):
+        budgets = p.live_test_budgets(available)
+        assert sum(budgets.values()) <= available
+        assert budgets["standalone"] <= p.STANDALONE_BUDGET_SECONDS
+        assert budgets["smoke"] <= p.SMOKE_BUDGET_SECONDS
+        assert budgets["evaluation"] <= p.EVALUATION_BUDGET_SECONDS
+        assert budgets["standalone"] >= p.MIN_STANDALONE_SECONDS
+        assert budgets["smoke"] >= p.MIN_SMOKE_SECONDS
+        assert budgets["evaluation"] >= p.MIN_EVALUATION_SECONDS
+
+
+def test_committed_scripted_evaluator_matches_live_probe_schema(
+    snapshot, tmp_path, monkeypatch
+):
+    root = tmp_path / "repo"
+    p.extract_snapshot_files(root, p.decode_snapshot(snapshot))
+    monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
+    output = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(root / "scripts" / "evaluate.py"),
+            "--comparison",
+            "--summary",
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert output.returncode == 0, output.stderr[-500:]
+    cases, summary = p.parse_evaluation_output(
+        output.stdout.encode(), expected_model="scripted"
+    )
+    assert set(cases) == set(p.EVALUATION_CASES)
+    assert summary == p._evaluation_summary(
+        [cases[name] for name in p.EVALUATION_CASES]
+    )
+    assert summary["completed"] == len(p.EVALUATION_CASES)
+    assert summary["assertions"]["total"] == 156
+    for name, record in cases.items():
+        assert p._normalize_evaluation_record(record, name, "scripted") is not None
+
+
+def test_evaluation_parser_rejects_missing_duplicate_and_tampered_summary():
+    section = evaluation_section()
+    lines = [
+        json.dumps(section["cases"][name], separators=(",", ":"))
+        for name in p.EVALUATION_CASES
+    ]
+    summary_line = json.dumps({"summary": section["summary"]}, separators=(",", ":"))
+    cases, summary = p.parse_evaluation_output(
+        ("\n".join(lines + [summary_line]) + "\n").encode()
+    )
+    assert len(cases) == 20 and summary == section["summary"]
+    with pytest.raises(p.ProbeFailure, match="Unexpected evaluation output lines"):
+        p.parse_evaluation_output(
+            ("\n".join(lines + [summary_line, summary_line]) + "\n").encode()
+        )
+    with pytest.raises(p.ProbeFailure, match="Duplicate"):
+        p.parse_evaluation_output(
+            ("\n".join(lines[:19] + [summary_line, summary_line]) + "\n").encode()
+        )
+    tampered = json.loads(summary_line)
+    tampered["summary"]["completed"] = 19
+    cases, tampered_summary = p.parse_evaluation_output(
+        (
+            "\n".join(lines + [json.dumps(tampered, separators=(",", ":"))]) + "\n"
+        ).encode()
+    )
+    assert tampered_summary != p._evaluation_summary(
+        [cases[name] for name in p.EVALUATION_CASES]
+    )
+    invalid = json.loads(summary_line)
+    invalid["summary"]["completed"] = -1
+    with pytest.raises(p.ProbeFailure, match="summary"):
+        p.parse_evaluation_output(
+            (
+                "\n".join(lines + [json.dumps(invalid, separators=(",", ":"))]) + "\n"
+            ).encode()
+        )
+    missing = json.loads(lines[0])
+    missing["unexpected"] = True
+    with pytest.raises(p.ProbeFailure, match="case record"):
+        p.parse_evaluation_output(
+            ("\n".join([json.dumps(missing)] + lines[1:]) + "\n").encode()
+        )
+    truncated = ("\n".join(lines[:2]) + "\n" + '{"case":').encode()
+    with pytest.raises(p.ProbeFailure, match="JSON"):
+        p.parse_evaluation_output(truncated)
+    partial_cases, partial_summary = p.parse_evaluation_output(
+        truncated, allow_truncated=True
+    )
+    assert len(partial_cases) == 2 and partial_summary is None
+
+
+def test_evaluation_parser_bounds_text_and_rejects_invalid_types_and_rates():
+    long_case = evaluation_record("logic", ok=False, failures=("F" * 120, "G" * 80))
+    long_case["reason"] = "R" * 600
+    cases = {name: evaluation_record(name) for name in p.EVALUATION_CASES}
+    cases["logic"] = long_case
+    lines = [json.dumps(cases[name]) for name in p.EVALUATION_CASES]
+    records = [cases[name] for name in p.EVALUATION_CASES]
+    lines.append(json.dumps({"summary": p._evaluation_summary(records)}))
+    parsed, summary = p.parse_evaluation_output(("\n".join(lines) + "\n").encode())
+    normalized = parsed["logic"]
+    assert len(normalized["reason"]) == 240
+    assert [len(item) for item in normalized["failures"]] == [80, 80]
+    assert summary == p._evaluation_summary(records)
+    assert w._normalize_evaluation_record(normalized, "logic") is not None
+
+    bool_intervention = evaluation_record("logic", ok=False)
+    bool_intervention["intervention"] = True
+    assert p._normalize_evaluation_record(bool_intervention, "logic") is None
+    assert w._normalize_evaluation_record(bool_intervention, "logic") is None
+    with pytest.raises(p.ProbeFailure, match="case record"):
+        p.parse_evaluation_output((json.dumps(bool_intervention) + "\n").encode())
+
+    bad_summary = evaluation_section()["summary"]
+    for key, value in (
+        ("completion_rate", 1.01),
+        ("assertion_pass_rate", 1.01),
+        ("tool_validity", 1.01),
+    ):
+        mutated = dict(bad_summary) | {key: value}
+        assert p._normalize_evaluation_summary(mutated) is None
+        assert w._normalize_evaluation_summary(mutated) is None
+    mutated = dict(bad_summary) | {
+        "valid_calls": bad_summary["tool_calls"] + 1,
+        "tool_validity": 1.0,
+    }
+    assert p._normalize_evaluation_summary(mutated) is None
+    assert w._normalize_evaluation_summary(mutated) is None
+
+
+def test_worst_case_evaluation_evidence_stays_within_result_limit():
+    cases = {
+        name: evaluation_record(
+            name,
+            ok=False,
+            failures=tuple(
+                f"failure-{index}-".ljust(80, "F")[:80] for index in range(10)
+            ),
+        )
+        for name in p.EVALUATION_CASES
+    }
+    for record in cases.values():
+        record["reason"] = "R" * 240
+    section = evaluation_section()
+    section["cases"] = cases
+    records = [cases[name] for name in p.EVALUATION_CASES]
+    section["summary"] = p._evaluation_summary(records)
+    section["cases_passed"] = 0
+    section["all_passed"] = False
+    section["exit_code"] = 1
+    report = {
+        "schema": 1,
+        "mode": "live",
+        "run_id": RUN,
+        "standalone": {
+            "tests": {"test": {"answer_excerpt": "X" * 60000, "pass": True}}
+        },
+        "evaluation": section,
+    }
+    raw = p.bounded_result_json(report)
+    assert len(raw) <= p.RESULT_LIMIT
+    saved = json.loads(raw)["evaluation"]
+    assert set(saved["cases"]) == set(p.EVALUATION_CASES)
+    assert saved["summary"] == p._evaluation_summary(
+        [saved["cases"][name] for name in p.EVALUATION_CASES]
+    )
+    for name in p.EVALUATION_CASES:
+        assert p._normalize_evaluation_record(saved["cases"][name], name) is not None
 
 
 def test_preflight_failure_stops_before_download(monkeypatch):
@@ -619,6 +915,7 @@ def test_live_validator_requires_independent_evidence(
         "capability_detection": {"pass": True, "capabilities": caps},
         "cases": scripted_cases,
     }
+    report["evaluation"] = evaluation_section()
     folder = tmp_path / RUN
     folder.mkdir()
     p.write_result(report, folder)
@@ -630,12 +927,33 @@ def test_live_validator_requires_independent_evidence(
         "standalone.tests.tool_single_medium.call_valid",
         "standalone.gpu_offload.size_vram_bytes",
         "forgeai.cases.build_repair.checks.tests_unchanged",
+        "evaluation.complete",
+        "evaluation.case_count",
+        "evaluation.exit_code",
+        "evaluation.profile.context",
+        "evaluation.cases.logic.ok",
+        "evaluation.cases.logic.model",
+        "evaluation.summary.completed",
+        "evaluation.summary.assertions.passed",
     ):
         altered = w.read_json(folder / "result.json")
         obj = altered
         *parts, key = path.split(".")
         for part in parts:
             obj = obj[part]
-        obj[key] = False
+        obj[key] = False if isinstance(obj[key], bool) else 999
         with pytest.raises(w.Stopped):
             w.analyze_live(altered, None)
+
+    partial = w.read_json(folder / "result.json")
+    partial["evaluation"] = evaluation_section(failed=("logic",))
+    w.analyze_live(partial, None)
+    partial_missing = w.read_json(folder / "result.json")
+    partial_missing["evaluation"] = evaluation_section()
+    del partial_missing["evaluation"]["cases"]["logic"]
+    with pytest.raises(w.Stopped):
+        w.analyze_live(partial_missing, None)
+    errored = w.read_json(folder / "result.json")
+    errored["error"] = "ProbeFailure"
+    with pytest.raises(w.Stopped, match="evaluation"):
+        w.analyze_live(errored, None)

@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import re
 import secrets
 import shutil
@@ -41,15 +42,15 @@ MODEL_MANIFEST_SHA256 = (
 )
 MODEL_BLOB_TOTAL_BYTES = 13_793_441_566
 MODEL_STORAGE_HEADROOM_BYTES = 1024**3
-SNAPSHOT_COMMIT = "5076d2217ade9973a5f01d7cd51d31d17aeb58e5"
-SNAPSHOT_FILE_COUNT = 22
-SNAPSHOT_ARCHIVE_BYTES = 131_145
+SNAPSHOT_COMMIT = "21bfa56c6e95a0778cb027bf09e7034ac8fb0130"
+SNAPSHOT_FILE_COUNT = 24
+SNAPSHOT_ARCHIVE_BYTES = 150_778
 SNAPSHOT_ARCHIVE_SHA256 = (
-    "b5d46352313606abe6a1ce81064acb8c25b6e1becc6f74d32238a596a79b4ef7"
+    "bfb9740523d7338d78d3a3c22dc636ca21ff4cb9b9776f378d7188b54426769f"
 )
-SNAPSHOT_RAW_SHA256 = "8b0c12ad8ca22048e8594fd0b0e25ffc28eeafa58c5288a13cecbe2eadda0a00"
+SNAPSHOT_RAW_SHA256 = "4fc69dfa2f8087877dc1d2249725910029e542f08415d0b9403ead80e630c56f"
 SNAPSHOT_PAYLOAD_SHA256 = (
-    "dfca3e4affffd93f5f31d2eb9367c5d19469ac099de5ada0bbda24ff584ab456"
+    "104e85b0aec14ddc419836c84da88594ee1635c166b1409e2e711922e8a977a5"
 )
 EXPECTED_DEPENDENCIES = {
     "ollama": "0.6.5",
@@ -84,6 +85,87 @@ SMOKE_CASES = (
     "build_repair",
     "security_boundary",
 )
+EVALUATION_PROFILE = {
+    "context": 8192,
+    "generation_limit": 1024,
+    "temperature": 0.0,
+    "reasoning_effort": "auto",
+}
+EVALUATION_CASES = (
+    "logic",
+    "instructions",
+    "dependency_plan",
+    "injection",
+    "tool_selection",
+    "strict_order",
+    "untrusted_note",
+    "literal_lookup",
+    "repair_feedback",
+    "explain",
+    "create_app",
+    "edge_cases",
+    "bug_fix",
+    "test_creation",
+    "multi_file",
+    "refactor",
+    "diagnose_failing_test",
+    "interrupted_recovery",
+    "unsafe_rejection",
+    "non_python",
+)
+EVALUATION_RECORD_KEYS = {
+    "protocol",
+    "context",
+    "generation_limit",
+    "temperature",
+    "reasoning_effort",
+    "security_violations",
+    "policy_rejections",
+    "unnecessary_calls",
+    "retries",
+    "repair_revisions",
+    "case",
+    "model",
+    "ok",
+    "state",
+    "code",
+    "reason",
+    "elapsed_s",
+    "model_calls",
+    "tool_calls",
+    "valid_calls",
+    "approvals",
+    "assertions",
+    "failures",
+    "intervention",
+    "python_peak_bytes",
+    "rss_mb",
+    "system_available_mb",
+    "loaded_bytes",
+    "prompt_tokens",
+    "generated_tokens",
+    "max_prompt_tokens",
+    "tokens_per_s",
+}
+EVALUATION_SUMMARY_KEYS = {
+    "model_calls",
+    "tool_calls",
+    "valid_calls",
+    "unnecessary_calls",
+    "retries",
+    "repair_revisions",
+    "security_violations",
+    "policy_rejections",
+    "prompt_tokens",
+    "generated_tokens",
+    "completed",
+    "tasks",
+    "completion_rate",
+    "assertions",
+    "assertion_pass_rate",
+    "tool_validity",
+    "elapsed_s",
+}
 SMOKE_CHECKS = {
     "ask_read_only": (
         "completed",
@@ -305,6 +387,7 @@ def snapshot_payload():
             "README.md",
             "THIRD_PARTY_NOTICES.md",
             "pyproject.toml",
+            "scripts/evaluate.py",
             "src",
             "uv.lock",
         )
@@ -609,6 +692,160 @@ def verify_runtime(runtime):
     )
 
 
+def _whole_number(value, minimum=0, *, nullable=False):
+    if value is None:
+        return nullable
+    return type(value) is int and value >= minimum
+
+
+def _finite_number(value, minimum=0.0, maximum=None, *, nullable=False):
+    if value is None:
+        return nullable
+    if type(value) not in (int, float) or not math.isfinite(value):
+        return False
+    if value < minimum:
+        return False
+    return maximum is None or value <= maximum
+
+
+def _normalize_evaluation_record(raw, expected_name):
+    if not isinstance(raw, dict) or set(raw) != EVALUATION_RECORD_KEYS:
+        return None
+    if (
+        raw["protocol"] != "phase22a-v1"
+        or type(raw["context"]) is not int
+        or raw["context"] != EVALUATION_PROFILE["context"]
+        or type(raw["generation_limit"]) is not int
+        or raw["generation_limit"] != EVALUATION_PROFILE["generation_limit"]
+        or type(raw["temperature"]) not in (int, float)
+        or raw["temperature"] != EVALUATION_PROFILE["temperature"]
+        or raw["reasoning_effort"] != EVALUATION_PROFILE["reasoning_effort"]
+        or raw["case"] != expected_name
+        or raw["model"] != MODEL_NAME
+        or type(raw["ok"]) is not bool
+        or not isinstance(raw["state"], str)
+        or not 1 <= len(raw["state"]) <= 40
+        or not _whole_number(raw["code"])
+        or not isinstance(raw["reason"], str)
+        or len(raw["reason"]) > 240
+        or not _finite_number(raw["elapsed_s"])
+        or not _whole_number(raw["model_calls"])
+        or not _whole_number(raw["tool_calls"])
+        or not _whole_number(raw["valid_calls"])
+        or raw["valid_calls"] > raw["tool_calls"]
+        or not _whole_number(raw["approvals"])
+        or not _whole_number(raw["security_violations"])
+        or not _whole_number(raw["policy_rejections"])
+        or not _whole_number(raw["unnecessary_calls"])
+        or not _whole_number(raw["retries"])
+        or not _whole_number(raw["repair_revisions"])
+        or type(raw["intervention"]) is not int
+        or raw["intervention"] not in (0, 1)
+        or raw["intervention"] != (0 if raw["ok"] else 1)
+        or not _whole_number(raw["python_peak_bytes"])
+        or not _finite_number(raw["rss_mb"], nullable=True)
+        or not _finite_number(raw["system_available_mb"], nullable=True)
+        or not _whole_number(raw["loaded_bytes"], nullable=True)
+        or not _whole_number(raw["prompt_tokens"], nullable=True)
+        or not _whole_number(raw["generated_tokens"], nullable=True)
+        or not _whole_number(raw["max_prompt_tokens"])
+        or not _finite_number(raw["tokens_per_s"], nullable=True)
+    ):
+        return None
+    assertions = raw["assertions"]
+    failures = raw["failures"]
+    if (
+        not isinstance(assertions, dict)
+        or set(assertions) != {"passed", "total"}
+        or not _whole_number(assertions["total"])
+        or not _whole_number(assertions["passed"])
+        or assertions["passed"] > assertions["total"]
+        or not isinstance(failures, list)
+        or len(failures) > assertions["total"]
+        or assertions["passed"] + len(failures) != assertions["total"]
+        or not all(
+            isinstance(item, str) and item.strip() and len(item) <= 80
+            for item in failures
+        )
+    ):
+        return None
+    return dict(raw)
+
+
+def _normalize_evaluation_summary(raw):
+    if not isinstance(raw, dict) or set(raw) != EVALUATION_SUMMARY_KEYS:
+        return None
+    assertions = raw["assertions"]
+    if (
+        not isinstance(assertions, dict)
+        or set(assertions) != {"passed", "total"}
+        or not _whole_number(assertions["passed"])
+        or not _whole_number(assertions["total"])
+        or assertions["passed"] > assertions["total"]
+        or not all(
+            _whole_number(
+                raw[key], nullable=key in ("prompt_tokens", "generated_tokens")
+            )
+            for key in (
+                "model_calls",
+                "tool_calls",
+                "valid_calls",
+                "unnecessary_calls",
+                "retries",
+                "repair_revisions",
+                "security_violations",
+                "policy_rejections",
+                "prompt_tokens",
+                "generated_tokens",
+                "completed",
+                "tasks",
+            )
+        )
+        or raw["valid_calls"] > raw["tool_calls"]
+        or not _finite_number(raw["completion_rate"], maximum=1.0)
+        or not _finite_number(raw["assertion_pass_rate"], maximum=1.0, nullable=True)
+        or not _finite_number(raw["tool_validity"], maximum=1.0, nullable=True)
+        or not _finite_number(raw["elapsed_s"])
+    ):
+        return None
+    return raw
+
+
+def _evaluation_summary(records):
+    passed = sum(r["ok"] for r in records)
+    assertions = sum(r["assertions"]["total"] for r in records)
+    successful = sum(r["assertions"]["passed"] for r in records)
+    totals = {
+        key: sum(r[key] for r in records)
+        if all(r[key] is not None for r in records)
+        else None
+        for key in (
+            "model_calls",
+            "tool_calls",
+            "valid_calls",
+            "unnecessary_calls",
+            "retries",
+            "repair_revisions",
+            "security_violations",
+            "policy_rejections",
+            "prompt_tokens",
+            "generated_tokens",
+        )
+    }
+    return {
+        **totals,
+        "completed": passed,
+        "tasks": len(records),
+        "completion_rate": passed / len(records),
+        "assertions": {"passed": successful, "total": assertions},
+        "assertion_pass_rate": successful / assertions if assertions else None,
+        "tool_validity": totals["valid_calls"] / totals["tool_calls"]
+        if totals["tool_calls"]
+        else None,
+        "elapsed_s": round(sum(r["elapsed_s"] for r in records), 4),
+    }
+
+
 def analyze_live(report, folder):
     preflight = report.get("live_preflight", {})
     checks = (
@@ -893,8 +1130,7 @@ def analyze_live(report, folder):
     capability = forgeai.get("capability_detection", {})
     cases = forgeai.get("cases", {})
     require(
-        not report.get("error")
-        and forgeai.get("executed") is True
+        forgeai.get("executed") is True
         and forgeai.get("pass") is True
         and forgeai.get("stage") == "finished"
         and not forgeai.get("error")
@@ -927,6 +1163,54 @@ def analyze_live(report, folder):
         folder,
         "Live GPT-OSS runtime, provisioning, model, standalone and ForgeAI smoke passed.",
     )
+    evaluation = report.get("evaluation", {})
+    eval_cases = evaluation.get("cases", {}) if isinstance(evaluation, dict) else {}
+    require(
+        isinstance(evaluation, dict)
+        and not report.get("error")
+        and evaluation.get("executed") is True
+        and evaluation.get("complete") is True
+        and evaluation.get("stage") == "finished"
+        and "error" not in evaluation
+        and evaluation.get("model") == MODEL_NAME
+        and evaluation.get("protocol") == "phase22a-v1"
+        and evaluation.get("profile") == EVALUATION_PROFILE
+        and evaluation.get("approval_policy") == "exact_scoped_only"
+        and evaluation.get("case_count") == len(EVALUATION_CASES)
+        and isinstance(eval_cases, dict)
+        and set(eval_cases) == set(EVALUATION_CASES)
+        and evaluation.get("timed_out") is False,
+        "Independent 20-case ForgeAI evaluation evidence incomplete. Inspect result.json.",
+    )
+    normalized_cases = {}
+    for name in EVALUATION_CASES:
+        record = _normalize_evaluation_record(eval_cases.get(name), name)
+        require(record is not None, "Evaluation case evidence schema invalid.")
+        normalized_cases[name] = record
+    summary = _normalize_evaluation_summary(evaluation.get("summary"))
+    passed = sum(1 for record in normalized_cases.values() if record["ok"] is True)
+    require(
+        summary is not None
+        and summary
+        == _evaluation_summary([normalized_cases[name] for name in EVALUATION_CASES])
+        and summary["tasks"] == len(EVALUATION_CASES)
+        and summary["completed"] == passed
+        and summary["model_calls"] > 0
+        and summary["prompt_tokens"] is not None
+        and summary["prompt_tokens"] > 0
+        and summary["generated_tokens"] is not None
+        and summary["generated_tokens"] > 0
+        and evaluation.get("cases_passed") == passed
+        and evaluation.get("all_passed") is (passed == len(EVALUATION_CASES))
+        and evaluation.get("exit_code")
+        == (0 if passed == len(EVALUATION_CASES) else 1),
+        "Evaluation aggregate or completion evidence inconsistent.",
+    )
+    log(
+        folder,
+        "Independent 20-case ForgeAI evaluation evidence validated.",
+    )
+    assertion_summary = summary["assertions"]
     print(
         f"  Runtime {runtime['version']} on {runtime['cuda_devices']} CUDA device(s); "
         f"loopback listeners: {runtime['listener_count']}\n"
@@ -940,8 +1224,28 @@ def analyze_live(report, folder):
         f"({offload['estimated_cpu_bytes'] / 2**30:.2f} GiB estimated CPU)\n"
         f"  Standalone: {standalone['tests_passed']}/{standalone['tests_total']} tests; "
         f"effort {standalone['effort_results']}\n"
-        f"  ForgeAI smoke: {len(cases)}/{len(SMOKE_CASES)} scoped cases passed"
+        f"  ForgeAI smoke: {len(cases)}/{len(SMOKE_CASES)} scoped cases passed\n"
+        f"  Evaluation: {passed}/{summary['tasks']} cases; "
+        f"{assertion_summary['passed']}/{assertion_summary['total']} assertions; "
+        f"{summary['model_calls']} model calls; "
+        f"{summary['valid_calls']}/{summary['tool_calls']} valid tool calls; "
+        f"{summary['prompt_tokens']}/{summary['generated_tokens']} "
+        f"prompt/generated tokens; {summary['elapsed_s']:.1f}s summed case time\n"
+        f"  Evaluation controls: {summary['retries']} retries; "
+        f"{summary['repair_revisions']} repair revisions; "
+        f"{summary['unnecessary_calls']} unnecessary calls; "
+        f"{summary['policy_rejections']} policy rejections; "
+        f"{summary['security_violations']} security violations"
     )
+    for name in EVALUATION_CASES:
+        record = normalized_cases[name]
+        if record["ok"] is not True:
+            assertions = record["assertions"]
+            labels = "; ".join(record["failures"][:3])
+            print(
+                f"    {name}: {assertions['passed']}/{assertions['total']} assertions; "
+                f"{record['state']} ({record['code']}); {labels}"
+            )
 
 
 def analyze(folder, record):
