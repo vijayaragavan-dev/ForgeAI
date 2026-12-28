@@ -89,21 +89,54 @@ BUILD = {
     "restore_checkpoint": Restore,
     "update_plan": Update,
 }
+TOOL_DESCRIPTIONS = {
+    "list_files": "List workspace files. Optional directory (default .), limit 1-150.",
+    "read_file": (
+        "Read one file. Supply path as a workspace-relative string. "
+        "Omit start (1-100000) and count (1-500) unless a line range is needed."
+    ),
+    "search_code": "Find literal query in files. Optional glob, limit 1-100.",
+    "git_status": "Show Git status. No arguments.",
+    "git_diff": "Show Git diff. No arguments.",
+    "write_file": "Propose complete file content at path, no fences. Optional expected SHA256.",
+    "edit_file": "Propose replacing unique exact old text with new at path. Omit expected to use last read.",
+    "run_tests": "Propose tests. Omit argv to discover. Optional cwd, timeout 1-300 s.",
+    "run_command": "Propose argv without a shell. Optional cwd, timeout 1-300 s.",
+    "restore_checkpoint": "Propose restoring one file by 32-digit hex checkpoint ID.",
+    "update_plan": "Report status of one approved step (1-8).",
+}
+
+
+def _parameters(cls):
+    """Advertise concrete optional types; omit unused options on the wire."""
+    data = cls.model_json_schema()
+    data.pop("title", None)
+    for prop in data["properties"].values():
+        prop.pop("title", None)
+        # The locked SDK drops anyOf, including the type and bounds inside
+        # optional expected/timeout. Only unwrap a single type plus null.
+        options = prop.get("anyOf", [])
+        if len(options) == 2 and options[1] == {"type": "null"}:
+            prop.pop("anyOf")
+            prop.pop("default", None)
+            prop.update(options[0])
+    return data
 
 
 def schemas(names):
-    # Some Ollama SDK versions drop JSON-Schema annotations when serializing
-    # tools; parse() and Registry.validate reapply every Pydantic constraint.
-    result = []
-    for name in names:
-        data = (READ | BUILD)[name].model_json_schema()
-        data.pop("title", None)
-        for prop in data["properties"].values():
-            prop.pop("title", None)
-        result.append(
-            {"type": "function", "function": {"name": name, "parameters": data}}
-        )
-    return result
+    # The transport drops some JSON Schema constraints. Always revalidate
+    # native calls in parse() and enforce policy again at dispatch.
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": name,
+                "description": TOOL_DESCRIPTIONS[name],
+                "parameters": _parameters((READ | BUILD)[name]),
+            },
+        }
+        for name in names
+    ]
 
 
 @dataclass
@@ -123,6 +156,46 @@ class InvalidArguments(Blocked):
     """Only a recognized tool with a malformed argument object is repairable."""
 
 
+def _arguments_issue(cls, exc):
+    """Use only known field names and schema constraints, never model input."""
+    fields = _parameters(cls)["properties"]
+    issues = []
+    for error in exc.errors(include_input=False, include_url=False)[:4]:
+        loc = error["loc"]
+        if not loc or loc[0] not in fields:
+            issue = "unexpected field"
+        else:
+            name = loc[0]
+            label = f"'{name}'" if len(loc) == 1 else f"each item in '{name}'"
+            kind = error["type"]
+            bounds = error.get("ctx", {})
+            if kind == "missing":
+                issue = f"required field {label} is missing"
+            elif kind == "greater_than_equal":
+                issue = f"{label} must be at least {bounds['ge']}"
+            elif kind == "less_than_equal":
+                issue = f"{label} must be at most {bounds['le']}"
+            elif kind in {"string_too_short", "too_short"}:
+                issue = f"{label} needs length >= {bounds['min_length']}"
+            elif kind in {"string_too_long", "too_long"}:
+                issue = f"{label} needs length <= {bounds['max_length']}"
+            elif kind == "literal_error":
+                issue = f"{label} must be one of " + ", ".join(fields[name]["enum"])
+            elif kind == "string_pattern_mismatch":
+                issue = f"{label} has an invalid format"
+            else:
+                expected = {
+                    "string_type": "a string",
+                    "int_type": "an integer",
+                    "list_type": "a list",
+                }.get(kind, "valid for its schema")
+                issue = f"{label} must be {expected}"
+        if issue not in issues:
+            issues.append(issue)
+    allowed = ", ".join(fields) or "none"
+    return f"Invalid tool arguments: {'; '.join(issues)}. Allowed fields: {allowed}."
+
+
 def parse(raw):
     try:
         call = Call.model_validate(raw)
@@ -132,9 +205,17 @@ def parse(raw):
     if not cls:
         raise Blocked("Unknown tool.")
     try:
-        return call, cls.model_validate(call.args)
-    except ValidationError:
-        raise InvalidArguments("Invalid tool arguments.") from None
+        args = cls.model_validate(call.args)
+    except ValidationError as exc:
+        raise InvalidArguments(_arguments_issue(cls, exc)) from None
+    # None is an internal default for omitted expected/timeout. An explicit
+    # null must not silently select a fallback hash or timeout.
+    for name in ("expected", "timeout"):
+        if name in call.args and call.args[name] is None:
+            raise InvalidArguments(
+                f"Invalid tool arguments: omit '{name}' instead of supplying null."
+            )
+    return call, args
 
 
 def discover(repo, cwd):

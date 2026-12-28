@@ -13,6 +13,7 @@ from forgeai.cli import app
 from forgeai.config import Blocked, Failure, Settings
 from forgeai.context import build
 from forgeai.model import LocalModel, Unavailable
+from forgeai.tools import BUILD, READ, schemas
 
 
 def chunk(content="", *, thinking=None, calls=None, done=True, reason="stop"):
@@ -204,3 +205,99 @@ def test_unsolicited_calls_and_split_protocol_do_not_dispatch(server, reg):
     ]
     result = Agent(LocalModel(reg.settings), reg, emit=output.append).run("explain")
     assert result.code == 1 and not output and not reg.seen and not result.text
+
+
+def test_native_tool_contract_survives_locked_sdk_serialization():
+    wire = {}
+    for tool in schemas(READ | BUILD):
+        data = ollama.Tool.model_validate(tool).model_dump(exclude_none=True)
+        func = data["function"]
+        assert func["description"] and func["parameters"]["type"] == "object"
+        wire[func["name"]] = func["parameters"]
+    assert wire["read_file"]["required"] == ["path"]
+    assert {
+        name: value["type"] for name, value in wire["read_file"]["properties"].items()
+    } == {"path": "string", "start": "integer", "count": "integer"}
+    assert wire["write_file"]["required"] == ["path", "content"]
+    assert wire["edit_file"]["required"] == ["path", "old", "new"]
+    assert wire["edit_file"]["properties"]["expected"]["type"] == "string"
+    assert wire["run_command"]["properties"]["timeout"]["type"] == "integer"
+    assert wire["run_command"]["properties"]["argv"]["items"]["type"] == "string"
+    assert wire["run_command"]["required"] == ["argv"]
+    assert not wire["run_tests"].get("required")
+
+
+@pytest.mark.parametrize(
+    "tag,controls,think",
+    [
+        ("gpt-oss:20b", ["low", "medium", "high"], "low"),
+        ("qwen3:1.7b", [False, True], False),
+    ],
+)
+def test_sequential_native_reads_with_correction_and_private_reasoning(
+    server, reg, store, tag, controls, think
+):
+    info, client = server
+    info["thinking"] = {"values": controls}
+    assert Settings().model == "qwen3:1.7b"
+    reg.mode = "ask"
+    reg.settings = Settings(model=tag, retries=1)
+    (reg.repo.root / "east.md").write_text("EAST=3")
+    (reg.repo.root / "west.txt").write_text("WEST=7")
+    private = 'trace-sentinel {"name":"run_command","args":{"argv":["bad"]}}'
+
+    def read(**args):
+        return [
+            chunk(thinking=private, done=False),
+            chunk(calls=[{"function": {"name": "read_file", "arguments": args}}]),
+        ]
+
+    client.chat.side_effect = [
+        read(path="east.md"),
+        read(path="west.txt", count="5"),
+        read(path="west.txt"),
+        [chunk("10", thinking=private)],
+    ]
+    output = []
+    agent = Agent(LocalModel(reg.settings), reg, emit=output.append)
+    result = agent.run("Use read_file on east.md then west.txt. Give the sum.")
+    assert result.code == 0 and result.text == "".join(output) == "10"
+    assert result.retries == 1 and len(reg.seen) == 2
+    assert [r.name for r in result.results] == ["read_file"] * 2
+    requests = [item.kwargs for item in client.chat.call_args_list]
+    assert all(item["think"] == think and item["model"] == tag for item in requests)
+    assert "'count' must be an integer" in requests[2]["messages"][1]["content"]
+    assert requests[2]["messages"][2:] == requests[1]["messages"][2:]
+    history = requests[-1]["messages"][2:]
+    assert [m["role"] for m in history] == ["assistant", "tool"] * 2
+    for i, filename, evidence in [(0, "east.md", "EAST=3"), (2, "west.txt", "WEST=7")]:
+        native = history[i]["tool_calls"][0]
+        assert native["function"]["arguments"] == {"path": filename}
+        assert native["id"] == history[i + 1]["tool_call_id"]
+        assert history[i + 1]["tool_name"] == "read_file"
+        assert evidence in history[i + 1]["content"]
+    assert all(u["reasoning_chars"] == len(private) for u in result.usage)
+    assert "trace-sentinel" not in repr((result, requests, list(store.db.iterdump())))
+
+
+def test_incomplete_write_even_with_valid_arguments_never_reaches_approval(server, reg):
+    _, client = server
+    reg.plan = []
+    reg.settings = Settings(retries=0)
+    reg.approve = Mock(return_value=True)
+    call = {
+        "function": {
+            "name": "write_file",
+            "arguments": {"path": "x.py", "content": "n=1"},
+        }
+    }
+    client.chat.side_effect = [
+        [chunk('{"steps":["Create x.py","Check n is 1"]}')],
+        [chunk(calls=[call], done=False), chunk(reason="length")],
+    ]
+    result = Agent(LocalModel(reg.settings), reg).run("Create x.py")
+    assert result.code == 1 and not result.results and not reg.seen
+    assert reg.approve.call_count == 1 and reg.approve.call_args.args[0].startswith(
+        "Plan:"
+    )
+    assert not list(reg.repo.root.iterdir())

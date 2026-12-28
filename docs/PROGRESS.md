@@ -3,6 +3,41 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## Phase 22C · bounded tool and plan corrections · 2026-12-28
+
+- In `3d2b87eb16d5`, Ask reached strict argument validation twice (0/2
+  valid `read_file` calls) and Plan reached `checked_steps` once. Neither
+  case executed anything. The sanitized record contains neither argument
+  object nor rejected step text. Missing keys, wrong types, bounds, extras,
+  long steps, line breaks and sensitive text are **test variations**, not
+  a reconstruction of the model's output.
+- The old wire contract lacked tool descriptions, and the locked SDK did
+  not carry all constraints. Ask's retry repeated the required field list
+  without saying which validation failed. Plan retried empty output but
+  stopped immediately on an invalid structure or rejected step. The new
+  controller supplies concrete wire types, brief descriptions, explicit
+  read/continuation instructions and schema-only feedback. It asks for
+  ordered actions and an observable final check. Corrections share a
+  per-turn budget with truncation and empty responses. Rejected plans and
+  arguments are not copied into corrections. See [design](DESIGN.md).
+- Tests cover SDK serialization, independent synthetic read and plan
+  variations, mixed retry exhaustion, malformed envelopes, sequenced calls
+  under both thinking contracts, private reasoning, approval denial and
+  incomplete writes. Validation: locked sync, lock and package checks;
+  **523 passed, 1 Windows ZIP skip, 84.94% coverage** (previously 468/1,
+  84.79%); Ruff check/format clean. Scripted benchmark **7/7**, 10 tests,
+  8/8 valid calls and 22 approvals (8.34 s summed). Scripted comparison
+  **20/20**, 156/156 assertions, 19/19 valid calls, one repair revision,
+  one policy rejection, zero unnecessary calls or security violations
+  (13.065 s). Temporary sdist/wheel built; all four protected v0.1.1
+  SHA-256 values matched after the build.
+- Local readiness first found the API stopped. With a temporary loopback,
+  cloud-disabled Ollama 0.40.19 it passed. Installed `qwen3:1.7b` read a
+  disposable Python fixture, named `double` and returned 12 for input 6,
+  then produced a valid two-step plan on a separate task. No retries or
+  file changes. The owned server exited. This focused check does not
+  replace the Phase 22A live baseline.
+
 ## Phase 22B · corrected Kaggle live compatibility result · 2026-12-28
 
 - The one authorized corrected private T4 experiment, `3d2b87eb16d5`

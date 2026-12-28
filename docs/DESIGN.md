@@ -22,7 +22,7 @@ An approved process has user privileges; this is not an OS or network sandbox.
 Reject ambiguous paths and stale changes. Stop on denial, cancellation, unknown
 execution outcome or exhausted budget. No implicit Git changes or publication.
 
-## Phase 22A controller contract
+## Phase 22 controller contract
 
 - `task.py` derives hints only from user text. Direct questions get no
   workspace context or tools. An explicitly requested read tool is the only
@@ -49,6 +49,21 @@ execution outcome or exhausted budget. No implicit Git changes or publication.
   within the existing retry and step limits. No new authority follows from
   that revision. A recognized single malformed request can be corrected
   before dispatch. Malformed batches, duplicates and denials stop the task.
+- Tool descriptions and concrete wire types guide generation. Strict field,
+  range, path, mode and approval checks remain authoritative. A correction
+  offers just the original tool, requires exactly one new complete call and
+  reports only schema-defined fields and constraints. Never synthesize
+  missing arguments, coerce numbers, normalize paths or execute JSON prose.
+  Sequential calls proceed from complete observed tool exchanges.
+- Plan generation uses a tool-free `{"steps":["..."]}` response. Require
+  1–8 nonblank, printable, single-line steps of at most 240 characters;
+  reject sensitive text and protocol markers, including escaped markers.
+  Ask for dependency order and an observable final check; structural
+  validation alone cannot prove a plan is correct. Only validated steps
+  reach display or approval. Recheck edited steps without model retries.
+  Within a plan or action, empty, malformed and truncated generations share
+  the configured retry allowance. Untrusted rejected text never becomes
+  correction instructions.
 - Verify approved file hashes before and after command approval and before
   completion. Compile changed Python as text before tests without executing
   it. Report partial completion for missing directly requested edits, undone

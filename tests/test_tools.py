@@ -212,3 +212,23 @@ def test_git_readonly(reg):
     with (root / ".git/config").open("a") as s:
         s.write('\n[filter "danger"]\n')
     assert reg.dispatch(request("git_diff", "3")).status == "denied"
+
+
+@pytest.mark.parametrize(
+    "raw,issue",
+    [
+        (request("write_file", path="x", content="", expected=None), "omit 'expected'"),
+        (request("run_tests", timeout=None), "omit 'timeout'"),
+        (request("run_command", argv=[False]), "each item in 'argv' must be a string"),
+        (request("edit_file", path="a", old="x"), "required field 'new' is missing"),
+        (request("git_diff", sentinel=True), "Allowed fields: none"),
+        (request("update_plan", step=1, status="sentinel"), "active, done, blocked"),
+        (request("restore_checkpoint", checkpoint="sentinel"), "invalid format"),
+    ],
+)
+def test_argument_failure_precedes_approval_and_never_echoes_input(reg, raw, issue):
+    reg.approve = lambda _: pytest.fail("Invalid arguments reached approval")
+    result = reg.dispatch(raw)
+    assert result.status == "denied" and result.name == "invalid" and not reg.seen
+    assert issue in result.output and "sentinel" not in result.output
+    assert not list(reg.repo.root.iterdir())
