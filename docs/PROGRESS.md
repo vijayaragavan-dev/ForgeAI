@@ -3,6 +3,37 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## Phase 22D · controller and measurement · 2026-12-28
+
+- [Audit of the eight failures](BENCHMARKS.md#phase-22d-failure-audit-2026-12-28):
+  revalidated `244f2dabc219`, including the nine invalid calls, eleven
+  retries and six policy blocks. The old evidence cannot recover the
+  rejected arguments, query strings or proposed bytes.
+- Reduced focused schemas, removed conflicting edit instructions and
+  added literal query/case checks, deterministic scoped search, validated
+  path answers, explicit count/order/verification checks and cycle detection.
+  Python drafts are checked before diff approval; focused syntax correction
+  shares the existing retry budget. Denied or redirected writes stop.
+  `scripts/evaluate.py` adds categorical diagnostics and request timing.
+  A comparison to `9f09a17` matched 65 fixture, checker, setup and scoring
+  definitions. Exact preview and command approvals are still mandatory.
+- Python 3.12.16: locked sync, lock and package checks passed. **554 passed,
+  1 Windows ZIP skip, 85.12% coverage** (22C: 523/1, 84.94%). Scripted
+  benchmark **7/7**; comparison **20/20**, 156/156 assertions, 19/19
+  valid calls, one repair revision, one policy rejection, zero unnecessary
+  calls or security violations. Ruff passed. Built temporary packages and
+  checked all four protected v0.1.1 hashes.
+- Local live checks used the installed default `qwen3:1.7b`, temporary
+  loopback Ollama 0.40.19, cloud disabled. Readiness passed. A development
+  sample passed `dependency_plan` and `literal_lookup`; `tool_selection`
+  found a hit but returned an unsupported path, and `bug_fix` returned
+  empty responses. Added a disclosed controller formatting fallback for
+  a single unambiguous search path, with ambiguity/exhaustion controls.
+  On fresh inputs the model found the correct path and produced a five-step
+  plan. Two synthetic read tasks used the right tool but failed the combined
+  function-name/result check. Neither modified the fixture. Owned servers
+  exited. These checks do not constitute a new full local score.
+
 ## Phase 22C · private live result · 2026-12-28
 
 - **4/4 smoke cases passed** (30/30 checks, previously 2/4 cases).

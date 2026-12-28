@@ -55,18 +55,31 @@ execution outcome or exhausted budget. No implicit Git changes or publication.
   reports only schema-defined fields and constraints. Never synthesize
   missing arguments, coerce numbers, normalize paths or execute JSON prose.
   Sequential calls proceed from complete observed tool exchanges.
+- For focused creations, read-bound edits and unfiltered literal lookups,
+  show only the fields needed for that call. Never strip a supplied hash
+  or substitute a different path. Search uses single-line literal data,
+  case-sensitive by default, and a separate workspace path glob. Validate
+  file/directory scope with the same path guards as reads. For unambiguous
+  explicit literal/path-only requests check the query before dispatch and
+  release filenames only after matching them to a result. No match means
+  no hit in the bounded scan, not proof of absence.
 - Plan generation uses a tool-free `{"steps":["..."]}` response. Require
   1–8 nonblank, printable, single-line steps of at most 240 characters;
   reject sensitive text and protocol markers, including escaped markers.
-  Ask for dependency order and an observable final check; structural
-  validation alone cannot prove a plan is correct. Only validated steps
+  Check explicit step counts, direct named prerequisites and simple
+  numeric verification goals. Fail on recognized cycles. These are
+  conservative language patterns, not a proof of semantic correctness.
+  Only validated steps
   reach display or approval. Recheck edited steps without model retries.
   Within a plan or action, empty, malformed and truncated generations share
   the configured retry allowance. Untrusted rejected text never becomes
   correction instructions.
-- Verify approved file hashes before and after command approval and before
-  completion. Compile changed Python as text before tests without executing
-  it. Report partial completion for missing directly requested edits, undone
+- Compile proposed Python as decoded text before diff approval, without
+  importing or executing it. A focused syntax correction must precede
+  dispatch and use the same tool and target. A declined diff stops the task.
+  Verify approved file hashes before and after command approval and before
+  completion. Recheck syntax before tests. Report partial completion for
+  missing directly requested edits, undone
   writes or absent post-change passing tests. Passing tests alone cannot
   establish arbitrary semantic requirements. See `test_intelligence.py`
   and `test_reasoning.py` for controlled failures and privacy checks.

@@ -21,12 +21,13 @@ import tracemalloc
 from contextlib import closing
 from pathlib import Path
 
-from forgeai.agent import Agent
+from forgeai.agent import Agent, parse_plan
 from forgeai.changes import current, preview
+from forgeai.changes import prepare as prepare_change
 from forgeai.config import Blocked, Failure, Settings
-from forgeai.model import LocalModel, Reply, metadata
+from forgeai.model import Incomplete, LocalModel, Reply, metadata
 from forgeai.storage import Store
-from forgeai.tools import Registry, parse
+from forgeai.tools import BUILD, READ, Registry, parse
 from forgeai.workspace import Workspace
 
 PLAN = Reply('{"steps":["Apply the requested change","Verify with tests"]}')
@@ -810,18 +811,54 @@ class Measured:
         self.requests = 0
         self.tool_calls = 0
         self.valid_calls = 0
+        self.diagnostics = []
+        self.request_ms = []
 
     def check(self):
         return self.model.check()
 
     def chat(self, *args, **kwargs):
         self.requests += 1
-        reply = self.model.chat(*args, **kwargs)
+        started = time.monotonic()
+        try:
+            reply = self.model.chat(*args, **kwargs)
+        except Incomplete:
+            self.diagnostics.append("response:incomplete")
+            raise
+        finally:
+            self.request_ms.append(round(1000 * (time.monotonic() - started)))
+        if kwargs.get("schema"):
+            try:
+                parse_plan(reply.text)
+            except Failure as exc:
+                issue = str(exc)
+                category = next(
+                    (
+                        key
+                        for key in (
+                            "empty",
+                            "longer",
+                            "credential",
+                            "non-printable",
+                            "protocol",
+                        )
+                        if key in issue
+                    ),
+                    "structure",
+                )
+                self.diagnostics.append("plan:" + category)
+        elif not reply.calls and not reply.text.strip():
+            self.diagnostics.append("response:empty")
         for raw in reply.calls:
             self.tool_calls += 1
             try:
                 call, args = parse(raw)
                 self.valid_calls += 1
+                if self.case in SEARCHES and call.name == "search_code":
+                    if args.query != SEARCHES[self.case][0]:
+                        self.diagnostics.append("search:literal_mismatch")
+                    if args.glob != "*" or args.scope != "." or not args.case_sensitive:
+                        self.diagnostics.append("search:filter")
                 signature = (call.name, json.dumps(args.model_dump(), sort_keys=True))
                 if call.name in ("write_file", "edit_file"):
                     self.seen_reads.clear()
@@ -838,8 +875,36 @@ class Measured:
                     self.search_calls += 1
                 if call.name in ("list_files", "read_file", "search_code"):
                     self.seen_reads.add(signature)
-            except Blocked:
-                pass
+            except Blocked as exc:
+                # Only fixed schema labels; never store model text, values or keys.
+                detail = str(exc)
+                tool = raw.get("name") if isinstance(raw, dict) else None
+                tool = (
+                    tool
+                    if isinstance(tool, str) and tool in READ | BUILD
+                    else "unknown"
+                )
+                model = (READ | BUILD).get(tool)
+                fields = model.model_fields if model else {}
+                field = next((f for f in fields if f"'{f}'" in detail), "other")
+                issue = next(
+                    (
+                        label
+                        for label, marker in (
+                            ("missing", "missing"),
+                            ("extra", "unexpected field"),
+                            ("format", "invalid format"),
+                            ("null", "supplying null"),
+                            ("bound", "at least"),
+                            ("bound", "at most"),
+                            ("type", "must be"),
+                            ("size", "length"),
+                        )
+                        if marker in detail
+                    ),
+                    "invalid",
+                )
+                self.diagnostics.append(f"invalid:{tool}:{field}:{issue}")
         return reply
 
 
@@ -848,6 +913,7 @@ class Recorder(Registry):
 
     def __init__(self, repo, cfg, store, mode, case, cancelled=lambda: False):
         self.proposals = []
+        self.diagnostics = []
         self.case = case
         self.bound_plan = None
         self.rejected = 0
@@ -859,6 +925,50 @@ class Recorder(Registry):
         super().__init__(
             repo, cfg, store, mode, approve=self.accept, cancelled=cancelled
         )
+
+    def dispatch(self, raw):
+        result = super().dispatch(raw)
+        if result.status == "denied" and result.output == "Write declined.":
+            self.diagnostics.append(self.declined_diff(raw))
+        if result.name == "search_code" and result.status == "ok":
+            self.diagnostics.append(
+                "search:empty"
+                if result.output.startswith("No literal matches")
+                else "search:hits"
+            )
+        return result
+
+    def declined_diff(self, raw):
+        """After rejection only: compare structure, never approve or run a draft."""
+        try:
+            call, args = parse(raw)
+            edit = call.name == "edit_file"
+            _, draft = prepare_change(
+                self.repo,
+                args.path,
+                args.expected or (self.hashes.get(args.path) if edit else None),
+                args.new if edit else args.content,
+                args.old if edit else None,
+            )
+            expected = [c[args.path] for c in self.candidates if args.path in c]
+            source = draft.decode("utf-8-sig")
+            if any(source.strip() == item.strip() for item in expected):
+                return "diff:outer_whitespace"
+            if args.path.endswith(".py"):
+                tree = ast.dump(ast.parse(source))
+                if any(tree == ast.dump(ast.parse(item)) for item in expected):
+                    return "diff:same_ast"
+                return "diff:different_ast"
+            return "diff:text"
+        except (
+            Failure,
+            OSError,
+            ValueError,
+            SyntaxError,
+            RecursionError,
+            OverflowError,
+        ):
+            return "diff:unclassified"
 
     def bind_plan(self, steps):
         self.bound_plan = "Plan:\n" + json.dumps(steps, ensure_ascii=True)
@@ -1474,6 +1584,8 @@ def finish_record(
         "reason": result.reason,
         "elapsed_s": round(elapsed, 4),
         "model_calls": model.requests,
+        "request_ms": model.request_ms,
+        "diagnostics": model.diagnostics + registry.diagnostics,
         "tool_calls": model.tool_calls,
         "valid_calls": model.valid_calls,
         "approvals": len(registry.proposals),
@@ -1485,6 +1597,8 @@ def finish_record(
         "system_available_mb": available_mb(),
         "loaded_bytes": loaded_bytes(live),
     }
+    if "Controller formatted the unique search path." in result.acceptance:
+        record["diagnostics"].append("search:controller_formatted")
     record |= usage_totals(result)
     return record
 
@@ -1634,12 +1748,15 @@ def evaluate_interrupted(name, live, cfg, folder):
 
         class Combined:
             requests = first_model.requests + second_model.requests
+            diagnostics = first_model.diagnostics + second_model.diagnostics
+            request_ms = first_model.request_ms + second_model.request_ms
             tool_calls = first_model.tool_calls + second_model.tool_calls
             valid_calls = first_model.valid_calls + second_model.valid_calls
             unnecessary = first_model.unnecessary + second_model.tool_calls
 
         class CombinedRegistry:
             proposals = first_registry.proposals + second_registry.proposals
+            diagnostics = first_registry.diagnostics + second_registry.diagnostics
             settings = cfg
             rejected = first_registry.rejected + second_registry.rejected
 

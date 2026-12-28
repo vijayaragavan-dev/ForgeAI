@@ -3,7 +3,6 @@
 import json
 import re
 import time
-import warnings
 from dataclasses import dataclass
 from importlib.util import find_spec
 from typing import Literal
@@ -12,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import changes, terminal
 from .config import Blocked, Failure, clean
-from .workspace import CAP, digest, text
+from .workspace import CAP, digest
 
 
 class Strict(BaseModel):
@@ -38,7 +37,9 @@ class Read(Strict):
 
 class Search(Strict):
     query: str = Field(min_length=1, max_length=200)
-    glob: str = Field("*", max_length=120)
+    glob: str = Field("*", min_length=1, max_length=120)
+    scope: str = Field(".", min_length=1, max_length=512)
+    case_sensitive: bool = True
     limit: int = Field(20, ge=1, le=100)
 
 
@@ -95,11 +96,15 @@ TOOL_DESCRIPTIONS = {
         "Read one file. Supply path as a workspace-relative string. "
         "Omit start (1-100000) and count (1-500) unless a line range is needed."
     ),
-    "search_code": "Find literal query in files. Optional glob, limit 1-100.",
+    "search_code": (
+        "Find literal query (not regex), case_sensitive=true. Omit optional fields "
+        "for project-wide search. scope: relative file or directory. glob: path "
+        "wildcard filter. limit: 1-100. Returns path:line: text."
+    ),
     "git_status": "Show Git status. No arguments.",
     "git_diff": "Show Git diff. No arguments.",
-    "write_file": "Propose complete file content at path, no fences. Optional expected SHA256.",
-    "edit_file": "Propose replacing unique exact old text with new at path. Omit expected to use last read.",
+    "write_file": "New file: path and complete content only. Overwrite requires expected (exact SHA256 from read_file).",
+    "edit_file": "Replace unique exact old with new at path. Omit expected after read_file; never guess a hash.",
     "run_tests": "Propose tests. Omit argv to discover. Optional cwd, timeout 1-300 s.",
     "run_command": "Propose argv without a shell. Optional cwd, timeout 1-300 s.",
     "restore_checkpoint": "Propose restoring one file by 32-digit hex checkpoint ID.",
@@ -123,20 +128,33 @@ def _parameters(cls):
     return data
 
 
-def schemas(names):
-    # The transport drops some JSON Schema constraints. Always revalidate
-    # native calls in parse() and enforce policy again at dispatch.
-    return [
-        {
-            "type": "function",
-            "function": {
-                "name": name,
-                "description": TOOL_DESCRIPTIONS[name],
-                "parameters": _parameters((READ | BUILD)[name]),
-            },
-        }
-        for name in names
-    ]
+def schemas(names, *, focused=False):
+    # Project the minimum useful contract; never modify received arguments.
+    # parse() and dispatch still enforce the complete schema and policy.
+    tools = []
+    for name in names:
+        params = _parameters((READ | BUILD)[name])
+        description = TOOL_DESCRIPTIONS[name]
+        if focused and name in {"edit_file", "write_file", "search_code"}:
+            params["properties"] = {
+                field: params["properties"][field] for field in params["required"]
+            }
+            description = {
+                "edit_file": "Use path, unique exact old text and new replacement only. Bound to the last read.",
+                "write_file": "Create a new file. Only path and complete content, no fences or extra code. End Python files with a newline.",
+                "search_code": "Exact case-sensitive project-wide literal. Only query; preserve punctuation. Returns path:line: text.",
+            }[name]
+        tools.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "description": description,
+                    "parameters": params,
+                },
+            }
+        )
+    return tools
 
 
 @dataclass
@@ -183,11 +201,14 @@ def _arguments_issue(cls, exc):
                 issue = f"{label} must be one of " + ", ".join(fields[name]["enum"])
             elif kind == "string_pattern_mismatch":
                 issue = f"{label} has an invalid format"
+                if name == "expected":
+                    issue += "; omit for creation or after reading for edit, otherwise copy the exact 64 lowercase hex digest"
             else:
                 expected = {
                     "string_type": "a string",
                     "int_type": "an integer",
                     "list_type": "a list",
+                    "bool_type": "a boolean",
                 }.get(kind, "valid for its schema")
                 issue = f"{label} must be {expected}"
         if issue not in issues:
@@ -357,20 +378,8 @@ class Registry:
             data = changes.current(self.repo, path)
             if digest(data) != expected:
                 raise Blocked("File changed since approval; review before continuing.")
-            if syntax and data is not None and path.casefold().endswith(".py"):
-                try:
-                    # Compile decoded text only; never import or execute the file.
-                    with warnings.catch_warnings():
-                        warnings.simplefilter("ignore", SyntaxWarning)
-                        compile(text(data), path, "exec", dont_inherit=True)
-                except SyntaxError as exc:
-                    raise Failure(
-                        f"Syntax check failed: {path}:{exc.lineno}. Tests did not run."
-                    ) from None
-                except (ValueError, RecursionError, OverflowError):
-                    raise Failure(
-                        f"Cannot compile {path}. Tests did not run."
-                    ) from None
+            if syntax:
+                changes.check_syntax(path, data)
 
     def _perform(self, a, r):
         repo = self.repo
@@ -381,7 +390,12 @@ class Registry:
             if "sha256=" in r.output.splitlines()[0]:
                 self.hashes[a.path] = r.output.splitlines()[0].rsplit("=", 1)[1]
         elif isinstance(a, Search):
-            r.output = "\n".join(repo.search(a.query, a.glob, a.limit))
+            hits = repo.search(
+                a.query, a.glob, a.limit, scope=a.scope, case_sensitive=a.case_sensitive
+            )
+            r.output = "\n".join(hits) or "No literal matches in searched files."
+            if repo.truncated:
+                r.output += "\n[search limited; more matches may exist]"
         elif isinstance(a, (Write, Edit)):
             edit = isinstance(a, Edit)
             expected = a.expected or (self.hashes.get(a.path) if edit else None)

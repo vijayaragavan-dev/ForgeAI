@@ -490,25 +490,59 @@ class Workspace:
                     except (Failure, OSError):
                         continue
 
-    def search(self, query, glob="*", limit=30):
+    def search(self, query, glob="*", limit=30, *, scope=".", case_sensitive=True):
+        """Bounded literal search; only the path filter interprets wildcards."""
+        if not query or query.splitlines() != [query]:
+            raise Failure(
+                "Use a nonempty single-line literal, not a multi-line pattern."
+            )
+        self.truncated = False
+        if scope != ".":
+            try:
+                self.path(scope, directory=True)
+            except Blocked:
+                # File scope still passes all file-specific containment checks.
+                self.path(scope)
+                names = [scope]
+            else:
+                names = self.files(scope)
+        else:
+            names = self.files()
+        needle = query if case_sensitive else query.casefold()
         hits = []
         budget = 4 * 1024 * 1024
-        for name in self.files():
-            if not fnmatch.fnmatchcase(name, glob):
-                continue
+        candidates = (n for n in names if fnmatch.fnmatchcase(n, glob))
+        # Stable order even on filesystems with different directory enumeration.
+        for name in sorted(candidates, key=lambda n: (n.count("/"), n.casefold(), n)):
             try:
                 data = self.read(name)
             except (Failure, OSError):
+                if name == scope:
+                    raise
                 continue
             budget -= len(data)
             if budget < 0:
                 self.truncated = True
                 break
             for i, line in enumerate(text(data).splitlines(), 1):
-                if query in line:
-                    hits.append(f"{name}:{i}: {line[:240]}")
-                    if len(hits) >= limit:
-                        return hits
+                haystack = line if case_sensitive else line.casefold()
+                pos = haystack.find(needle)
+                if pos < 0:
+                    continue
+                if len(hits) == limit:
+                    self.truncated = True
+                    return hits
+                if len(haystack) != len(line):
+                    # Case folding can expand a character (e.g. sharp S).
+                    offset = 0
+                    for pos_in_line, char in enumerate(line):
+                        offset += len(char.casefold())
+                        if offset > pos:
+                            pos = pos_in_line
+                            break
+                start = max(0, pos - 20) if pos + len(query) > 240 else 0
+                excerpt = ("..." if start else "") + line[start : start + 240]
+                hits.append(f"{name}:{i}: {excerpt}")
         return hits
 
     def snippets(self, task, recent=()):

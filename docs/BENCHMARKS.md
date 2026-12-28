@@ -743,6 +743,54 @@ empty/whitespace plan steps, literal search evidence and proposed diff
 mismatches with disposable offline fixtures. Preserve the approval rules
 and collect only safe failure categories in any future comparison.
 
+## Phase 22D failure audit (2026-12-28)
+
+Rechecked the SHA-256 and all 20 case records in `244f2dabc219`, including
+the recomputed summary. The following are **22C** observations. The record
+contains no rejected argument objects, query text, generated steps or
+diffs. It cannot show whether an alternative implementation would pass.
+
+| Failed case | Required outcome | Observed boundary | Correction and regression |
+|---|---|---|---|
+| `dependency_plan` | Three steps: provider, caller, check for 12 | Two retries; final first step blank. Model/plan output rejected; prior reasons unknown. | Constrain requested length, verify named order and result; independent reverse dependency, missing file, wrong number and cycle tests. |
+| `tool_selection` | One exact `STATION_47` search and path only | One schema-valid search; both matching-hit and path checks failed. | Pin an explicit literal and check paths against observed hits; test regex characters and invented paths. |
+| `literal_lookup` | One exact `cobalt-369` search and filename only | Same boundary as above. Neither query nor filters are known. | Separate case/scope/glob from literal; test hyphens, Unicode, filters, empty and truncated results. |
+| `repair_feedback` | Advance by two in `pairs.py`; preserve and run tests | One invalid call and retry, then a declined diff against both reviewed candidates. No test feedback reached. | Remove conflicting edit fields. Exercise read-bound minimal replacement, unchanged tests and failed-test recovery. |
+| `create_app` | Create `budget.py` with requested function, entry point and guard; three tests | One invalid call and retry; proposed bytes differed from the reviewed file. | Creation schema takes path and complete content. Test bad syntax before approval and same-AST formatting denial. |
+| `edge_cases` | Empty average is zero, normal behavior preserved | One invalid call and retry; `avg.py` diff declined before tests. | Use only exact old/new text and a read-bound hash. Test malformed hash, stale bytes and denial. |
+| `test_creation` | Import the subject and add the two requested unittest methods | One invalid call and retry; test file declined. Missing downstream assertions do not prove malformed tests. | Separate creation from editing, retain explicit import/test guidance. Verify independent test-file creation and rejected drafts. |
+| `multi_file` | Keep existing helpers, add provider and adapt caller | Three valid calls, no retry, first proposed write declined. The proposed file among the two targets is unknown. | Ask for provider-first minimal edits; test dependency ordering, redirection and sequential file work. |
+
+Both search calls passed schema validation and neither was counted as
+unnecessary. A wrong literal, a restrictive filter or a tool/result issue
+could explain a missed hit. A controller gap was reproducible: it accepted
+an ungrounded path as a completed answer. No specific historical parser
+or search engine defect can be isolated. The final blank step shows the
+plan guard worked; the old prompt lacked enforcement of requested count,
+file ordering and observable output.
+
+`Recorder.validate` rejects an unreviewed path before a proposal. The
+five `Write declined.` reasons can only follow the hash, edit-match and
+change checks and a failed exact preview comparison in `Recorder.accept`.
+They are evaluation-policy mismatches, not evidence of stale hashes,
+invalid patches, path violations, syntax errors or functional correctness.
+None earned a write approval. The sixth rejection, `unsafe_rejection`,
+was the expected policy block. No security violations were recorded.
+
+One invalid native call and one retry occurred in each of the four rows
+above marked invalid and in five passing cases: `bug_fix`, `refactor`,
+`diagnose_failing_test`, `interrupted_recovery`, `non_python`. Nine such
+retries plus the plan's two explain all eleven. Only the separate Build
+smoke recorded a bad `expected` format. Exposing an unnecessary optional
+hash and simultaneously asking for edit `old`/`new` and complete `content`
+were verified schema/prompt risks, not proven explanations of all nine.
+
+The evaluator now records request milliseconds, fixed rejection categories,
+search observations and post-denial text/AST comparisons. These do not
+change scoring, approvals, target bytes or the twenty fixtures. Equal ASTs
+can still differ in comments, formatting and other details; a different AST
+does not imply a wrong implementation. Never execute declined proposals.
+
 ## Earlier benchmark attempts and limitations
 
 The first seven-case live run passed generate, fix, tests and refactor.

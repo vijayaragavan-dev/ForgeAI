@@ -47,6 +47,32 @@ def test_evaluation_detects_incorrect_change(monkeypatch):
     assert record["assertions"]["passed"] < record["assertions"]["total"]
 
 
+def test_declined_formatting_is_diagnosed_without_changing_approval(monkeypatch):
+    module = load_evaluate()
+    case = copy.deepcopy(module.CASES["create_app"])
+    args = case[4][1].calls[0]["args"]
+    args["content"] += "\n# private-sentinel\n"
+    monkeypatch.setitem(module.CASES, "create_app", case)
+    result = module.evaluate("create_app")
+    assert not result["ok"] and result["policy_rejections"] == 1
+    assert result["diagnostics"] == ["diff:same_ast"]
+    assert "private-sentinel" not in repr(result)
+    assert len(result["request_ms"]) == result["model_calls"]
+
+
+def test_diagnostics_capture_bad_optional_field_without_data(monkeypatch):
+    module = load_evaluate()
+    case = copy.deepcopy(module.CASES["create_app"])
+    bad = copy.deepcopy(case[4][1])
+    bad.calls[0]["args"]["expected"] = "private-sentinel"
+    case[4].insert(1, bad)
+    monkeypatch.setitem(module.CASES, "create_app", case)
+    result = module.evaluate("create_app")
+    assert result["ok"] and result["retries"] == 1 and result["valid_calls"] == 1
+    assert result["diagnostics"] == ["invalid:write_file:expected:format"]
+    assert "private-sentinel" not in repr(result)
+
+
 def test_resource_measurements_and_usage_totals():
     module = load_evaluate()
     assert module.process_mb() is None or module.process_mb() > 0

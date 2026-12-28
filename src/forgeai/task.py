@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from itertools import pairwise
 
 FILE = re.compile(r"(?<![\w./\\:-])[\w/-]+\.(?:py|txt|md|toml|json)\b")
 PROJECT = re.compile(
@@ -41,6 +42,154 @@ class TaskBrief:
         if self.preserve_tests:
             hints.append("Leave tests unchanged.")
         return " ".join(hints)
+
+
+@dataclass(frozen=True)
+class LiteralSearch:
+    query: str
+    case_sensitive: bool
+    whole_project: bool
+    paths_only: bool
+
+
+def literal_search(task):
+    """Bind only an explicit, single literal. Never translate regex or paths."""
+    if re.search(r"\b(?:regex|regexp|regular expression)\b", task, re.IGNORECASE):
+        return None
+    matches = list(
+        re.finditer(
+            r"""\bliteral(?: string)?\s+(?:([`'"])([^\r\n]+?)\1|([\w-]+)(?=\s|$))""",
+            task,
+            re.IGNORECASE,
+        )
+    )
+    if len(matches) != 1:
+        return None
+    match = matches[0]
+    query = match[2] or match[3]
+    suffix = task[match.end() :]
+    if (
+        match[3]
+        and suffix.strip()
+        and not re.match(r"\s+(?:in|using|via|with)\b", suffix, re.IGNORECASE)
+    ):
+        return None
+    if len(query) > 200 or re.match(r"\s*(?:,|and\b|or\b)", suffix, re.IGNORECASE):
+        return None
+    modifiers = task[: match.start()] + suffix
+    insensitive = bool(
+        re.search(
+            r"\b(?:ignore case|case[- ]insensitive(?:ly)?|regardless of case)\b",
+            modifiers,
+            re.IGNORECASE,
+        )
+    )
+    project = bool(
+        re.search(
+            r"\b(?:project|repository|workspace|repo)\b", modifiers, re.IGNORECASE
+        )
+    )
+    scoped = bool(
+        re.search(
+            r"[/\\*]|\b(?:scope|glob|under|within|directory|folder|limit|only in|files? named)\b"
+            r"|\bin\s+(?!(?:(?:this|the|my|our)\s+)?(?:project|repository|repo|workspace)\b)",
+            modifiers,
+            re.IGNORECASE,
+        )
+        or FILE.search(modifiers)
+    )
+    paths_only = bool(
+        re.search(
+            r"\b(?:(?:file ?name|(?:file )?path)s? only|only (?:the )?(?:matching )?(?:file ?name|(?:file )?path)s?)\b",
+            modifiers,
+            re.IGNORECASE,
+        )
+    )
+    return LiteralSearch(query, not insensitive, project and not scoped, paths_only)
+
+
+@dataclass(frozen=True)
+class PlanConstraints:
+    count: int | None
+    edges: tuple[tuple[str, str], ...]
+    check: str
+
+    def hint(self):
+        parts = []
+        if self.count:
+            parts.append(f"Exactly {self.count} nonblank steps.")
+        for first, second in self.edges:
+            parts.append(f"Name {first} before {second} in separate steps.")
+        if self.check:
+            parts.append("End by verifying this requested result: " + self.check)
+        return " ".join(parts)
+
+    def issue(self, steps):
+        if self.count and len(steps) != self.count:
+            return f"Use exactly {self.count} nonblank steps."
+        positions = [set(FILE.findall(s)) for s in steps]
+        for first, second in self.edges:
+            a = next((i for i, files in enumerate(positions) if first in files), None)
+            b = next((i for i, files in enumerate(positions) if second in files), None)
+            if a is None or b is None or a >= b:
+                return (
+                    "Name each prerequisite in its own step before its dependent file."
+                )
+        if self.check and (
+            not re.search(
+                r"\b(?:test|check|confirm|assert|verify|validate)\b",
+                steps[-1],
+                re.IGNORECASE,
+            )
+            or not re.search(
+                r"(?<![\w.])" + re.escape(self.check) + r"(?!\w|\.\d)", steps[-1]
+            )
+        ):
+            return "End with a check that includes the requested observable result."
+        return ""
+
+
+def plan_constraints(task):
+    """Recognize explicit order, count and verification requests, not inferred edits."""
+    words = ["one", "two", "three", "four", "five", "six", "seven", "eight"]
+    count = re.search(
+        r"\b([1-8]|" + "|".join(words) + r") (?:ordered )?steps?\b", task.lower()
+    )
+    number = None
+    if count:
+        number = int(count[1]) if count[1].isdigit() else words.index(count[1]) + 1
+    files = list(FILE.finditer(task))
+    edges = []
+    for a, b in pairwise(files):
+        link = task[a.end() : b.start()]
+        if re.fullmatch(
+            r"\s+(?:depends on|requires|imports from|after)\s+", link, re.IGNORECASE
+        ):
+            edges.append((b[0], a[0]))
+        elif re.fullmatch(
+            r"\s*,?\s*(?:then|before|must precede)\s+(?:[\w-]+ +){0,5}",
+            link,
+            re.IGNORECASE,
+        ):
+            edges.append((a[0], b[0]))
+    # Fail closed on contradictory prerequisites rather than inventing an order.
+    pending = set(edges)
+    if len(pending) > 28:
+        raise ValueError("Too many prerequisites for an eight-step plan.")
+    while pending:
+        children = {b for _, b in pending}
+        rest = {(a, b) for a, b in pending if a in children}
+        if rest == pending:
+            raise ValueError("Circular prerequisites. Clarify the file order.")
+        pending = rest
+    check = re.search(
+        r"\b(?:verify|confirm|assert|check)\b[^\n;]{0,60}?\b(?:is|equals|returns?|prints?)\s+(-?\d+(?:\.\d+)?)(?!\w|\.\d)",
+        task,
+        re.IGNORECASE,
+    )
+    return PlanConstraints(
+        number, tuple(dict.fromkeys(edges)), check[1] if check else ""
+    )
 
 
 def requested_reads(task: str, available) -> tuple[str, ...]:

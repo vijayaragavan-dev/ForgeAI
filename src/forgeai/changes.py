@@ -5,9 +5,10 @@ import json
 import os
 import stat
 import tempfile
+import warnings
 from pathlib import Path
 
-from .config import Blocked, linked
+from .config import Blocked, Failure, linked
 from .workspace import CAP, digest, text
 
 
@@ -81,7 +82,26 @@ def replace(repo, name, before, after):
         temp.unlink(missing_ok=True)
 
 
-def change(repo, store, name, expected, content, approve, old=None):
+class InvalidProposal(Failure):
+    """A draft can be corrected before approval; a denial cannot."""
+
+
+def check_syntax(name, data):
+    if data is None or not name.casefold().endswith(".py"):
+        return
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            compile(text(data), name, "exec", dont_inherit=True)
+    except SyntaxError as exc:
+        raise InvalidProposal(
+            f"Syntax check failed at line {exc.lineno}. Tests did not run."
+        ) from None
+    except (ValueError, RecursionError, OverflowError):
+        raise InvalidProposal("Cannot compile Python. Tests did not run.") from None
+
+
+def prepare(repo, name, expected, content, old=None):
     if Path(name).name.casefold() == ".gitignore":
         raise Blocked("Workspace ignore rules must be edited outside the agent.")
     before = current(repo, name)
@@ -100,6 +120,12 @@ def change(repo, store, name, expected, content, approve, old=None):
     after = encoded(before, content)
     if len(after) > CAP or before == after or (before and not after):
         raise Blocked("Oversize or unchanged write.")
+    check_syntax(name, after)
+    return before, after
+
+
+def change(repo, store, name, expected, content, approve, old=None):
+    before, after = prepare(repo, name, expected, content, old)
     proposal = preview(name, before, after)
     if not approve(proposal):
         raise Blocked("Write declined.")
