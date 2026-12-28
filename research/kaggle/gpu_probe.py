@@ -56,6 +56,12 @@ PYTHON_ARCHIVE_SHA256 = (
 )
 
 MODEL_NAME = "gpt-oss:20b"
+PAIR_NAME = "qwen3:1.7b"
+PAIR_MANIFEST_SHA256 = (
+    "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+)
+PAIR_BLOB_BYTES = 1_359_293_444
+PAIR_RESULT_LIMIT = 128 * 1024
 MODEL_MANIFEST_SHA256 = (
     "f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe"
 )
@@ -833,8 +839,10 @@ class RuntimeServer:
                     rb"offloaded\s+(\d{1,5})/(\d{1,5})\s+layers to GPU", log
                 )
                 if layers:
+                    # First load belongs to GPT-OSS; the last can be the paired model.
+                    result["last_load_layers"] = list(map(int, layers[-1]))
                     result["offloaded_layers"], result["total_layers"] = map(
-                        int, layers[-1]
+                        int, layers[0]
                     )
                 result["oom_reported"] = b"out of memory" in log.lower()
 
@@ -1098,8 +1106,8 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "scripts/evaluate.py",
-        59876,
-        "ee19c1ade861103011c5b341a84c5b6cea740fffb4d62036a7bdf64f3b6a73c8",
+        64983,
+        "2efb23bdbf9880a7d53dffded42946a9342d807ddf91a2cead95ebe99810d343",
     ),
     (
         "src/forgeai/__init__.py",
@@ -1108,13 +1116,13 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "src/forgeai/agent.py",
-        50076,
-        "e58153af0d8349212627a12a3e7236f02c5068bcbc20010139b4bdffd88d4b35",
+        58328,
+        "3927a578d74b3d2943f00c72d32523320dd74a1875f3f5f89ef4392d6b34d7be",
     ),
     (
         "src/forgeai/changes.py",
-        4224,
-        "7ecefb6f5e5c42fc6785ce79e068aea2a72fbd274813108a8e6a09d42036dd82",
+        5106,
+        "c27ee87f1f4800794ce452a412e36198255d87d7948b53fb52a932bacd57e904",
     ),
     (
         "src/forgeai/cli.py",
@@ -1168,8 +1176,8 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "src/forgeai/task.py",
-        4701,
-        "1c0e34cdfdbd1b8b7b998f8f84101b4354cb8e509e6719ea09b2565f60f11067",
+        9887,
+        "e1bd57e2d940fe9b493cc42f6e0d52f1e18d135d37934ce1b542c602342c5dfd",
     ),
     (
         "src/forgeai/terminal.py",
@@ -1178,8 +1186,8 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "src/forgeai/tools.py",
-        16933,
-        "4b434abffe4ed68b1707f31869ea20c6efaa87e1a10c6301c59cff946fe7a552",
+        17779,
+        "8277bf68aef7598ee6cfc4c7510a15dd181e09db66877416696c636df73af820",
     ),
     (
         "src/forgeai/ui.py",
@@ -1188,8 +1196,8 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "src/forgeai/workspace.py",
-        19938,
-        "23b70d57a26f37a128d37177c916572582624de665f98fd0c95736509e2dba70",
+        21592,
+        "01bc2378d6676d5f74fe75274a9a9ce5785dd55ab622f1660624c7ba1e208d21",
     ),
     (
         "uv.lock",
@@ -1197,15 +1205,15 @@ SNAPSHOT_MANIFEST = (
         "d957deaeebe21ad9bf722747e9a9c076e251aaba73a9d55d3d6660c9e544c1b4",
     ),
 )
-SNAPSHOT_COMMIT = "0955f1144a5986710fe4e545bbd7ef5be5f1067b"
-SNAPSHOT_ARCHIVE_BYTES = 152699
+SNAPSHOT_COMMIT = "c18c7e59adc63c521f76c701ce7f023cad3ba57d"
+SNAPSHOT_ARCHIVE_BYTES = 158157
 SNAPSHOT_ARCHIVE_SHA256 = (
-    "6638831dcadb6dc443aaf8dbf67bf7e2d22e40acb7b5fb419f1e37f9fe75ba06"
+    "b02aa9f6bcd19471ea697368d238276c0f5d13f8f70ceb4f780b67846144744b"
 )
-SNAPSHOT_UNCOMPRESSED_BYTES = 645120
-SNAPSHOT_RAW_SHA256 = "ce3de1e1096ce57cbbdc4a23dbb143046f02c1cfd92fdb2a7f9ea765f04649df"
+SNAPSHOT_UNCOMPRESSED_BYTES = 675840
+SNAPSHOT_RAW_SHA256 = "d6ddc9f1658ff36f9aaea22911ae13c23d686b051d4523fbe3ce71015b785e74"
 SNAPSHOT_PAYLOAD_SHA256 = (
-    "910a7a7f641ed09d4d93e2a7ade039824601be1ea785c9cc74d42acec1cd9d56"
+    "b2e7a125092eedfc43fa8d51a445f2f40d7583c5838fc4d545fb92652d2aa835"
 )
 SNAPSHOT_B64 = ""
 
@@ -1615,11 +1623,13 @@ class RetryablePull(OSError):
     """A transient pull transport failure, safe to retry once."""
 
 
-def _pull_once(progress, section, deadline):
+def _pull_once(progress, section, deadline, *, paired=False):
     connection = HTTPConnection(HOST, PORT, timeout=60)
     succeeded = False
     try:
-        body = json.dumps({"model": MODEL_NAME, "stream": True})
+        body = json.dumps(
+            {"model": PAIR_NAME if paired else MODEL_NAME, "stream": True}
+        )
         connection.request(
             "POST",
             "/api/pull",
@@ -1758,15 +1768,15 @@ def _checked_model_directory(path, message):
         raise ProbeFailure(message)
 
 
-def _load_local_manifest(home):
+def _load_local_manifest(home, *, paired=False):
+    expected_digest = PAIR_MANIFEST_SHA256 if paired else MODEL_MANIFEST_SHA256
+    family, tag = (PAIR_NAME if paired else MODEL_NAME).split(":")
     models = Path(home) / "models"
     _checked_model_directory(models, "Unsafe local model directory")
     blobs = models / "blobs"
     _checked_model_directory(blobs, "Unsafe local blob directory")
-    v2_path = models / "manifests-v2" / "ollama.com" / "library" / "gpt-oss" / "20b"
-    legacy_path = (
-        models / "manifests" / "registry.ollama.ai" / "library" / "gpt-oss" / "20b"
-    )
+    v2_path = models / "manifests-v2" / "ollama.com" / "library" / family / tag
+    legacy_path = models / "manifests" / "registry.ollama.ai" / "library" / family / tag
 
     def exists(path):
         try:
@@ -1798,10 +1808,10 @@ def _load_local_manifest(home):
             target = os.readlink(path)
         except OSError:
             raise ProbeFailure("Unsafe local model manifest") from None
-        expected_blob = blobs / ("sha256-" + MODEL_MANIFEST_SHA256)
+        expected_blob = blobs / ("sha256-" + expected_digest)
         parent_depth = len(path.relative_to(models).parts) - 1
         canonical_target = "/".join(
-            [".."] * parent_depth + ["blobs", "sha256-" + MODEL_MANIFEST_SHA256]
+            [".."] * parent_depth + ["blobs", "sha256-" + expected_digest]
         )
         if (
             not isinstance(target, str)
@@ -1828,7 +1838,7 @@ def _load_local_manifest(home):
             raise ProbeFailure("Local model manifest missing or invalid") from None
         if (
             len(raw) != blob_info.st_size
-            or hashlib.sha256(raw).hexdigest() != MODEL_MANIFEST_SHA256
+            or hashlib.sha256(raw).hexdigest() != expected_digest
         ):
             raise ProbeFailure("Local model manifest digest mismatch")
         layout = "v2_symlink"
@@ -1841,7 +1851,7 @@ def _load_local_manifest(home):
             raise ProbeFailure("Local model manifest missing or invalid") from None
         if (
             len(raw) != info.st_size
-            or hashlib.sha256(raw).hexdigest() != MODEL_MANIFEST_SHA256
+            or hashlib.sha256(raw).hexdigest() != expected_digest
         ):
             raise ProbeFailure("Local model manifest digest mismatch")
         layout = "v2_copy" if is_v2 else "legacy"
@@ -1851,7 +1861,7 @@ def _load_local_manifest(home):
         local_manifest = json.loads(raw.decode("utf-8"))
     except (UnicodeError, ValueError):
         raise ProbeFailure("Local model manifest missing or invalid") from None
-    if local_manifest != EXPECTED_MANIFEST:
+    if not paired and local_manifest != EXPECTED_MANIFEST:
         raise ProbeFailure("Local model manifest differs from official manifest")
     return layout, raw
 
@@ -3336,6 +3346,8 @@ EVALUATION_RECORD_KEYS = {
     "generated_tokens",
     "max_prompt_tokens",
     "tokens_per_s",
+    "request_ms",
+    "diagnostics",
 }
 EVALUATION_SUMMARY_KEYS = {
     "model_calls",
@@ -3416,6 +3428,23 @@ def _normalize_evaluation_record(raw, expected_name, expected_model=MODEL_NAME):
         or not _whole_number(raw["generated_tokens"], nullable=True)
         or not _whole_number(raw["max_prompt_tokens"])
         or not _finite_number(raw["tokens_per_s"], nullable=True)
+        or not isinstance(raw["request_ms"], list)
+        or len(raw["request_ms"]) != raw["model_calls"]
+        or len(raw["request_ms"]) > 100
+        or not all(_whole_number(v) and v <= 3_600_000 for v in raw["request_ms"])
+        or not isinstance(raw["diagnostics"], list)
+        or len(raw["diagnostics"]) > 128
+        or not all(
+            isinstance(item, str)
+            and re.fullmatch(
+                r"(?:invalid:[a-z_]{1,32}:[a-z_]{1,24}:(?:missing|extra|format|null|bound|type|size|invalid)"
+                r"|response:(?:incomplete|empty)|plan:(?:empty|longer|credential|non-printable|protocol|structure)"
+                r"|search:(?:literal_mismatch|filter|empty|hits|controller_formatted)"
+                r"|diff:(?:outer_whitespace|same_ast|different_ast|text|unclassified))",
+                item,
+            )
+            for item in raw["diagnostics"]
+        )
     ):
         return None
     assertions = raw["assertions"]
@@ -3556,15 +3585,16 @@ def parse_evaluation_output(raw, *, allow_truncated=False, expected_model=MODEL_
     return cases, summary
 
 
-def run_evaluation(live_root, details, deadline, section):
+def run_evaluation(live_root, details, deadline, section, *, paired=False):
     """Run the committed independent twenty-case suite after smoke passes."""
     started = time.monotonic()
+    model_name = PAIR_NAME if paired else MODEL_NAME
     section.clear()
     section.update(
         executed=False,
         complete=False,
         stage="setup",
-        model=MODEL_NAME,
+        model=model_name,
         protocol="phase22a-v1",
         profile=dict(EVALUATION_PROFILE),
         approval_policy="exact_scoped_only",
@@ -3576,7 +3606,9 @@ def run_evaluation(live_root, details, deadline, section):
         section["reason"] = "insufficient_time"
         return section
     try:
-        evaluation_root = Path(live_root) / "evaluation"
+        evaluation_root = Path(live_root) / (
+            "evaluation-pair" if paired else "evaluation"
+        )
         evaluation_root.mkdir(mode=0o700)
         snapshot_root = Path(details["snapshot_root"]).resolve()
         script = snapshot_root / "scripts" / "evaluate.py"
@@ -3608,7 +3640,7 @@ def run_evaluation(live_root, details, deadline, section):
             str(script),
             "--live",
             "--model",
-            MODEL_NAME,
+            model_name,
             "--comparison",
             "--summary",
         ]
@@ -3649,7 +3681,9 @@ def run_evaluation(live_root, details, deadline, section):
         ):
             raise ProbeFailure("Evaluation output unsafe or oversized")
         cases, summary = parse_evaluation_output(
-            output_path.read_bytes(), allow_truncated=timed_out
+            output_path.read_bytes(),
+            allow_truncated=timed_out,
+            expected_model=model_name,
         )
         section["cases"] = cases
         section["case_count"] = len(cases)
@@ -3888,24 +3922,26 @@ def _trim_secondary_details(report):
 
 
 def _trim_evaluation_details(report):
-    evaluation = report.get("evaluation")
-    if not isinstance(evaluation, dict):
-        return
-    cases = evaluation.get("cases")
-    if not isinstance(cases, dict):
-        return
-    for case in cases.values():
-        if not isinstance(case, dict):
+    paired = report.get("paired")
+    paired_evaluation = paired.get("evaluation") if isinstance(paired, dict) else None
+    for evaluation in (report.get("evaluation"), paired_evaluation):
+        if not isinstance(evaluation, dict):
             continue
-        reason = case.get("reason")
-        if isinstance(reason, str):
-            case["reason"] = bounded_text(reason, 120)
-        failures = case.get("failures")
-        if isinstance(failures, list):
-            case["failures"] = [
-                bounded_text(item, 48) if isinstance(item, str) else item
-                for item in failures
-            ]
+        cases = evaluation.get("cases")
+        if not isinstance(cases, dict):
+            continue
+        for case in cases.values():
+            if not isinstance(case, dict):
+                continue
+            reason = case.get("reason")
+            if isinstance(reason, str):
+                case["reason"] = bounded_text(reason, 120)
+            failures = case.get("failures")
+            if isinstance(failures, list):
+                case["failures"] = [
+                    bounded_text(item, 48) if isinstance(item, str) else item
+                    for item in failures
+                ]
 
 
 def bounded_result_json(report):
@@ -3920,7 +3956,8 @@ def bounded_result_json(report):
         raw = json.dumps(report, ensure_ascii=True, separators=(",", ":")).encode(
             "ascii"
         )
-        if len(raw) <= RESULT_LIMIT:
+        limit = PAIR_RESULT_LIMIT if "paired" in report else RESULT_LIMIT
+        if len(raw) <= limit:
             return raw
     fallback = {
         "schema": 1,
@@ -4020,6 +4057,134 @@ def run_ollama_mode(report, deadline):
                 if "error" not in runtime:
                     section_error(runtime, "shutdown", exc)
         _finish_runtime(runtime, temp_root)
+
+
+def verify_pair(home, deadline):
+    """The raw digest pins every layer's role, size and digest before any inference."""
+    layout, raw = _load_local_manifest(home, paired=True)
+    manifest = json.loads(raw)
+    blobs = [manifest["config"], *manifest["layers"]]
+    if len(blobs) != 5 or sum(b["size"] for b in blobs) != PAIR_BLOB_BYTES:
+        raise ProbeFailure("Paired manifest fields differ")
+    for blob in blobs:
+        path = _blob_path(home, blob["digest"])
+        info = path.lstat()
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_nlink != 1
+            or info.st_size != blob["size"]
+        ):
+            raise ProbeFailure("Paired blob missing or unsafe")
+        if _sha256_file(path, deadline) != (
+            blob["size"],
+            blob["digest"].removeprefix("sha256:"),
+        ):
+            raise ProbeFailure("Paired blob digest mismatch")
+    license_blob = next(b for b in blobs if b["mediaType"].endswith(".license"))
+    license_text = _blob_path(home, license_blob["digest"]).read_bytes()
+    if b"Apache License" not in license_text or b"Version 2.0" not in license_text:
+        raise ProbeFailure("Paired license mismatch")
+    status, tags = safe_api("tags", deadline=deadline)
+    models = tags.get("models", [])
+    if (
+        status != 200
+        or len(models) != 2
+        or {m["name"] for m in models} != {MODEL_NAME, PAIR_NAME}
+    ):
+        raise ProbeFailure("Unexpected paired catalog")
+    tag = next(m for m in models if m["name"] == PAIR_NAME)
+    if (
+        tag["digest"].removeprefix("sha256:") != PAIR_MANIFEST_SHA256
+        or tag["size"] != PAIR_BLOB_BYTES
+    ):
+        raise ProbeFailure("Paired tag digest or size mismatch")
+    status, show = safe_api("show", {"model": PAIR_NAME}, deadline=deadline)
+    if status != 200 or not {"completion", "tools", "thinking"} <= set(
+        show.get("capabilities", [])
+    ):
+        raise ProbeFailure("Paired capabilities unavailable")
+    for record in (tag, show):
+        details = record.get("details", {})
+        if (
+            record.get("remote_host")
+            or record.get("remote_model")
+            or details.get("family") != "qwen3"
+            or details.get("quantization_level") != "Q4_K_M"
+            or details.get("parameter_size") != "2.0B"
+            or details.get("format") != "gguf"
+        ):
+            raise ProbeFailure("Paired identity mismatch")
+    controls = show.get("thinking", {}).get("values")
+    if controls != [False, True] or not all(type(v) is bool for v in controls):
+        raise ProbeFailure("Paired thinking controls mismatch")
+    return {
+        "model": PAIR_NAME,
+        "manifest_sha256": PAIR_MANIFEST_SHA256,
+        "manifest_layout": layout,
+        "blob_count": len(blobs),
+        "blob_bytes": PAIR_BLOB_BYTES,
+        "all_blobs_verified": True,
+        "local_only": True,
+        "license": "Apache-2.0",
+        "quantization": "Q4_K_M",
+        "thinking_values": controls,
+    }
+
+
+def run_pair(home, live_root, provisioned, deadline, paired):
+    """Use only the remaining time in this job, after complete primary evidence."""
+    remaining = int(deadline - time.monotonic())
+    paired.update(stage="skipped", remaining_seconds=remaining, model=PAIR_NAME)
+    if remaining < MIN_EVALUATION_SECONDS + 180:
+        paired["reason"] = "insufficient_time"
+        return
+    if shutil.disk_usage(home).free < PAIR_BLOB_BYTES + MODEL_STORAGE_HEADROOM_BYTES:
+        paired["reason"] = "insufficient_storage"
+        return
+    paired["stage"] = "preflight"
+    pull_deadline = deadline - MIN_EVALUATION_SECONDS
+    status, cloud = safe_api("status", deadline=pull_deadline)
+    if status != 200 or cloud.get("cloud", {}).get("disabled") is not True:
+        raise ProbeFailure("Paired cloud verification failed")
+    status, response = safe_api(
+        "generate",
+        {"model": MODEL_NAME, "keep_alive": 0, "stream": False},
+        attempts=1,
+        deadline=pull_deadline,
+    )
+    if status != 200 or response.get("done") is not True:
+        raise ProbeFailure("Primary unload failed")
+    paired["stage"] = "pull"
+    started = time.monotonic()
+    _pull_once({}, paired, pull_deadline, paired=True)
+    paired["pull_seconds"] = round(time.monotonic() - started, 3)
+    paired["stage"] = "verify"
+    paired["identity"] = verify_pair(home, pull_deadline)
+    status, ps = safe_api("ps", deadline=pull_deadline)
+    if status != 200 or ps.get("models") != []:
+        raise ProbeFailure("Paired model did not start cold")
+    paired.update(primary_unloaded=True, cloud_disabled=True)
+    if deadline - time.monotonic() < MIN_EVALUATION_SECONDS:
+        paired.update(stage="skipped", reason="insufficient_time")
+        return
+    paired["stage"] = "running"
+    evaluation = paired["evaluation"] = {}
+    monitor = Telemetry(deadline).start()
+    try:
+        if not monitor.wait_started():
+            raise ProbeFailure("Paired telemetry unavailable")
+        run_evaluation(
+            live_root,
+            provisioned,
+            min(deadline, time.monotonic() + EVALUATION_BUDGET_SECONDS),
+            evaluation,
+            paired=True,
+        )
+    finally:
+        paired["telemetry"] = monitor.stop()
+    if not evaluation.get("complete"):
+        raise ProbeFailure("Paired evaluation incomplete")
+    paired["stage"] = "finished"
 
 
 def run_live_mode(report, deadline):
@@ -4162,7 +4327,13 @@ def run_live_mode(report, deadline):
             "case_count": 0,
         }
         active_section = evaluation
-        run_evaluation(live_root, provisioned, evaluation_deadline, evaluation)
+        primary_monitor = Telemetry(evaluation_deadline).start()
+        try:
+            if not primary_monitor.wait_started():
+                raise ProbeFailure("Primary evaluation telemetry unavailable")
+            run_evaluation(live_root, provisioned, evaluation_deadline, evaluation)
+        finally:
+            report["telemetry"]["primary_evaluation"] = primary_monitor.stop()
         require_runtime_alive("Runtime exited during ForgeAI evaluation")
         if evaluation.get("complete") is not True:
             if "error" not in evaluation:
@@ -4173,6 +4344,20 @@ def run_live_mode(report, deadline):
                 )
             raise ProbeFailure("ForgeAI live evaluation incomplete")
         active_section = None
+        # The full one-hour quota is reserved at submission. Never launch a
+        # second job or discard verified primary evidence on comparison failure.
+        paired = report["paired"] = {}
+        try:
+            run_pair(
+                home,
+                live_root,
+                provisioned,
+                deadline - SHUTDOWN_RESERVE_SECONDS,
+                paired,
+            )
+        except Exception as exc:  # noqa: BLE001 - preserve sanitized primary evidence
+            paired.update(stage="failed", error=type(exc).__name__)
+        require_runtime_alive("Runtime exited during paired evaluation")
     except Exception as exc:  # noqa: BLE001 - preserve partial results without raw errors
         if active_section is not None and "error" not in active_section:
             section_error(active_section, active_section.get("stage", "failed"), exc)

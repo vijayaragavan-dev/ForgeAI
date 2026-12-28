@@ -114,15 +114,15 @@ separately approved model. No tunnels or browser-facing listeners.
 ## One private live experiment
 
 Use only with explicit permission for a new run, the snapshot and the model.
-`check --live` needs Git history containing `0955f1144a5986710fe4e545bbd7ef5be5f1067b`.
+`check --live` needs Git history containing `c18c7e59adc63c521f76c701ce7f023cad3ba57d`.
 The workflow reads 24 blobs from that exact commit: `scripts/evaluate.py`,
 `src/forgeai/*.py`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`,
-`pyproject.toml` and `uv.lock` (626,051 bytes). The deterministic 645,120-byte tar
-(SHA-256 `ce3de1e1096ce57cbbdc4a23dbb143046f02c1cfd92fdb2a7f9ea765f04649df`)
-compresses to a 152,699-byte archive (SHA-256
-`6638831dcadb6dc443aaf8dbf67bf7e2d22e40acb7b5fb419f1e37f9fe75ba06`);
+`pyproject.toml` and `uv.lock` (647,978 bytes). The deterministic 675,840-byte tar
+(SHA-256 `d6ddc9f1658ff36f9aaea22911ae13c23d686b051d4523fbe3ce71015b785e74`)
+compresses to a 158,157-byte archive (SHA-256
+`b02aa9f6bcd19471ea697368d238276c0f5d13f8f70ceb4f780b67846144744b`);
 its base64 payload SHA-256 is
-`910a7a7f641ed09d4d93e2a7ade039824601be1ea785c9cc74d42acec1cd9d56`.
+`b2e7a125092eedfc43fa8d51a445f2f40d7583c5838fc4d545fb92652d2aa835`.
 It verifies the deterministic tar and encoded payload digests,
 injects the payload and the separately pinned smoke script in memory and
 rejects scripts over 512 KiB. Neither diagnostic-only mode embeds these
@@ -187,11 +187,35 @@ files. The Linux job checks archive and member hashes before extraction.
    inconsistent evidence fail validation. The probe bounds normalized
    reasons to 240 characters and failure labels to 80, caps evaluator output
    at 128 KiB with 16 KiB per line, and trims secondary details while
-   preserving all 20 case records and their summary under the 65,536-byte
-   `result.json` limit. The workflow validator requires exact `phase22a-v1`
-   schema, profile, model and approval policy, positive model calls and
-   observed prompt/generated tokens, exact summary recomputation and
-   consistent counts and exit code; genuine model case failures are accepted.
+   preserving all 20 case records and their summary. A primary-only
+   `result.json` is capped at 65,536 bytes; a report with the paired section
+   is capped at 128 KiB. Each case now records per-request milliseconds and
+   bounded categorical diagnostics (invalid argument field/issue, response
+   or plan category, literal-search mismatch/filter/observation and
+   post-denial diff comparison). Raw arguments, queries, diffs, model text
+   and reasoning are still discarded. The workflow validator requires exact
+   `phase22a-v1` schema, profile, model and approval policy, positive model
+   calls and observed prompt/generated tokens, exact summary recomputation
+   and consistent counts and exit code; genuine model case failures are
+   accepted.
+7. After the complete primary evaluation, use only remaining time in the
+   same job for the conditional pair: require at least 300 seconds plus a
+   180-second pull/verification margin and enough free storage, unload
+   GPT-OSS, check cloud is still disabled, and pull
+   [`qwen3:1.7b`](https://ollama.com/library/qwen3:1.7b) into the same
+   isolated model home. Pin raw manifest SHA-256
+   `8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7`
+   and all five blobs (1,359,293,444 bytes), Apache-2.0 text, GGUF/Q4_K_M,
+   the two-model catalog, local-only metadata and thinking values
+   `[false, true]`. Require cold `/api/ps` before evaluation. Run the same
+   committed `scripts/evaluate.py --live --model qwen3:1.7b --comparison
+   --summary` with the same profile in a separate `evaluation-pair`
+   directory and `paired.evaluation` section, with its own GPU/RAM
+   telemetry. A finished pair must validate independently with all 20 case
+   records. Insufficient time or storage produces a bounded skipped state;
+   a pair failure is reported as its exception class and never discards or
+   invalidates complete primary evidence. The fixed evaluator fixtures,
+   scoring and acceptance criteria are unchanged.
 
 Recorded results: `3d2b87eb16d5` passed 2/4 smoke cases and stopped at
 the gate. Phase 22C run `244f2dabc219` passed 4/4 and completed the

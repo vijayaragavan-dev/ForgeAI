@@ -37,6 +37,10 @@ def snapshot():
 def test_research_pins_and_evaluation_schema_stay_aligned():
     for name in (
         "SNAPSHOT_COMMIT",
+        "PAIR_NAME",
+        "PAIR_MANIFEST_SHA256",
+        "PAIR_BLOB_BYTES",
+        "PAIR_RESULT_LIMIT",
         "SNAPSHOT_ARCHIVE_BYTES",
         "SNAPSHOT_ARCHIVE_SHA256",
         "SNAPSHOT_RAW_SHA256",
@@ -69,7 +73,7 @@ def test_committed_snapshot_and_corruption(snapshot, tmp_path):
         for name in files
     )
     assert p.SNAPSHOT_COMMIT == w.SNAPSHOT_COMMIT
-    assert p.extract_snapshot_files(tmp_path, files) == 626051
+    assert p.extract_snapshot_files(tmp_path, files) == 647978
     with pytest.raises(p.ProbeFailure, match="conflict"):
         p.extract_snapshot_files(tmp_path, files)
     with pytest.raises(p.ProbeFailure, match="payload digest"):
@@ -350,6 +354,8 @@ def evaluation_record(name, *, ok=True, failures=()):
         "generated_tokens": 50,
         "max_prompt_tokens": 80,
         "tokens_per_s": 20.0,
+        "request_ms": [100, 200],
+        "diagnostics": [],
     }
 
 
@@ -973,6 +979,11 @@ def test_live_validator_requires_independent_evidence(
         "cases": scripted_cases,
     }
     report["evaluation"] = evaluation_section()
+    report["paired"] = {
+        "stage": "skipped",
+        "model": p.PAIR_NAME,
+        "reason": "insufficient_time",
+    }
     folder = tmp_path / RUN
     folder.mkdir()
     p.write_result(report, folder)
@@ -1014,3 +1025,283 @@ def test_live_validator_requires_independent_evidence(
     errored["error"] = "ProbeFailure"
     with pytest.raises(w.Stopped, match="evaluation"):
         w.analyze_live(errored, None)
+
+
+def test_pair_requires_separate_verified_model_and_all_records(tmp_path):
+    primary = evaluation_section()
+    other = evaluation_section(failed=("bug_fix",))
+    other["model"] = p.PAIR_NAME
+    for record in other["cases"].values():
+        record["model"] = p.PAIR_NAME
+        record["diagnostics"] = ["invalid:edit_file:expected:format", "diff:same_ast"]
+    pair = {
+        "model": p.PAIR_NAME,
+        "stage": "finished",
+        "cloud_disabled": True,
+        "primary_unloaded": True,
+        "telemetry": {
+            "samples": 12,
+            "error": None,
+            "gpu_activity_verified": True,
+            "gpus": [{"index": 0}, {"index": 1}],
+            "max_ram_used_bytes": 1024,
+        },
+        "identity": {
+            "model": p.PAIR_NAME,
+            "manifest_sha256": p.PAIR_MANIFEST_SHA256,
+            "blob_count": 5,
+            "blob_bytes": p.PAIR_BLOB_BYTES,
+            "quantization": "Q4_K_M",
+            "all_blobs_verified": True,
+            "local_only": True,
+            "license": "Apache-2.0",
+            "thinking_values": [False, True],
+        },
+        "evaluation": other,
+    }
+    report = {"evaluation": primary, "paired": pair, "padding": "x" * 40_000}
+    raw = p.bounded_result_json(report)
+    assert p.RESULT_LIMIT < len(raw) < p.PAIR_RESULT_LIMIT
+    dest = tmp_path / "result.json"
+    w.save(dest, json.loads(raw))
+    saved = w.read_json(dest)
+    w.validate_pair(saved["paired"])
+    assert w.validate_evaluation(saved["evaluation"], p.MODEL_NAME)[2] == 20
+    for path, invalid in (
+        ("identity.manifest_sha256", p.MODEL_MANIFEST_SHA256),
+        ("identity.local_only", False),
+        ("primary_unloaded", False),
+        ("evaluation.summary.completed", 20),
+        ("evaluation.cases.logic.model", p.MODEL_NAME),
+        ("evaluation.cases.logic.request_ms", [3]),
+        ("evaluation.cases.logic.diagnostics", ["secret=bad"]),
+    ):
+        altered = json.loads(raw)["paired"]
+        obj = altered
+        *steps, key = path.split(".")
+        for step in steps:
+            obj = obj[step]
+        obj[key] = invalid
+        with pytest.raises(w.Stopped):
+            w.validate_pair(altered)
+    with pytest.raises(w.Stopped):
+        w.validate_pair(pair | {"evaluation": primary})
+    for key, value in (("gpu_activity_verified", False), ("error", "SampleError")):
+        altered = json.loads(raw)["paired"]
+        altered["telemetry"][key] = value
+        with pytest.raises(w.Stopped):
+            w.validate_pair(altered)
+    failed = json.loads(raw)["paired"] | {
+        "stage": "failed",
+        "error": "ProbeFailure",
+    }
+    w.validate_pair(failed)
+    with pytest.raises(w.Stopped):
+        w.validate_pair(failed | {"error": "bad detail"})
+
+
+def test_bounded_pair_trims_both_evaluations_and_preserves_records(tmp_path):
+    long_case = evaluation_record("logic", ok=False, failures=("F" * 200,))
+    long_case["reason"] = "R" * 1000
+    primary = evaluation_section(failed=("logic",))
+    primary["cases"]["logic"] = long_case | {"case": "logic"}
+    primary["summary"] = p._evaluation_summary(
+        [primary["cases"][name] for name in p.EVALUATION_CASES]
+    )
+    pair = {
+        "model": p.PAIR_NAME,
+        "stage": "finished",
+        "cloud_disabled": True,
+        "primary_unloaded": True,
+        "telemetry": {
+            "samples": 12,
+            "error": None,
+            "gpu_activity_verified": True,
+            "gpus": [{"index": 0}, {"index": 1}],
+            "max_ram_used_bytes": 1024,
+        },
+        "identity": {
+            "model": p.PAIR_NAME,
+            "manifest_sha256": p.PAIR_MANIFEST_SHA256,
+            "blob_count": 5,
+            "blob_bytes": p.PAIR_BLOB_BYTES,
+            "quantization": "Q4_K_M",
+            "all_blobs_verified": True,
+            "local_only": True,
+            "license": "Apache-2.0",
+            "thinking_values": [False, True],
+        },
+    }
+    paired_records = []
+    for name in p.EVALUATION_CASES:
+        record = evaluation_record(
+            name,
+            ok=False,
+            failures=tuple(f"{name}-{i}".ljust(200, "F")[:200] for i in range(10)),
+        )
+        record["model"] = p.PAIR_NAME
+        record["reason"] = "R" * 800
+        paired_records.append(record)
+    pair["evaluation"] = {
+        "executed": True,
+        "complete": True,
+        "stage": "finished",
+        "model": p.PAIR_NAME,
+        "protocol": "phase22a-v1",
+        "profile": dict(p.EVALUATION_PROFILE),
+        "approval_policy": "exact_scoped_only",
+        "case_count": len(p.EVALUATION_CASES),
+        "timed_out": False,
+        "cases": {r["case"]: r for r in paired_records},
+        "summary": p._evaluation_summary(paired_records),
+        "cases_passed": 0,
+        "all_passed": False,
+        "exit_code": 1,
+    }
+    report = {"evaluation": primary, "paired": pair}
+    p._trim_evaluation_details(report)
+    raw = p.bounded_result_json(report)
+    assert len(raw) <= p.PAIR_RESULT_LIMIT
+    saved = json.loads(raw)
+    dest = tmp_path / "result.json"
+    w.save(dest, saved)
+    w.validate_pair(saved["paired"])
+    assert w.validate_evaluation(saved["paired"]["evaluation"], p.PAIR_NAME)[2] == 0
+    assert w.validate_evaluation(saved["evaluation"], p.MODEL_NAME)[2] == 19
+    assert len(saved["paired"]["evaluation"]["cases"]["logic"]["reason"]) == 120
+    assert all(
+        len(item) == 48 for item in saved["evaluation"]["cases"]["logic"]["failures"]
+    )
+    assert all(
+        len(item) == 48
+        for item in saved["paired"]["evaluation"]["cases"]["logic"]["failures"]
+    )
+
+
+def test_pair_admission_and_cloud_check_precede_model_pull(monkeypatch, tmp_path):
+    def forbidden(*args, **kwargs):
+        pytest.fail("No model acquisition or evaluation permitted")
+
+    monkeypatch.setattr(p, "_pull_once", forbidden)
+    monkeypatch.setattr(p, "run_evaluation", forbidden)
+    section = {}
+    p.run_pair(tmp_path, tmp_path, {}, time.monotonic() + 200, section)
+    assert section["reason"] == "insufficient_time"
+    monkeypatch.setattr(p.shutil, "disk_usage", lambda _: SimpleNamespace(free=0))
+    p.run_pair(tmp_path, tmp_path, {}, time.monotonic() + 900, section)
+    assert section["reason"] == "insufficient_storage"
+    monkeypatch.setattr(
+        p.shutil, "disk_usage", lambda _: SimpleNamespace(free=10 * GIB)
+    )
+    monkeypatch.setattr(
+        p, "safe_api", lambda *a, **kw: (200, {"cloud": {"disabled": False}})
+    )
+    with pytest.raises(p.ProbeFailure, match="cloud"):
+        p.run_pair(tmp_path, tmp_path, {}, time.monotonic() + 900, {})
+
+
+def test_paired_manifest_hash_and_blob_checks(monkeypatch, tmp_path):
+    root = tmp_path / "models"
+    (root / "blobs").mkdir(parents=True)
+    path = root / "manifests-v2/ollama.com/library/qwen3/1.7b"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(p.EXPECTED_MANIFEST_JSON.encode())
+    with pytest.raises(p.ProbeFailure, match="digest"):
+        p._load_local_manifest(tmp_path, paired=True)
+
+    pieces = [
+        b"config",
+        b"model",
+        b"template",
+        b"Apache License Version 2.0",
+        b"params",
+    ]
+    blobs = []
+    for kind, data in zip(
+        ("config", "model", "template", "license", "params"), pieces, strict=True
+    ):
+        digest = "sha256:" + hashlib.sha256(data).hexdigest()
+        p._blob_path(tmp_path, digest).write_bytes(data)
+        blobs.append({"mediaType": "test." + kind, "size": len(data), "digest": digest})
+    raw = json.dumps({"config": blobs[0], "layers": blobs[1:]}).encode()
+    path.write_bytes(raw)
+    monkeypatch.setattr(p, "PAIR_MANIFEST_SHA256", hashlib.sha256(raw).hexdigest())
+    monkeypatch.setattr(p, "PAIR_BLOB_BYTES", sum(map(len, pieces)))
+    details = {
+        "family": "qwen3",
+        "format": "gguf",
+        "parameter_size": "2.0B",
+        "quantization_level": "Q4_K_M",
+    }
+    tag = {
+        "name": p.PAIR_NAME,
+        "digest": p.PAIR_MANIFEST_SHA256,
+        "size": p.PAIR_BLOB_BYTES,
+        "details": details,
+    }
+    show = {
+        "capabilities": ["tools", "completion", "thinking"],
+        "details": details,
+        "thinking": {"values": [False, True]},
+    }
+
+    def metadata(route, *args, **kwargs):
+        return 200, {
+            "models": [{"name": p.MODEL_NAME}, tag]
+        } if route == "tags" else show
+
+    monkeypatch.setattr(p, "safe_api", metadata)
+    deadline = time.monotonic() + 60
+    assert p.verify_pair(tmp_path, deadline)["all_blobs_verified"]
+    show["remote_model"] = "cloud"
+    with pytest.raises(p.ProbeFailure, match="identity"):
+        p.verify_pair(tmp_path, deadline)
+    p._blob_path(tmp_path, blobs[1]["digest"]).write_bytes(b"other")
+    with pytest.raises(p.ProbeFailure, match="blob digest"):
+        p.verify_pair(tmp_path, deadline)
+
+
+def test_pair_handoff_uses_one_pull_and_same_evaluator(monkeypatch, tmp_path):
+    events = []
+
+    def api(route, body=None, **kwargs):
+        events.append(route)
+        if route == "generate":
+            assert body == {"model": p.MODEL_NAME, "keep_alive": 0, "stream": False}
+            return 200, {"done": True}
+        return 200, {"cloud": {"disabled": True}, "models": []}
+
+    def pull(progress, section, deadline, *, paired):
+        assert paired
+        events.append("pull")
+
+    def verify(home, deadline):
+        events.append("verify")
+        return {"model": p.PAIR_NAME}
+
+    def evaluate(root, details, deadline, section, *, paired):
+        assert paired and details == {"snapshot_root": "reviewed"}
+        events.append("evaluation")
+        section.update(complete=True)
+
+    monitor = SimpleNamespace(wait_started=lambda: True, stop=lambda: {"samples": 1})
+    monkeypatch.setattr(
+        p, "Telemetry", lambda _: SimpleNamespace(start=lambda: monitor)
+    )
+    monkeypatch.setattr(
+        p.shutil, "disk_usage", lambda _: SimpleNamespace(free=10 * GIB)
+    )
+    monkeypatch.setattr(p, "safe_api", api)
+    monkeypatch.setattr(p, "_pull_once", pull)
+    monkeypatch.setattr(p, "verify_pair", verify)
+    monkeypatch.setattr(p, "run_evaluation", evaluate)
+    section = {}
+    p.run_pair(
+        tmp_path,
+        tmp_path,
+        {"snapshot_root": "reviewed"},
+        time.monotonic() + 1000,
+        section,
+    )
+    assert events == ["status", "generate", "pull", "verify", "ps", "evaluation"]
+    assert section["stage"] == "finished" and section["telemetry"]["samples"] == 1

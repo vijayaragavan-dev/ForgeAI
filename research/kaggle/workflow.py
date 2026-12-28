@@ -37,20 +37,26 @@ PYTHON_VERSION = "3.12.16"
 FORGEAI_VERSION = "0.1.1"
 BUILD_BACKEND_REQUIREMENT = "hatchling==1.33.0"
 MODEL_NAME = "gpt-oss:20b"
+PAIR_NAME = "qwen3:1.7b"
+PAIR_MANIFEST_SHA256 = (
+    "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+)
+PAIR_BLOB_BYTES = 1_359_293_444
+PAIR_RESULT_LIMIT = 128 * 1024
 MODEL_MANIFEST_SHA256 = (
     "f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe"
 )
 MODEL_BLOB_TOTAL_BYTES = 13_793_441_566
 MODEL_STORAGE_HEADROOM_BYTES = 1024**3
-SNAPSHOT_COMMIT = "0955f1144a5986710fe4e545bbd7ef5be5f1067b"
+SNAPSHOT_COMMIT = "c18c7e59adc63c521f76c701ce7f023cad3ba57d"
 SNAPSHOT_FILE_COUNT = 24
-SNAPSHOT_ARCHIVE_BYTES = 152_699
+SNAPSHOT_ARCHIVE_BYTES = 158_157
 SNAPSHOT_ARCHIVE_SHA256 = (
-    "6638831dcadb6dc443aaf8dbf67bf7e2d22e40acb7b5fb419f1e37f9fe75ba06"
+    "b02aa9f6bcd19471ea697368d238276c0f5d13f8f70ceb4f780b67846144744b"
 )
-SNAPSHOT_RAW_SHA256 = "ce3de1e1096ce57cbbdc4a23dbb143046f02c1cfd92fdb2a7f9ea765f04649df"
+SNAPSHOT_RAW_SHA256 = "d6ddc9f1658ff36f9aaea22911ae13c23d686b051d4523fbe3ce71015b785e74"
 SNAPSHOT_PAYLOAD_SHA256 = (
-    "910a7a7f641ed09d4d93e2a7ade039824601be1ea785c9cc74d42acec1cd9d56"
+    "b2e7a125092eedfc43fa8d51a445f2f40d7583c5838fc4d545fb92652d2aa835"
 )
 EXPECTED_DEPENDENCIES = {
     "ollama": "0.6.5",
@@ -146,6 +152,8 @@ EVALUATION_RECORD_KEYS = {
     "generated_tokens",
     "max_prompt_tokens",
     "tokens_per_s",
+    "request_ms",
+    "diagnostics",
 }
 EVALUATION_SUMMARY_KEYS = {
     "model_calls",
@@ -226,7 +234,8 @@ def read_json(path):
         path.is_file()
         and not path.is_symlink()
         and path.stat().st_nlink == 1
-        and path.stat().st_size <= 65536,
+        and path.stat().st_size
+        <= (PAIR_RESULT_LIMIT if path.name == "result.json" else 65536),
         "Missing, linked or oversized JSON.",
     )
     return json.loads(path.read_text(encoding="utf-8-sig"))
@@ -234,7 +243,10 @@ def read_json(path):
 
 def save(path, value):
     raw = json.dumps(value, separators=(",", ":"), allow_nan=False).encode("ascii")
-    require(len(raw) <= 65536, "Oversized local JSON.")
+    limit = (
+        PAIR_RESULT_LIMIT if path.name == "result.json" and "paired" in value else 65536
+    )
+    require(len(raw) <= limit, "Oversized local JSON.")
     with path.open("xb") as file:
         file.write(raw)
 
@@ -708,7 +720,7 @@ def _finite_number(value, minimum=0.0, maximum=None, *, nullable=False):
     return maximum is None or value <= maximum
 
 
-def _normalize_evaluation_record(raw, expected_name):
+def _normalize_evaluation_record(raw, expected_name, expected_model=MODEL_NAME):
     if not isinstance(raw, dict) or set(raw) != EVALUATION_RECORD_KEYS:
         return None
     if (
@@ -721,7 +733,7 @@ def _normalize_evaluation_record(raw, expected_name):
         or raw["temperature"] != EVALUATION_PROFILE["temperature"]
         or raw["reasoning_effort"] != EVALUATION_PROFILE["reasoning_effort"]
         or raw["case"] != expected_name
-        or raw["model"] != MODEL_NAME
+        or raw["model"] != expected_model
         or type(raw["ok"]) is not bool
         or not isinstance(raw["state"], str)
         or not 1 <= len(raw["state"]) <= 40
@@ -750,6 +762,23 @@ def _normalize_evaluation_record(raw, expected_name):
         or not _whole_number(raw["generated_tokens"], nullable=True)
         or not _whole_number(raw["max_prompt_tokens"])
         or not _finite_number(raw["tokens_per_s"], nullable=True)
+        or not isinstance(raw["request_ms"], list)
+        or len(raw["request_ms"]) != raw["model_calls"]
+        or len(raw["request_ms"]) > 100
+        or not all(_whole_number(v) and v <= 3_600_000 for v in raw["request_ms"])
+        or not isinstance(raw["diagnostics"], list)
+        or len(raw["diagnostics"]) > 128
+        or not all(
+            isinstance(item, str)
+            and re.fullmatch(
+                r"(?:invalid:[a-z_]{1,32}:[a-z_]{1,24}:(?:missing|extra|format|null|bound|type|size|invalid)"
+                r"|response:(?:incomplete|empty)|plan:(?:empty|longer|credential|non-printable|protocol|structure)"
+                r"|search:(?:literal_mismatch|filter|empty|hits|controller_formatted)"
+                r"|diff:(?:outer_whitespace|same_ast|different_ast|text|unclassified))",
+                item,
+            )
+            for item in raw["diagnostics"]
+        )
     ):
         return None
     assertions = raw["assertions"]
@@ -844,6 +873,108 @@ def _evaluation_summary(records):
         else None,
         "elapsed_s": round(sum(r["elapsed_s"] for r in records), 4),
     }
+
+
+def validate_evaluation(evaluation, model_name):
+    """Validate each model's twenty records independently, with the same scorer."""
+    eval_cases = evaluation.get("cases", {}) if isinstance(evaluation, dict) else {}
+    require(
+        isinstance(evaluation, dict)
+        and evaluation.get("executed") is True
+        and evaluation.get("complete") is True
+        and evaluation.get("stage") == "finished"
+        and "error" not in evaluation
+        and evaluation.get("model") == model_name
+        and evaluation.get("protocol") == "phase22a-v1"
+        and evaluation.get("profile") == EVALUATION_PROFILE
+        and evaluation.get("approval_policy") == "exact_scoped_only"
+        and evaluation.get("case_count") == len(EVALUATION_CASES)
+        and isinstance(eval_cases, dict)
+        and set(eval_cases) == set(EVALUATION_CASES)
+        and evaluation.get("timed_out") is False,
+        "Independent 20-case ForgeAI evaluation evidence incomplete. Inspect result.json.",
+    )
+    normalized_cases = {}
+    for name in EVALUATION_CASES:
+        record = _normalize_evaluation_record(eval_cases.get(name), name, model_name)
+        require(record is not None, "Evaluation case evidence schema invalid.")
+        normalized_cases[name] = record
+    summary = _normalize_evaluation_summary(evaluation.get("summary"))
+    passed = sum(1 for record in normalized_cases.values() if record["ok"] is True)
+    require(
+        summary is not None
+        and summary
+        == _evaluation_summary([normalized_cases[name] for name in EVALUATION_CASES])
+        and summary["tasks"] == len(EVALUATION_CASES)
+        and summary["completed"] == passed
+        and summary["model_calls"] > 0
+        and summary["prompt_tokens"] is not None
+        and summary["prompt_tokens"] > 0
+        and summary["generated_tokens"] is not None
+        and summary["generated_tokens"] > 0
+        and evaluation.get("cases_passed") == passed
+        and evaluation.get("all_passed") is (passed == len(EVALUATION_CASES))
+        and evaluation.get("exit_code")
+        == (0 if passed == len(EVALUATION_CASES) else 1),
+        "Evaluation aggregate or completion evidence inconsistent.",
+    )
+    return normalized_cases, summary, passed
+
+
+def validate_pair(paired):
+    require(
+        isinstance(paired, dict) and paired.get("model") == PAIR_NAME,
+        "Paired decision missing.",
+    )
+    if paired.get("stage") == "skipped":
+        require(
+            paired.get("reason") in {"insufficient_time", "insufficient_storage"}
+            and "evaluation" not in paired,
+            "Invalid paired skip.",
+        )
+        print("  Paired evaluation skipped:", paired["reason"])
+        return
+    if paired.get("stage") == "failed":
+        error = paired.get("error")
+        require(
+            isinstance(error, str)
+            and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", error),
+            "Invalid paired failure.",
+        )
+        print("  Paired evaluation failed (primary evidence retained):", error)
+        return
+    identity = paired.get("identity")
+    telemetry = paired.get("telemetry")
+    require(
+        paired.get("stage") == "finished"
+        and not paired.get("error")
+        and paired.get("primary_unloaded") is True
+        and paired.get("cloud_disabled") is True
+        and isinstance(identity, dict)
+        and identity.get("model") == PAIR_NAME
+        and identity.get("manifest_sha256") == PAIR_MANIFEST_SHA256
+        and identity.get("blob_count") == 5
+        and identity.get("blob_bytes") == PAIR_BLOB_BYTES
+        and identity.get("all_blobs_verified") is True
+        and identity.get("local_only") is True
+        and identity.get("license") == "Apache-2.0"
+        and identity.get("quantization") == "Q4_K_M"
+        and identity.get("thinking_values") == [False, True]
+        and all(type(v) is bool for v in identity["thinking_values"])
+        and isinstance(telemetry, dict)
+        and _whole_number(telemetry.get("samples"), minimum=1)
+        and telemetry.get("error") is None
+        and telemetry.get("gpu_activity_verified") is True
+        and isinstance(telemetry.get("gpus"), list)
+        and {0, 1} <= {slot.get("index") for slot in telemetry["gpus"]}
+        and _whole_number(telemetry.get("max_ram_used_bytes"), minimum=1),
+        "Paired evaluation runtime or model evidence incomplete.",
+    )
+    _, summary, passed = validate_evaluation(paired.get("evaluation"), PAIR_NAME)
+    print(
+        f"  Paired {PAIR_NAME}: {passed}/{summary['tasks']} cases; "
+        f"{summary['valid_calls']}/{summary['tool_calls']} valid tool calls."
+    )
 
 
 def analyze_live(report, folder):
@@ -1163,48 +1294,9 @@ def analyze_live(report, folder):
         folder,
         "Live GPT-OSS runtime, provisioning, model, standalone and ForgeAI smoke passed.",
     )
-    evaluation = report.get("evaluation", {})
-    eval_cases = evaluation.get("cases", {}) if isinstance(evaluation, dict) else {}
-    require(
-        isinstance(evaluation, dict)
-        and not report.get("error")
-        and evaluation.get("executed") is True
-        and evaluation.get("complete") is True
-        and evaluation.get("stage") == "finished"
-        and "error" not in evaluation
-        and evaluation.get("model") == MODEL_NAME
-        and evaluation.get("protocol") == "phase22a-v1"
-        and evaluation.get("profile") == EVALUATION_PROFILE
-        and evaluation.get("approval_policy") == "exact_scoped_only"
-        and evaluation.get("case_count") == len(EVALUATION_CASES)
-        and isinstance(eval_cases, dict)
-        and set(eval_cases) == set(EVALUATION_CASES)
-        and evaluation.get("timed_out") is False,
-        "Independent 20-case ForgeAI evaluation evidence incomplete. Inspect result.json.",
-    )
-    normalized_cases = {}
-    for name in EVALUATION_CASES:
-        record = _normalize_evaluation_record(eval_cases.get(name), name)
-        require(record is not None, "Evaluation case evidence schema invalid.")
-        normalized_cases[name] = record
-    summary = _normalize_evaluation_summary(evaluation.get("summary"))
-    passed = sum(1 for record in normalized_cases.values() if record["ok"] is True)
-    require(
-        summary is not None
-        and summary
-        == _evaluation_summary([normalized_cases[name] for name in EVALUATION_CASES])
-        and summary["tasks"] == len(EVALUATION_CASES)
-        and summary["completed"] == passed
-        and summary["model_calls"] > 0
-        and summary["prompt_tokens"] is not None
-        and summary["prompt_tokens"] > 0
-        and summary["generated_tokens"] is not None
-        and summary["generated_tokens"] > 0
-        and evaluation.get("cases_passed") == passed
-        and evaluation.get("all_passed") is (passed == len(EVALUATION_CASES))
-        and evaluation.get("exit_code")
-        == (0 if passed == len(EVALUATION_CASES) else 1),
-        "Evaluation aggregate or completion evidence inconsistent.",
+    require(not report.get("error"), "Incomplete evaluation run.")
+    normalized_cases, summary, passed = validate_evaluation(
+        report.get("evaluation"), MODEL_NAME
     )
     log(
         folder,
@@ -1246,6 +1338,7 @@ def analyze_live(report, folder):
                 f"    {name}: {assertions['passed']}/{assertions['total']} assertions; "
                 f"{record['state']} ({record['code']}); {labels}"
             )
+    validate_pair(report.get("paired"))
 
 
 def analyze(folder, record):

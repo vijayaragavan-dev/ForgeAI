@@ -5,6 +5,38 @@ packaged input to the unpublished v0.1.1 candidate at `08a323a`.
 Keep the research code, account-specific results and logs outside the
 installer, source distribution and wheel.
 
+## Phase 22D - reviewed live inputs - 2026-12-28
+
+- Reviewed snapshot `c18c7e59adc63c521f76c701ce7f023cad3ba57d` has 24
+  allowlisted files (647,978 extracted bytes; tar 675,840 bytes, SHA-256
+  `d6ddc9f1658ff36f9aaea22911ae13c23d686b051d4523fbe3ce71015b785e74`;
+  archive 158,157 bytes, SHA-256
+  `b02aa9f6bcd19471ea697368d238276c0f5d13f8f70ceb4f780b67846144744b`;
+  payload SHA-256
+  `b2e7a125092eedfc43fa8d51a445f2f40d7583c5838fc4d545fb92652d2aa835`).
+  Only `scripts/evaluate.py`, `agent.py`, `changes.py`, `task.py`,
+  `tools.py` and `workspace.py` differ from Phase 22C; evaluator fixture,
+  checker, setup and scoring definitions were AST-compared against
+  `9f09a17`.
+- Offline research controls: **60 passed**. They cover bounded paired
+  records (including both-evaluation trimming and 128 KiB cap), strict
+  model-specific validation, paired manifest/blob tamper checks, cold
+  unload/pull/verify handoff order, cloud-disabled and insufficient
+  time/storage gates, and the committed snapshot reproducibility. Ruff
+  passed; `check --live` validated the private staged payload and showed
+  **28.43 free GPU hours** before any submission.
+- Local cloud-disabled Qwen3 checks found the production default, verified
+  a single literal path and plan output, and exposed that some model
+  answers omitted a found path or requested read result. Controller
+  formatting now reports one unambiguous observed hit with a diagnostic;
+  ambiguous or truncated results still need model correction. These are
+  development samples, not a score. Product validation is recorded in
+  `docs/PROGRESS.md` (554 passed, one platform skip, 85.12% coverage,
+  scripted benchmark 7/7 and comparison 20/20).
+- The one authorized new private experiment is planned with primary
+  `gpt-oss:20b` and conditional paired `qwen3:1.7b` in one job. Result
+  pending at the time of this pre-run note.
+
 ## Phase 22C · verified live result · 2026-12-28
 
 ### Provenance

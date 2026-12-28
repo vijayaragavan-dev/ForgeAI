@@ -40,6 +40,24 @@ Keep `gpt-oss:20b` research-only. Investigate the failures offline first;
 a future comparison should use the same controller revision for both
 models and requires separate authorization.
 
+## Phase 22D paired comparison plan
+
+The private Phase 22D experiment pairs both models on the same committed
+controller snapshot (`c18c7e5`) within one job. GPT-OSS remains the gated
+primary: standalone checks and the four ordered smoke cases must pass
+before its complete 20-case evaluation. Only then, if runtime and storage
+remain, GPT-OSS is unloaded and the installed production default
+`qwen3:1.7b` is pulled and verified from its pinned official manifest
+(`8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7`,
+five blobs, 1,359,293,444 bytes, Apache-2.0, Q4_K_M, local-only). The same
+committed evaluator, fixtures and `--comparison` profile run in a separate
+isolated directory. This is a two-model, one-trial paired check, not the
+three paired trials proposed below. Qwen starts cold for the paired
+evaluation while GPT-OSS follows standalone and smoke warm-up, so first-case
+latency includes Qwen's model load; compare correctness and assertion counts
+primarily, and retain the raw latency caveat. The production default does
+not change and no new submission is implied by this plan.
+
 ## Why test the smaller models first?
 
 The [recorded Windows CPU evaluation](../../docs/BENCHMARKS.md#phase-16-independent-disposable-repository-evaluation-2026-12-26)
