@@ -21,7 +21,7 @@ EDIT = re.compile(
 )
 NO_TEST_EDITS = re.compile(
     r"\b(?:(?:do not|don't|never|without)\s+(?:chang|modif|edit|touch|weaken)\w*"
-    r"\s+(?:the\s+)?tests?|keep (?:the )?tests? unchanged)\b",
+    r"\s+(?:the\s+)?tests?|keep (?:the )?tests? unchanged|preserve (?:the )?tests?)\b",
     re.IGNORECASE,
 )
 
@@ -41,6 +41,25 @@ class TaskBrief:
         if self.preserve_tests:
             hints.append("Leave tests unchanged.")
         return " ".join(hints)
+
+
+def requested_reads(task: str, available) -> tuple[str, ...]:
+    """Focus an explicit read request, not a question about how tools work."""
+    if re.search(
+        r"^\s*how (?:do I|can I|to)\b|\b(?:do not|don't|without|never)\s+(?:call|use|using|run)\b",
+        task,
+        re.IGNORECASE,
+    ):
+        return ()
+    return tuple(
+        name
+        for name in available
+        if re.search(
+            rf"\b(?:use|using|call|via|run)\s+(?:(?:a|the|one|only)\s+)*\x60?{re.escape(name)}\b",
+            task,
+            re.IGNORECASE,
+        )
+    )
 
 
 def understand(task: str) -> TaskBrief:
@@ -66,11 +85,37 @@ def understand(task: str) -> TaskBrief:
     ):
         scope = "missing"
     elif re.search(
-        r"\b(?:without|do not|don't|never) (?:reading|read|inspect|scan|use|using) (?:any |the )?(?:files|repo\w*|workspace|tools)\b",
+        r"\b(?:no (?:tool calls|tools)|(?:without|do not|don't|never) "
+        r"(?:call|calling|use|using|invoke) (?:any )?tools)\b",
+        task,
+        re.IGNORECASE,
+    ):
+        scope = (
+            "context"
+            if files
+            and re.search(r"\b(?:supplied|provided) context\b", task, re.IGNORECASE)
+            else "restricted"
+        )
+    elif re.search(
+        r"\b(?:without|do not|don't|never) (?:reading|read|inspect|scan|use|using) (?:any |the )?(?:files|repo\w*|workspace)\b",
         task,
         re.IGNORECASE,
     ):
         scope = "restricted"
+    elif (
+        not files
+        and re.match(
+            r"^(?:what (?:is|are) (?:a |an )?|how (?:do i|can i|to) |what does (?:git|python) )",
+            task.strip(),
+            re.IGNORECASE,
+        )
+        and not re.search(
+            r"\b(?:this|my|our|current|the) (?:repo(?:sitory)?|project|workspace|codebase|file|branch)\b",
+            task,
+            re.IGNORECASE,
+        )
+    ):
+        scope = "direct"
     elif files or PROJECT.search(task):
         scope = "project"
     elif re.fullmatch(

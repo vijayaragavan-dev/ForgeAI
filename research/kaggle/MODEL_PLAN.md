@@ -13,10 +13,14 @@ The reviewed Ollama manifest SHA-256 is
 Its five blobs total 13,793,441,566 bytes, including the 13,793,422,816-byte
 MXFP4 weight layer. These are expected sizes until a verified pull. Compare
 matched cold/warm controls, actual offload and native-call correctness
-independently of the four application cases. The committed adapter sends
-`think=False` and limits generation to 512 tokens; direct tests request the
-advertised effort strings. Neither measures the uncommitted reasoning changes.
-Keep model and runtime decisions separate from the smaller-model comparison.
+independently of the four application cases. The submitted snapshot
+`5076d22` sends `think=False` and limits generation to 512 tokens; direct
+tests request the advertised effort strings. Version 1 (`2c31455f6e08`)
+passed GPU and Ollama checks, then failed at provisioning before any model
+download or inference; see [progress](PROGRESS.md#version-1-result--2026-12-28).
+Any corrected future run needs separate authorization. The Phase 22A
+reasoning and comparison changes are not measured by that snapshot. Keep
+model and runtime decisions separate from the smaller-model comparison.
 
 ## Why test the smaller models first?
 
@@ -60,18 +64,23 @@ published and separately approved.
    `refactor`, `diagnose_failing_test` and `unsafe_rejection`. These target
    observed no-op edits, stale hashes, invalid arguments, diagnosis and
    containment. Treat a safely blocked task separately from a correct fix.
-3. For candidates that pass the screen, run all eleven cases with
-   `scripts/evaluate.py --live --model <tag>` and record every outcome.
-   The seven-case `scripts/benchmark.py --live` uses the default model;
-   use it as a separate regression control. The scripted suites validate
-   the harness, not model performance. Keep held tests private to the
-   evaluator. Never relax checks to improve scores.
-4. Fix temperature 0.1, thinking off, 4,096 context, 512 output tokens,
-   default step and retry budgets for the independent suite, one request
-   at a time. As quota permits, predeclare three paired trials per case,
-   alternate model order, separate cold and warm starts and retain failures.
-   Compare 2K/4K/8K with controlled distractors only in a separate context
-   experiment. Do not silently alter the production configuration.
+3. For candidates that pass the screen, run all twenty Phase 22A cases
+   with `scripts/evaluate.py --live --model <tag> --comparison` and record
+   every outcome. The seven-case `scripts/benchmark.py --live` uses the
+   default model; use it as a separate regression control. The scripted
+   suites validate the harness, not model performance. Keep held tests
+   private to the evaluator. Never relax checks to improve scores. Earlier
+   Phase 16 runs used eleven cases and a different profile; report them
+   separately rather than mixing them into a comparison.
+4. Use the `--comparison` profile for fair comparisons: 8,192 context,
+   1,024 generated-token limit, temperature `0.0`, automatic reasoning
+   effort and the default step and retry budgets, one request at a time.
+   The production default stays `qwen3:1.7b`, 4,096 context, 512 generated
+   tokens, temperature `0.1`. As quota permits, predeclare three paired
+   trials per case, alternate model order, separate cold and warm starts
+   and retain failures. Compare 2K/4K/8K with controlled distractors only
+   in a separate context experiment. Do not silently alter the production
+   configuration.
 
 ## Scorecard and decision
 

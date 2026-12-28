@@ -319,8 +319,9 @@ def _highlight_rows(lines, path, theme):
 
 def format_metrics(report):
     parts = []
-    elapsed = float(getattr(report, "elapsed", 0.0) or 0.0)
-    if elapsed > 0:
+    elapsed_raw = getattr(report, "elapsed", None)
+    elapsed = float(elapsed_raw or 0.0)
+    if elapsed_raw is not None and elapsed >= 0:
         parts.append(f"elapsed {_format_elapsed(elapsed)}")
     generated = prompt = 0
     duration_ns = timed_tokens = 0

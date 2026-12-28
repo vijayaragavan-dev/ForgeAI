@@ -1709,6 +1709,9 @@ def test_toolbar_provider_fallbacks_and_metrics():
     assert "5.0 tok/s" in metrics and "2 tool calls" in metrics
     assert "1 tool issue" in metrics and "1 retry" in metrics
     assert ui_mod.format_metrics(SimpleNamespace()) == ""
+    assert (
+        ui_mod.format_metrics(SimpleNamespace(elapsed=0.0, usage=[])) == "elapsed 0.0s"
+    )
     partial = SimpleNamespace(
         usage=[{"eval_count": 12}, {"eval_count": 8, "eval_duration": 100}]
     )

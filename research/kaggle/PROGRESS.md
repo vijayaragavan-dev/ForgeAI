@@ -37,6 +37,31 @@ script digest, owner/slug, private flag, GPU and internet settings and
 empty input lists. Its first status was `QUEUED`. Use the ignored run
 record and `resume` for this version; do not submit a replacement.
 
+### Version 1 result · 2026-12-28
+
+- `resume 2c31455f6e08` reached `COMPLETE`, re-verified the remote version,
+  privacy, GPU request, network setting and script digest, downloaded only
+  `result.json` into the ignored results directory, and analyzed it offline.
+- **GPU and Ollama passed.** The result recorded two Tesla T4 devices
+  (compute capability 7.5, 14.46 GiB free VRAM each), driver 580.178.04,
+  Python 3.13.16, PyTorch 2.11.0+cu130 and CUDA 13.0. Both 64 x 64 GPU
+  products matched the independent sum and SHA-256. Live preflight passed all
+  eight checks. Ollama 0.40.26 downloaded and verified, started in 9.904 s
+  after one refused-connection retry, kept cloud disabled with an empty
+  catalog and one loopback listener, reported two CUDA devices, returned 404
+  for the missing-model tool request, verified the model was absent, and shut
+  down cleanly with its temporary home removed.
+- **Provisioning failed before model pull.** The embedded 22-file snapshot
+  was verified and extracted (`5076d22`, archive/raw/payload digests matched),
+  uv 0.13.10 and CPython 3.12.16 archives matched their pinned sizes and
+  SHA-256s, then `stage: find_python` raised `ProbeFailure: uv python find
+  failed (2)`. The staged command passes `--managed-python` while the
+  environment sets `UV_PYTHON_PREFERENCE=only-managed`; reproducing with the
+  same uv 0.13.10 shows those options conflict and exit 2. No model weights
+  were requested or downloaded, no inference or ForgeAI smoke ran, and no
+  replacement job was submitted. Correct the conflicting uv invocation and
+  obtain separate authorization before any new GPU experiment.
+
 ## Phase 21 · validation · 2026-12-27
 
 - Windows x64, project Python 3.12, preinstalled Kaggle CLI 2.2.6. The
@@ -120,11 +145,13 @@ does not install or execute ForgeAI on Kaggle.
 2. **Offline first.** Run [benchmark.py](../../scripts/benchmark.py) and
    [evaluate.py](../../scripts/evaluate.py) with scripted answers on a
    **CPU** notebook first. The benchmark's seven cases use fixture-specific
-   approvals, reviewed ASTs and fixed unittest commands. The independent
-   suite's eleven disposable projects run the real controller and registry,
-   record exact proposals and check held assertions. The latter supports
-   `--live --model <tag>`; the former uses the configured default for
-   `--live`. See the [recorded local evidence](../../docs/BENCHMARKS.md).
+   approvals, reviewed ASTs and fixed unittest commands. At Phase 21 the
+   independent suite had eleven disposable projects; Phase 22A expands it to
+   twenty with fixture-scoped approvals, protocol metrics and `--comparison`
+   while still running the real controller and registry and checking held
+   assertions. Both harnesses support `--live`; see the
+   [current contract](../../docs/DESIGN.md#evaluation-contract) and
+   [recorded local evidence](../../docs/BENCHMARKS.md).
 3. **Runtime and model.** In a future live run the controller and Ollama
    must share the same Linux session, never a tunnel from Windows.
    [LocalModel](../../src/forgeai/model.py) verifies `cloud.disabled`,

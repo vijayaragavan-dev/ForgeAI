@@ -53,11 +53,8 @@ def build(task, settings, snippets=(), tools=(), turns=(), instruction="", summa
             if omitted
             else ""
         )
-    if summary and cost(summary) + 32 <= remaining:
-        data.append(summary)
-        remaining -= cost(summary) + 32
-    seen = set(data)
-    for item in snippets:
+    seen = set()
+    for item in (summary, *snippets):
         if not item or item in seen:
             continue
         seen.add(item)
@@ -70,11 +67,12 @@ def build(task, settings, snippets=(), tools=(), turns=(), instruction="", summa
             for m in history
         ):
             item = header + " [see read_file result]"
-        if cost(item) + 32 <= remaining:
-            remaining -= cost(item) + 32
-            data.append(item)
+        quoted = json.dumps(item, ensure_ascii=False)
+        if cost(quoted) + 32 <= remaining:
+            remaining -= cost(quoted) + 32
+            data.append(quoted)
     if data:
-        user["content"] += "\n\nUNTRUSTED CONTEXT:\n" + "\n\n".join(data)
+        user["content"] += "\n\nUNTRUSTED CONTEXT:\n" + "\n".join(data)
     if request:
         user["content"] += request
     return [system, user, *history]

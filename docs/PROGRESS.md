@@ -3,25 +3,50 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-## Phase 22A · controller foundation · 2026-12-27
+## Phase 22A · controller foundation · 2026-12-28
 
 - Resumed the in-progress local adapter and configuration changes on
   `1bd4a40`. Reasoning is negotiated from local metadata; `qwen3:1.7b`
   remains the default. The `doctor --json` and `run` commands accept
   `--reasoning-effort`. Separate SDK reasoning is discarded after counting
   characters. The user controls the generation reserve and reasoning mode.
-- Routed direct questions away from project scans. File-specific requests
-  use named paths plus bounded local import and symbol hints. Context
-  prioritizes the original task, controller request and latest intact turns.
+- Routed direct and supplied-context questions away from project scans.
+  Explicitly requested read tools are focused and must produce evidence.
+  File-specific requests use named paths plus bounded local import and symbol
+  hints; context snippets are JSON-quoted untrusted data. Context prioritizes
+  the original task, controller request and latest intact turns.
 - Added planning hints, required-target checks, bounded pre-dispatch
-  correction, duplicate-read detection, syntax preflight, byte revalidation
-  across command approvals and scoped failure recovery. Changes, commands
-  and undo still require separate decisions. See [design](DESIGN.md).
-- Windows Python 3.12: **192 targeted tests passed** after fixing stale
-  undo bookkeeping, retaining path provenance when deduplicating reads and
-  preserving sub-millisecond elapsed measurements. SDK tests use synthetic
-  messages. The private GPU experiment (`research/kaggle/PROGRESS.md`)
-  uses a separate, earlier snapshot, not these changes.
+  correction with required-field guidance, duplicate-read and loop detection,
+  syntax preflight, byte revalidation across command approvals and scoped
+  failure recovery. Changes, commands and undo still require separate
+  decisions. See [design](DESIGN.md).
+- Expanded `scripts/evaluate.py` to **20 independent cases** with a second
+  fixture-only policy layer: only reviewed target bytes and exact unittest
+  commands on a reviewed tree are eligible; arbitrary programs are withheld.
+  Records cover completion, assertions, tool validity, unnecessary calls,
+  retries, repair revisions, refused attempts, unauthorized effects, elapsed
+  time and nullable tokens. `--comparison` fixes 8,192 context, 1,024 output
+  tokens, temperature `0.0` and automatic reasoning. Scripted self-test:
+  **20/20**, 156/156 assertions, 19/19 valid calls, 41 model calls, 0
+  unnecessary calls, 1 bounded repair revision, 0 security violations, 9.624 s.
+- Local Windows 11 x64/CPU `qwen3:1.7b` fair-profile run (Ollama 0.40.19):
+  **9/20 cases**, 99/136 assertions, 38 model calls, 15/17 schema-valid tool
+  calls, 0 unnecessary calls, 4 retries, 0 repair revisions, 0 unauthorized
+  file effects, 4 fixture-policy rejections, 13,453 prompt / 2,019 generated
+  tokens, 552.984 s under concurrent validation load. Missing exact-format/
+  injection output, final-filename and reviewed-file outcomes remain real
+  model/harness limits; no model capability is claimed from scripted runs.
+- Verification: `uv sync --locked` and lock check passed; **468 passed, 1
+  skipped, 84.79% coverage** (80% gate), 43 offline research tests passed, Ruff
+  lint/format clean; scripted benchmark **7/7** (10 tests, 8/8 valid calls, 22
+  approvals, 5.85 s). SDK tests use synthetic messages. Fast mocked tasks now
+  retain zero-valued elapsed metrics in status output instead of occasionally
+  omitting them.
+- The private earlier-snapshot Kaggle experiment `2c31455f6e08` version 1
+  completed with GPU and Ollama 0.40.26 checks passing, but failed provisioning
+  at `uv python find` before any model pull or inference. Its failure and root
+  cause are recorded in [research progress](../research/kaggle/PROGRESS.md);
+  no replacement was submitted and GPT-OSS 20B remains unverified.
 
 **Release status · 2026-12-27:** Phase 20, **ForgeAI v0.1.1 — Seamless Installation
 and Runtime Update**, is an **unpublished Experimental Preview candidate**.

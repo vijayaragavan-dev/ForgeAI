@@ -24,13 +24,16 @@ execution outcome or exhausted budget. No implicit Git changes or publication.
 
 ## Phase 22A controller contract
 
-- `task.py` derives hints only from user text. Simple Ask requests get no
-  workspace context or tools. Explicit paths avoid a full walk; project-wide
-  questions still use bounded discovery. Classification is heuristic, not
-  permission. Static top-level Python imports are candidates, never executed.
-  A content digest keys the bounded snippet cache. Keep recent native
-  exchanges intact, summarize dropped statuses as data, and reserve output
-  plus 128 tokens of framing. Input cost is an estimate, not a tokenizer.
+- `task.py` derives hints only from user text. Direct questions get no
+  workspace context or tools. An explicitly requested read tool is the only
+  tool offered and must produce evidence; supplied-context-only requests stay
+  tool-free. Explicit paths avoid a full walk; project-wide questions still use
+  bounded discovery. Classification is heuristic, not permission. Static
+  top-level Python imports are candidates, never executed. A content digest
+  keys the bounded snippet cache. Context snippets are JSON-quoted untrusted
+  data; keep recent native exchanges intact, summarize dropped statuses as
+  data, and reserve output plus 128 tokens of framing. Input cost is an
+  estimate, not a tokenizer.
 - `model.py` checks local metadata for every request. Prefer `/api/show`
   `thinking.values`; on older servers only, use the reported architecture
   or family for the known level-based exception to boolean controls. `auto`
@@ -147,9 +150,23 @@ execution outcome or exhausted budget. No implicit Git changes or publication.
 
 `scripts/evaluate.py` drives the real controller, registry, workspace, SQLite
 store and (in live mode) loopback model against a fresh disposable project per
-case. It uses no fixture-only policy and no reviewed-AST override; approvals are
-offered by the production registry and accepted or denied by a recording
-callback bound to each exact proposal. Held assertions are ignored by workspace
-access and checked unchanged. Scripted mode verifies the harness offline without
-claiming model capability; live runs record genuine per-task outcomes and
-resource measurements without selective reruns.
+case. Twenty independent cases cover direct reasoning and format constraints,
+context-only instruction resistance, dependency-ordered planning, explicit tool
+selection, failing-test repair feedback and the original file/test/recovery/
+boundary tasks. Held assertions remain ignored by workspace access and are
+checked unchanged.
+
+The evaluator is a second fixture-only policy layer, not a bypass: production
+containment, schema validation, approvals, hash checks and command policy still
+run. Only reviewed target source bytes for the current case and an exact
+`python -m unittest discover` proposal on a tree matching one reviewed state are
+eligible for approval. Arbitrary programs and other commands are rejected under
+fixture policy without executing them. Scripted mode verifies the harness
+offline; live mode records genuine per-task outcomes and resource measurements
+without selective reruns or fixture edits. `--comparison` fixes 8,192 context,
+1,024 generated tokens, temperature `0.0` and automatic reasoning effort.
+Records carry protocol metadata and distinguish refused attempts
+(`policy_rejections`) from unauthorized effects (`security_violations`), plus
+unnecessary calls, retries, repair revisions, assertion counts, elapsed time
+and nullable token usage. Aggregates micro-average observed counts only; absent
+runtime usage remains unknown rather than zero.
