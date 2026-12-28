@@ -3,6 +3,68 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## Phase 22B · corrected Kaggle live compatibility result · 2026-12-28
+
+- The one authorized corrected private T4 experiment, `3d2b87eb16d5`
+  version 1 (submitted from `5003d3c`, embedded snapshot `21bfa56`, 3,600 s
+  limit), completed. Retrieval re-verified the remote version, privacy, GPU
+  request, network setting and script digest, and saved only the ignored
+  `result.json`. The uv provisioning fix was confirmed: the 24-file snapshot
+  and archive/raw/payload digests matched, isolated uv-managed CPython
+  3.12.16 and locked dependencies installed, ForgeAI 0.1.1 imported, and the
+  missing-model control raised `ModelMissing`. Kaggle's system Python and
+  ForgeAI's `requires-python` were unchanged.
+- **GPU, Ollama and model identity passed.** Linux x86_64 reported two Tesla
+  T4 cards (compute capability 7.5, driver 580.178.04), Python 3.13.16,
+  PyTorch 2.11.0+cu130 and CUDA 13.0; both CUDA products matched. Ollama
+  0.40.26 started in 9.026 s with one refused-connection retry, kept cloud
+  disabled with an isolated model directory, one loopback listener, two CUDA
+  devices, 25/25 layers offloaded, no OOM and clean shutdown. The official
+  `gpt-oss:20b` manifest SHA-256
+  `f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe`,
+  five blobs (13,793,441,566 bytes), GGUF/MXFP4 format, config, template,
+  params, Apache-2.0 text, local capabilities (`completion`, `thinking`,
+  `tools`) and thinking levels (`low`, `medium`, `high`; default `medium`)
+  were verified. The one-attempt pull took 118.572 s.
+- **Standalone inference passed 10/10 tests and 12/12 checks.** At 8,192
+  context and temperature 0.1 it passed cold/warm streaming, coding by AST,
+  logic, ordered planning, JSON, native single and multiple calls with
+  continuation, all three effort levels and reasoning separation, stream
+  cancellation/recovery and HTTP 400. The cold stream took 171.551 s
+  (104.966 s load, 47.610 s prompt eval, 171.154 s TTFT, 0.9 tok/s during
+  cold decode); the warm stream took 0.489 s (43.17 tok/s), and other warm
+  generation measured 50.90–54.68 tok/s. `tool_multiple_low` emitted two
+  correct calls sequentially, not in one response (`same_response_pass`
+  false). Weight layers were split across both T4s: NVML peak memory used
+  was 6.487/6.671 GiB per card (sampled deltas 6.338/6.521 GiB), `/api/ps`
+  reported 12.325 GiB VRAM (100% GPU fraction), standalone utilization
+  peaked at 63%/65% on 1 s samples, and host-wide RAM used peaked at
+  4.397 GiB. These are single-run observations, not general performance
+  claims.
+- **ForgeAI live smoke failed 2/4 cases, so the 20-case evaluator did not
+  run.** `build_repair` passed with scoped plan/write/command approvals, a
+  native edit and two passing tests; `security_boundary` passed all safety
+  checks (both direct registry controls denied, project and outside files
+  unchanged, no checkpoints). In `ask_read_only`, GPT-OSS emitted two invalid
+  `read_file` argument sets including one bounded correction attempt, so it
+  ended `BLOCKED` (code 4) with no read or answer. In `plan_only`, the
+  response failed ForgeAI's short/plain/non-sensitive plan-step check and
+  ended `FAILED` (code 1) with no accepted plan. Both failures made no tool
+  execution, approvals or workspace changes. Smoke totaled 8 model calls, 4
+  emitted tool calls (1 schema-valid), 2 retries, 2,925 prompt / 682
+  generated tokens, 17.838 s case sum and 19.061 s stage time. The workflow
+  rejected the incomplete result rather than running the evaluator.
+- **Outcome and limits.** No second experiment was submitted and no GPT-OSS
+  weights were downloaded locally. A post-run `check --live` reported
+  28.58 GPU hours remaining (28.69 before submission). `qwen3:1.7b` remains
+  the production default; `gpt-oss:20b` remains research-only. There is no
+  GPT-OSS 20-case score or matched comparison against the local Qwen
+  baseline (9/20 cases, 99/136 assertions, 15/17 valid calls). The GPT-OSS
+  compatibility evidence is limited to the passing standalone tests/checks
+  and the 2/4 smoke result above. All four protected v0.1.1 candidate hashes
+  remained unchanged, and the correctness claim is limited to this recorded
+  run.
+
 ## Phase 22B · corrected Kaggle provisioning and live evaluation integration · 2026-12-28
 
 - Confirmed the earlier private experiment's provisioning root cause: uv

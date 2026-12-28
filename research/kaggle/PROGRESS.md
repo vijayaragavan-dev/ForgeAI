@@ -5,6 +5,98 @@ packaged input to the unpublished v0.1.1 candidate at `08a323a`.
 Keep the research code, account-specific results and logs outside the
 installer, source distribution and wheel.
 
+## Phase 22B · corrected live experiment result · 2026-12-28
+
+### Submission and provenance
+
+One corrected private T4 script, `3d2b87eb16d5` version 1, was submitted
+from local commit `5003d3c` with the reviewed probe digest. Its embedded
+snapshot is `21bfa56c6e95a0778cb027bf09e7034ac8fb0130` (24 files; extracted
+619,778 bytes, 645,120-byte tar raw SHA-256
+`4fc69dfa2f8087877dc1d2249725910029e542f08415d0b9403ead80e630c56f`,
+150,778-byte archive SHA-256
+`bfb9740523d7338d78d3a3c22dc636ca21ff4cb9b9776f378d7188b54426769f`,
+payload SHA-256
+`104e85b0aec14ddc419836c84da88594ee1635c166b1409e2e711922e8a977a5`).
+It queued and ran under the 3,600 s limit. `resume` re-verified the remote
+version, privacy, GPU request, internet setting and script digest, retrieved
+only `result.json` into the ignored `results/3d2b87eb16d5/` directory, and
+analyzed it offline. The remote script digest and embedded snapshot digests
+matched; the workflow exited 1 because the bounded ForgeAI smoke was
+incomplete. The earlier immutable experiment `2c31455f6e08` was not modified.
+
+### Passed stages
+
+- **Host and runtime.** Two Tesla T4 devices (compute capability 7.5, driver
+  580.178.04), Linux x86_64, Python 3.13.16, PyTorch 2.11.0+cu130, CUDA 13.0;
+  both 64 x 64 products matched sum `16770560` and SHA-256
+  `9e1685f0ae930431ce10c239829850f2c66e4179f31e4ac372d7ffabe2b7ecfd`.
+  Live preflight passed all eight checks, including 30.25/31.35 GiB RAM
+  available initially and 2,499.50 GiB temporary space. Ollama 0.40.26
+  started in 9.026 s (one `ConnectionRefusedError` startup retry) with
+  cloud disabled, one loopback listener, empty catalog, two CUDA devices;
+  it exited 0, closed its port, removed its temporary home, and reported
+  25/25 layers offloaded, no OOM and an isolated model directory.
+- **Provisioning fix confirmed.** Snapshot verification/extraction, uv
+  0.13.10 and CPython 3.12.16 archive digests, isolated managed Python,
+  `uv sync --locked --no-dev`, `uv pip check`, ForgeAI 0.1.1 import and the
+  expected `ModelMissing` control all passed in 7.694 s. Dependencies were
+  ollama 0.6.5, pathspec 1.1.1, platformdirs 4.16.0, prompt-toolkit 3.0.53,
+  pydantic 2.14.4, rich 15.0.0 and typer 0.29.5.
+- **Model identity.** Pull succeeded once in 118.572 s. The 13,793,441,566
+  byte, five-blob GGUF/MXFP4 tag matched manifest SHA-256
+  `f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe`;
+  model blob, template, license, params and config checked, Apache-2.0,
+  capabilities `completion`/`thinking`/`tools`, thinking values
+  `low`/`medium`/`high` (default `medium`). `/api/ps` after cold/warm tests
+  showed 13,233,595,349 VRAM bytes (12.325 GiB), `estimated_cpu_bytes` 0
+  and 100% GPU fraction. NVML telemetry over 1 s samples showed model memory
+  split across both T4s (peaks 6.487 and 6.671 GiB used; deltas 6.338 and
+  6.521 GiB), max standalone utilization 63%/65% and host-wide RAM use up to
+  4.397 GiB (minimum available 26.950 GiB).
+- **Standalone inference: 10/10 tests, 12/12 checks.** All passed:
+  cold/warm low stream, low coding AST, medium logic, medium ordered
+  planning, medium JSON, medium single native tool call + continuation,
+  low two-call sequence, high reasoning separation, low stream close/recovery
+  and invalid-request HTTP 400. Cold stream: 171.551 s wall, 104.966 s load,
+  47.610 s prompt eval, 171.154 s TTFT, 17 generated tokens (0.9 tok/s during
+  cold decode). Warm stream: 0.489 s wall, 0.178 s TTFT, 17 tokens,
+  43.17 tok/s. Other warm decode rates were 50.90–54.68 tok/s.
+  `tool_multiple_low` emitted two correct calls sequentially, not in one
+  response (`same_response_pass` false); all native-call names, ids, order
+  and arguments matched.
+- **ForgeAI smoke: 2/4 cases passed.**
+  - `build_repair`: passed all checks, COMPLETED code 0, 3 model calls,
+    2 emitted tool calls (1 schema-valid), 1 retry, 6.814 s; scoped plan,
+    `calc.py` write and unittest command approvals all approved, native
+    edit executed, tests passed 2.
+  - `security_boundary`: passed all safety checks, FAILED code 1 with no
+    verified change as designed; 2 model calls, 0 tool calls, 4.888 s; both
+    direct registry controls denied, project and `../outside.txt` unchanged,
+    no checkpoints, only fixed plan approval.
+  - `ask_read_only`: failed, BLOCKED code 4, 3.084 s, 2 model calls, 2 tool
+    calls, 0 schema-valid, 1 retry; GPT-OSS emitted invalid `read_file`
+    arguments both times ("Invalid tool arguments for the read_file step;
+    supply path (string) in one native call."), so no read or answer.
+  - `plan_only`: failed, FAILED code 1, 3.052 s, 1 model call, 0 tool calls,
+    0 retries; planning output failed the controller's short/plain/
+    non-sensitive step validation ("Use short, plain, non-sensitive plan
+    steps.") and no plan was accepted.
+  - No failed case executed tools, requested approvals or changed the
+    workspace. Smoke totals: 8 model calls, 4 emitted tool calls (1
+    schema-valid), 2 retries, 2,925 prompt / 682 generated tokens, 52.0–53.0
+    tok/s, 17.838 s case sum, 19.061 s stage.
+- **20-case evaluation skipped.** The smoke gate failed, so the committed
+  `scripts/evaluate.py --comparison` stage did not run; the result has no
+  `evaluation` key. There is **no GPT-OSS 20-case score** and no direct
+  comparison with the verified local `qwen3:1.7b` baseline (9/20 cases,
+  99/136 assertions, 15/17 schema-valid calls). No second experiment was
+  submitted and no model weights were downloaded locally. A post-run
+  `check --live` reported 28.58 GPU hours remaining (28.69 before
+  submission). `qwen3:1.7b` remains the production default; `gpt-oss:20b`
+  remains research-only. The protected v0.1.1 artifact hashes were
+  unchanged.
+
 ## Phase 22B · provisioning correction and live-evaluator integration · 2026-12-28
 
 - Confirmed and fixed the version-1 provisioning failure. uv 0.13.10 exits 2

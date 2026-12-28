@@ -189,6 +189,14 @@ files. The Linux job checks archive and member hashes before extraction.
    observed prompt/generated tokens, exact summary recomputation and
    consistent counts and exit code; genuine model case failures are accepted.
 
+Recorded result: the corrected private run `3d2b87eb16d5` completed with
+provisioning, model verification and all 10 standalone tests / 12 checks
+passing, but only 2/4 ForgeAI smoke cases passing (Build repair and security
+boundary).
+The smoke gate skipped the 20-case evaluator, so no GPT-OSS comparison score
+exists. See
+[progress](PROGRESS.md#phase-22b--corrected-live-experiment-result--2026-12-28).
+
 ## Maintaining the experiment
 
 Keep the job small, synthetic and independently reviewable. For a future

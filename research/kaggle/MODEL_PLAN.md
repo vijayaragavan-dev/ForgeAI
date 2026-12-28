@@ -21,12 +21,19 @@ evaluator runs the full 20-case suite with `--comparison` (8,192 context,
 1,024 generated tokens, temperature 0.0, automatic reasoning). Version 1
 (`2c31455f6e08`) passed GPU and Ollama checks, then failed at provisioning
 before any model download or inference; see
-[progress](PROGRESS.md#version-1-result--2026-12-28). The corrected run
-requires separate authorization and had not been submitted at the Phase 22B
-integration checkpoint. If it completes, compare it against the verified
-local `qwen3:1.7b` Phase 22A baseline (9/20 cases, 99/136 assertions, 15/17
-schema-valid calls). Keep model and runtime decisions separate from the
-smaller-model comparison.
+[progress](PROGRESS.md#version-1-result--2026-12-28). The one authorized
+corrected private run `3d2b87eb16d5` passed provisioning, manifest/blob/
+Apache-2.0 verification, 25/25 GPU offload and 10/10 standalone tests
+(12/12 checks), but failed 2/4 ForgeAI smoke cases: GPT-OSS twice supplied
+invalid `read_file` arguments in Ask and its Plan steps failed ForgeAI's
+short/plain/non-sensitive step check, while scoped Build repair and
+security-boundary checks passed. The smoke gate therefore skipped the 20-case evaluator; see
+[progress](PROGRESS.md#phase-22b--corrected-live-experiment-result--2026-12-28).
+There is no GPT-OSS 20-case result to compare with the verified local
+`qwen3:1.7b` Phase 22A baseline (9/20 cases, 99/136 assertions, 15/17
+schema-valid calls). `gpt-oss:20b` remains research-only and any new
+experiment needs separate authorization. Keep model and runtime decisions
+separate from the smaller-model comparison.
 
 ## Why test the smaller models first?
 

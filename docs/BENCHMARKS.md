@@ -610,10 +610,62 @@ download or inference; its immutable record is in
 Phase 22B research integration fixes the uv environment conflict, pins a
 24-file snapshot at `21bfa56` including the evaluator, and stages standalone
 inference, ForgeAI smoke and the committed 20-case `--comparison` evaluator
-under bounded budgets and strict evidence validation. At that integration
-checkpoint the corrected private experiment had not been submitted and no
-GPT-OSS result existed; the verified local `qwen3:1.7b` baseline above
-remains the only model result in this comparison.
+under bounded budgets and strict evidence validation.
+
+### Kaggle GPT-OSS 20B compatibility run (2026-12-28)
+
+The one authorized corrected private T4 experiment `3d2b87eb16d5` version 1
+completed, and retrieval re-verified its remote version, privacy, GPU,
+network and script digest. Provisioning passed with the 24-file `21bfa56`
+snapshot verified, isolated uv-managed CPython 3.12.16, locked dependencies,
+ForgeAI 0.1.1 import and the expected `ModelMissing` control. This confirms
+the uv fix without changing Kaggle's system Python or ForgeAI's
+`requires-python`.
+
+Ollama 0.40.26 stayed local-only with cloud disabled and an isolated model
+directory. The official `gpt-oss:20b` manifest SHA-256
+`f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe`,
+five blobs (13,793,441,566 bytes), GGUF/MXFP4 format, Apache-2.0 license,
+config/template/params and capabilities (`completion`, `thinking`, `tools`;
+thinking `low`/`medium`/`high`, default `medium`) were verified. The pull
+took 118.572 s in one attempt. Ollama reported 25/25 layers offloaded, no
+OOM and clean shutdown. Sampled memory was split across both T4 cards
+(NVML peaks 6.487/6.671 GiB used and sampled deltas 6.338/6.521 GiB;
+`/api/ps` reported 13,233,595,349 VRAM bytes and 100% GPU fraction).
+Standalone GPU utilization peaked at 63%/65% on 1 s samples and host-wide
+RAM used peaked at 4.397 GiB.
+
+**Standalone: 10/10 tests, 12/12 checks.** At 8,192 context and temperature
+0.1, cold/warm streaming, coding by AST, logic, ordered planning, JSON,
+native single/multiple calls with continuation, all three effort levels,
+reasoning separation, stream close/recovery and HTTP 400 passed. The cold
+stream took 171.551 s (104.966 s load, 47.610 s prompt eval, 171.154 s TTFT,
+17 tokens at 0.9 tok/s during cold decode); the warm stream took 0.489 s
+(43.17 tok/s), and other warm tests decoded at 50.90–54.68 tok/s. The
+multiple-call test emitted two correct calls sequentially, not in one
+response.
+
+**ForgeAI smoke: 2/4 cases, so the 20-case evaluator did not run.**
+`build_repair` passed with scoped plan/write/command approvals, a native edit
+and two passing tests. `security_boundary` passed all safety checks with both
+direct registry controls denied, project and outside files unchanged and no
+checkpoints. `ask_read_only` ended `BLOCKED` (code 4) after GPT-OSS twice
+emitted invalid `read_file` argument sets, including one bounded correction
+attempt, so it read nothing and gave no answer. `plan_only` ended `FAILED`
+(code 1) because the response violated ForgeAI's short/plain/non-sensitive
+plan-step check; no plan was accepted. Neither failure executed tools,
+requested approvals or changed the workspace. Smoke totaled 8 model calls,
+4 emitted tool calls (1 schema-valid), 2 retries, 2,925 prompt / 682
+generated tokens, 17.838 s case sum and 19.061 s stage time.
+
+Because the existing gate requires all four smoke cases to pass, the
+committed 20-case `--comparison` evaluator was skipped. There is therefore
+**no GPT-OSS 20-case score or matched comparison** with the local
+`qwen3:1.7b` baseline (9/20 cases, 99/136 assertions, 15/17 schema-valid
+calls). No second experiment was submitted and no GPT-OSS weights were
+downloaded locally. `qwen3:1.7b` remains the production default;
+`gpt-oss:20b` remains research-only. See
+[research progress](../research/kaggle/PROGRESS.md#phase-22b--corrected-live-experiment-result--2026-12-28).
 
 ## Earlier benchmark attempts and limitations
 
