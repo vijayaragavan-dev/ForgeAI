@@ -84,6 +84,56 @@ execution outcome or exhausted budget. No implicit Git changes or publication.
   establish arbitrary semantic requirements. See `test_intelligence.py`
   and `test_reasoning.py` for controlled failures and privacy checks.
 
+## Phase 23 · planning, proposal checks and evidence
+
+`task.understand` builds a bounded brief from the request: objective, scope,
+named files, direct edit requirements, test protections, risks, acceptance
+checks and explicit answer constraints. This costs no model request. A brief
+is advisory; the original task remains in the context window. The controller
+keeps the `steps` plan schema and checks explicit prerequisites, count and
+observable numeric results, duplicate actions, obvious conflicts with test
+preservation, and provider order where a direct import between named files
+was observed. Check edited steps again before authorization. Contradictory
+prerequisites stop planning. Generic steps can still omit details.
+
+Reasoning adaptation is controller-side. Use the available tools, reported
+capabilities, resolved effort and output budget to choose compact or detailed
+instructions. Diagnostic and multi-file requests call for failure evidence,
+dependency order and risks. The model adapter still owns thinking controls,
+including explicit user choices. No extra speculative thinking call, hidden
+reasoning replay, model-name routing or automatic escalation of effort.
+For tool-free Ask answers with recognized output constraints, buffer text,
+check e.g. case, separators, numeric order or word limits and retry with a
+controller-authored issue. Never send rejected text back as instructions.
+Format checks do not establish the truth of an answer.
+
+For two to four existing files each explicitly targeted, order known
+providers first. Offer one read at a time, then one bound edit per target,
+then verification. Failed checks allow rereading only the affected files
+before another edit. Require separate approval of each exact diff and command.
+Validate ordered new-file batches before their first diff; this does **not**
+make multiple writes atomic. A later refusal, cancellation or failure can
+leave earlier checkpointed changes. Report those and inspect before resuming.
+
+Draft checks use the workspace guard, observed hashes and unique fragments.
+Parse JSON and TOML and compile Python without executing it. For focused code
+changes, identical Python structure can flag a formatting-only draft; it
+never proves correctness or permits approval. Explicit comment or formatting
+work remains possible. Check direct `from` imports against simple static
+bindings in observed or approved modules; skip dynamic or unknown exports.
+Pending callers may follow renamed providers. Recheck the approved group
+before tests and completion. Static checks cannot validate dynamic imports,
+every interface or test coverage.
+
+The same per-action retry allowance covers incomplete, empty, malformed,
+format and draft corrections. A project-wide listing can correct a named
+regular file mistakenly used as its directory **before dispatch**; the
+correction must use the explicitly requested project root. The final empty
+focused edit retry can offer `write_file` for a fully read file of at most
+600 bytes and 30 lines. Require the exact observed `expected` hash and
+preserve top-level Python definitions. No conversion of prose to calls,
+substitution of arguments or retry of a denial. See `tests/test_phase23.py`.
+
 ## Startup, workspace and installer contract
 
 - `startup.py` coordinates `FIRST_RUN`, `SETUP_REQUIRED`,

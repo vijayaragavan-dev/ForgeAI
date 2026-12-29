@@ -128,14 +128,17 @@ def _parameters(cls):
     return data
 
 
-def schemas(names, *, focused=False):
+def schemas(names, *, focused=False, replacement=False):
     # Project the minimum useful contract; never modify received arguments.
     # parse() and dispatch still enforce the complete schema and policy.
     tools = []
     for name in names:
         params = _parameters((READ | BUILD)[name])
         description = TOOL_DESCRIPTIONS[name]
-        if focused and name in {"edit_file", "write_file", "search_code"}:
+        if replacement and name == "write_file":
+            params["required"] = ["path", "content", "expected"]
+            description = "Replace the complete small file using its exact observed SHA-256 as expected."
+        elif focused and name in {"edit_file", "write_file", "search_code"}:
             params["properties"] = {
                 field: params["properties"][field] for field in params["required"]
             }
@@ -380,6 +383,8 @@ class Registry:
                 raise Blocked("File changed since approval; review before continuing.")
             if syntax:
                 changes.check_syntax(path, data)
+        if len(self.applied) > 1:
+            changes.check_interfaces(self.repo, self.applied, set(self.applied))
 
     def _perform(self, a, r):
         repo = self.repo

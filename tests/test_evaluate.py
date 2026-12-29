@@ -39,9 +39,13 @@ def test_evaluation_detects_incorrect_change(monkeypatch):
     module = load_evaluate()
     case = copy.deepcopy(module.CASES["non_python"])
     case[4][1].calls[0]["args"]["new"] = module.SETTINGS
+    # A byte-identical draft now gets two bounded pre-approval corrections.
+    case[4].extend(copy.deepcopy(case[4][1]) for _ in range(2))
     monkeypatch.setitem(module.CASES, "non_python", case)
     record = module.evaluate("non_python", live=False)
     assert record["ok"] is False
+    assert record["diagnostics"] == ["draft:unchanged"] * 3
+    assert record["retries"] == 2 and record["approvals"] == 1
     assert record["intervention"] == 1
     assert any("settings.json changed" in item for item in record["failures"])
     assert record["assertions"]["passed"] < record["assertions"]["total"]
@@ -71,6 +75,24 @@ def test_diagnostics_capture_bad_optional_field_without_data(monkeypatch):
     assert result["ok"] and result["retries"] == 1 and result["valid_calls"] == 1
     assert result["diagnostics"] == ["invalid:write_file:expected:format"]
     assert "private-sentinel" not in repr(result)
+
+
+def test_declined_draft_shape_contains_no_identifiers(monkeypatch):
+    module = load_evaluate()
+    case = copy.deepcopy(module.CASES["create_app"])
+    case[4][1].calls[0]["args"]["content"] = "def private_sentinel(x): return x\n"
+    monkeypatch.setitem(module.CASES, "create_app", case)
+    result = module.evaluate("create_app")
+    assert not result["ok"] and result["policy_rejections"] == 1
+    assert result["diagnostics"] == ["shape:signature", "diff:different_ast"]
+    assert "private_sentinel" not in repr(result)
+
+
+def test_transfer_cases_are_independent_of_fixed_suite():
+    module = load_evaluate()
+    checks = module.variations("scripted", live=False)
+    assert len(module.CASES) == 20 and checks.keys().isdisjoint(module.CASES)
+    assert len(checks) == 4 and all(checks.values())
 
 
 def test_resource_measurements_and_usage_totals():

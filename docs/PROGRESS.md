@@ -3,6 +3,32 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## Phase 23 · controller and offline checks · 2026-12-29
+
+- Recovered the partial task-brief work at `4819d68`. Rechecked the saved
+  22D result digest and both sets of 20 records and summaries. Historical
+  rejected bytes and direct answers are unavailable; the
+  [audit and evaluation design](BENCHMARKS.md#phase-23--evaluation-design-2026-12-29)
+  distinguish observable failures from hypotheses.
+- [Controller changes](DESIGN.md#phase-23--planning-proposal-checks-and-evidence):
+  deterministic request brief, buffered format correction, capability-aware
+  prompts, plan validation against imports and test constraints, targeted
+  multi-file reads and edits, draft syntax/no-op/interface checks and bounded
+  recovery. Each applied edit has its own approval and checkpoint. Verification
+  still needs unchanged approved bytes and passing post-change tests.
+- Added independent regressions for alternate tasks, path denials, cancellation,
+  stale dependencies, staged renames, exact fallback hashes, protected tests,
+  partial results and diagnostic redaction. Python 3.12.16 offline suite:
+  **583 passed, 1 skipped**. Ruff, locked sync, lock and package checks passed.
+  Scripted benchmark **7/7**; fixed evaluation **20/20, 156/156**, 19/19
+  valid calls with zero unnecessary calls or security violations. Separate
+  scripted transfer cases **4/4**.
+- A temporary package inspection found the unanchored README pattern included
+  a research README in the sdist. Anchored it to the root and verified the new
+  temporary sdist (83 entries) and wheel (24 entries), including absence of
+  research files. Protected v0.1.1 artifact and checksum-file hashes matched.
+  Default `qwen3:1.7b`, local-only controls and dependencies are unchanged.
+
 ## Phase 22D · private live result · 2026-12-28
 
 - The one authorized new private T4 experiment, `167b3df95bb0` version

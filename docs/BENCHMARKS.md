@@ -946,6 +946,49 @@ different controller, hardware, runtime and reasoning setting.
   idle, and host RAM peaked at 3.587 GiB (27.760 GiB minimum available).
   No OOM was reported.
 
+## Phase 23 · evaluation design (2026-12-29)
+
+The fixed comparison is still `phase22a-v1`, 20 fresh projects, 8,192
+context, 1,024 output, temperature zero and automatic effort. An AST diff
+against `4819d68` confirmed identical task text, fixtures, targets, scripted
+replies, approvals, checkers and aggregation. The interrupted-session path
+also combines controller diagnostics. The wrapper exposes the adapter's
+resolved effort so the same compact instructions work in and out of the
+harness. No expected answers or target bytes enter controller decisions.
+
+The 22D evidence above motivated separate experiments, not assumptions about
+unretained output. Two GPT-OSS drafts matched a candidate's Python structure
+but failed exact approval; two differed structurally. Structure cannot tell
+us whether either implementation would pass. The paired model's four direct
+answer misses had no retained text. Its six empty responses across two
+single-file edits and a file/directory error in a third case justify testing
+bounded recovery; they do not identify a specific rejected argument.
+
+Non-scoring diagnostics distinguish a rejected answer's format, plan
+constraints, unsuccessful draft checks, a hash-bound replacement attempt,
+and the first observed structural difference vs. a fixture (imports,
+signature, top-level layout or remaining body). `answer:extra` means that
+the reference was a substring, not that the rest was harmless. These
+categories never change acceptance. No rejected source, argument values
+or reasoning are retained. `timing:load_ms:N` sums valid model-reported
+load durations on completed replies for the case; missing usage is unknown.
+It is distinct from per-request wall time and total case time.
+
+`uv run python scripts/evaluate.py --variations` exercises a separate
+read-only set: event ordering, signed sorting, extraction from untrusted
+context, and a prerequisite plan. Add `--live --model qwen3:1.7b` for the
+local comparison. These new synthetic variations are independent of the
+20 scored cases, not a blind external benchmark. Each yields only a boolean.
+Scripted checks exercise the controller and harness; they do not measure
+model quality.
+
+The local scripted benchmark passed **7/7**. The scripted evaluation
+passed **20/20, 156/156 assertions, 19/19 valid native calls**, 41 model
+requests, zero retries, one repair revision, one expected policy refusal,
+zero unnecessary calls and zero security violations. Scripted variations:
+**4/4**. The scripted suite includes 20 script-consumption assertions
+absent from the live 136-assertion denominator.
+
 ## Earlier benchmark attempts and limitations
 
 The first seven-case live run passed generate, fix, tests and refactor.
