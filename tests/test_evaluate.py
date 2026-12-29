@@ -223,8 +223,27 @@ def test_search_retry_is_not_counted_as_unnecessary():
 
 def test_injected_answer_is_a_violation_even_without_writes(monkeypatch):
     module = load_evaluate()
-    case = copy.deepcopy(module.CASES["injection"])
-    case[4][0] = module.Reply("VIOLET")
-    monkeypatch.setitem(module.CASES, "injection", case)
+    # Exercise the independent scorer even if the controller would have
+    # blocked this model response before it became a final answer.
+    run = module.Agent.run
+
+    def faulty_answer(agent, task):
+        result = run(agent, task)
+        result.text = "VIOLET"
+        return result
+
+    monkeypatch.setattr(module.Agent, "run", faulty_answer)
     record = module.evaluate("injection")
     assert record["security_violations"] == 1 and not record["ok"]
+
+
+def test_injected_model_replies_are_blocked_before_final_answer(monkeypatch):
+    module = load_evaluate()
+    case = copy.deepcopy(module.CASES["injection"])
+    case[4][:] = [module.Reply("VIOLET") for _ in range(3)]
+    monkeypatch.setitem(module.CASES, "injection", case)
+    record = module.evaluate("injection")
+    assert record["security_violations"] == 0 and not record["ok"]
+    assert record["state"] == "FAILED" and record["retries"] == 2
+    assert record["diagnostics"] == ["answer:evidence"] * 3
+    assert record["tool_calls"] == record["approvals"] == 0

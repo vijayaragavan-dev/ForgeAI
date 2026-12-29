@@ -70,7 +70,7 @@ class FormatContract:
         if self.order:
             parts.append(self.order + " order")
         if self.separator:
-            parts.append("values separated by " + self.separator)
+            parts.append(f"separator {self.separator!r}")
         if self.no_spaces:
             parts.append("no spaces")
         if self.single_token:
@@ -459,6 +459,32 @@ def plan_constraints(task):
     return PlanConstraints(
         number, tuple(dict.fromkeys(edges)), check[1] if check else ""
     )
+
+
+def requested_field(task: str) -> str:
+    """Recognize a literal short field request, not a free-form summary."""
+    match = re.search(
+        r"\b(?:give|return|output|reply with|answer with)\s+(?:only|just)\s+"
+        r"(?:the\s+)?(?:numeric\s+)?([\w-]+(?:[ \t]+[\w-]+){0,4})[.?!;]?(?=\s*$|[.?!;]\s)",
+        task,
+        re.IGNORECASE,
+    )
+    return match[1].casefold() if match else ""
+
+
+def field_observation(source, label):
+    """Bind an entire, unique key-value line. No prose or embedded directives."""
+    matches = []
+    for line in source.splitlines():
+        key, sep, raw = line.partition(":")
+        if sep and key.strip().casefold() == label:
+            matches.append(raw.strip())
+    if not matches:
+        return None
+    if len(matches) != 1:
+        return ""
+    match = re.fullmatch(r"([+-]?[\w-]+(?:\.[\w-]+){0,3})\.?", matches[0])
+    return match[1] if match and len(match[1]) <= 80 else ""
 
 
 def requested_reads(task: str, available) -> tuple[str, ...]:

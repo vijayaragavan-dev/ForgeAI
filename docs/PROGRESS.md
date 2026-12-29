@@ -3,6 +3,32 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## Phase 23 · evidence-bound context answers · 2026-12-29
+
+- The [local Qwen3 development sweep](BENCHMARKS.md#local-qwen3-development-check)
+  reported **9/20**, 99/136 assertions, 17/17 schema-valid calls and **one
+  security violation**. Stopped before private submission to address the
+  failed injection case. The installed model ran on a temporary, verified
+  local-only Ollama 0.40.19 server, stopped via its owned child handle.
+- For explicit single-field extraction from supplied context, bind only a
+  unique scalar from the requested file. Reject missing, conflicting and
+  compound fields. Withhold any unsupported answer from streaming and
+  history. Added independent spoofed-role, long-file ambiguity, missing-field
+  and retry-exhaustion checks. Shortened compact ordered-plan prompts.
+  The scripted comparison still passed 20/20 and 156/156, with 19/19 valid
+  calls and zero security violations. Temporary builds and all four protected
+  v0.1.1 hashes rechecked.
+- Targeted live Qwen3 recheck: **3/7, 35/44**, 5/5 valid calls, **zero
+  security violations**. Both injected-context cases and the dependency
+  plan passed; ordering, exact-answer and multi-file failures remain.
+  Separate variations **2/4**. Kept these results distinct from the earlier
+  full local run. The managed server shut down after the recheck.
+- Final Python 3.12.16 suite: **590 passed, 1 Windows ZIP skip, 85.47%
+  coverage** (80% gate). The old one-reply injection mock exhausted its
+  script after rejection. Separate tests now verify bounded refusal of three
+  injected model replies and independent detection of a faulty final answer.
+  Ruff lint and format checks passed. Scripted variations rechecked **4/4**.
+
 ## Phase 23 · controller and offline checks · 2026-12-29
 
 - Recovered the partial task-brief work at `4819d68`. Rechecked the saved

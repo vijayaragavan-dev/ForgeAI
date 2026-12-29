@@ -107,6 +107,15 @@ check e.g. case, separators, numeric order or word limits and retry with a
 controller-authored issue. Never send rejected text back as instructions.
 Format checks do not establish the truth of an answer.
 
+An explicit request for just one named field in a single supplied-context
+file has a stronger check. Read it once through the workspace guard and
+match a whole `key: scalar` line. Reject missing, duplicate or complex
+values. Put only that line in the untrusted data block; omit other lines,
+project guidance and earlier turns. Require the answer to match the observed
+value (including any requested case conversion) before emitting it. This
+verifies correspondence to a field, not the trustworthiness of the source.
+General summaries and free-form questions have no such guarantee.
+
 For two to four existing files each explicitly targeted, order known
 providers first. Offer one read at a time, then one bound edit per target,
 then verification. Failed checks allow rereading only the affected files
