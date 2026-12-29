@@ -3,6 +3,16 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## Phase 23 · private comparison preparation · 2026-12-29
+
+- Pinned the 24-file `aa832fb` Git snapshot, including the context fix,
+  for the [private research protocol](../research/kaggle/PROGRESS.md).
+  Independent archive reconstruction and member validation passed. The
+  staged live script was 408,827 bytes with private metadata, T4, no
+  attached sources and a 3,600 s remote limit. Offline research **62
+  passed** including committed-evaluator, privacy and transfer checks.
+  Both Ruff checks passed across all 67 Python files.
+
 ## Phase 23 · evidence-bound context answers · 2026-12-29
 
 - The [local Qwen3 development sweep](BENCHMARKS.md#local-qwen3-development-check)

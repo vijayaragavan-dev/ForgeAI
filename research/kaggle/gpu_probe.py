@@ -1101,13 +1101,13 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "pyproject.toml",
-        2104,
-        "0fdf8958879d569d79d6f5b0adc4285b1d49f1f5e9ff1daf95ffe818298a7fb1",
+        2105,
+        "b822c44fc197e028bedbf4b0968635f3c3541ff1cfa67421a1e430260d5967aa",
     ),
     (
         "scripts/evaluate.py",
-        64983,
-        "2efb23bdbf9880a7d53dffded42946a9342d807ddf91a2cead95ebe99810d343",
+        70204,
+        "bcf53319a46a7d7f772a20e1e364baa191d2237ca5cca1331baf5be02b945522",
     ),
     (
         "src/forgeai/__init__.py",
@@ -1116,13 +1116,13 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "src/forgeai/agent.py",
-        58328,
-        "3927a578d74b3d2943f00c72d32523320dd74a1875f3f5f89ef4392d6b34d7be",
+        75801,
+        "bb94fa2b69feddbcbed6082371091532eacfc0a5a09e44c428885b1c86370b99",
     ),
     (
         "src/forgeai/changes.py",
-        5106,
-        "c27ee87f1f4800794ce452a412e36198255d87d7948b53fb52a932bacd57e904",
+        10950,
+        "552a9c96ccfdbb8469105f875b0196a0b3bf59220ebe0af0da4d5270f00ae2ac",
     ),
     (
         "src/forgeai/cli.py",
@@ -1176,8 +1176,8 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "src/forgeai/task.py",
-        9887,
-        "e1bd57e2d940fe9b493cc42f6e0d52f1e18d135d37934ce1b542c602342c5dfd",
+        22110,
+        "135336e19009888cfe9f8c58a2ce81c4557db5446aef764f01acc9b50d508938",
     ),
     (
         "src/forgeai/terminal.py",
@@ -1186,8 +1186,8 @@ SNAPSHOT_MANIFEST = (
     ),
     (
         "src/forgeai/tools.py",
-        17779,
-        "8277bf68aef7598ee6cfc4c7510a15dd181e09db66877416696c636df73af820",
+        18135,
+        "a866b77ff882b7acb955acc8465e018c01bfd13026b68533cb898653dfe13fea",
     ),
     (
         "src/forgeai/ui.py",
@@ -1205,15 +1205,15 @@ SNAPSHOT_MANIFEST = (
         "d957deaeebe21ad9bf722747e9a9c076e251aaba73a9d55d3d6660c9e544c1b4",
     ),
 )
-SNAPSHOT_COMMIT = "c18c7e59adc63c521f76c701ce7f023cad3ba57d"
-SNAPSHOT_ARCHIVE_BYTES = 158157
+SNAPSHOT_COMMIT = "aa832fb074af96c6d29984f5fba2105d1da729d9"
+SNAPSHOT_ARCHIVE_BYTES = 167620
 SNAPSHOT_ARCHIVE_SHA256 = (
-    "b02aa9f6bcd19471ea697368d238276c0f5d13f8f70ceb4f780b67846144744b"
+    "ffac8634a79e34f6f045afcc84f91aa927715cb73306f715ebd04a6b671e4cf5"
 )
-SNAPSHOT_UNCOMPRESSED_BYTES = 675840
-SNAPSHOT_RAW_SHA256 = "d6ddc9f1658ff36f9aaea22911ae13c23d686b051d4523fbe3ce71015b785e74"
+SNAPSHOT_UNCOMPRESSED_BYTES = 716800
+SNAPSHOT_RAW_SHA256 = "880f77f3e252fb93f3422a971adebb388e44c30a510af90b947b76d83249263a"
 SNAPSHOT_PAYLOAD_SHA256 = (
-    "b2e7a125092eedfc43fa8d51a445f2f40d7583c5838fc4d545fb92652d2aa835"
+    "88e7e92a849ac34b710da7bf12a4af1bd7f84d1072faa2dd78a452c4fd73167f"
 )
 SNAPSHOT_B64 = ""
 
@@ -3438,7 +3438,10 @@ def _normalize_evaluation_record(raw, expected_name, expected_model=MODEL_NAME):
             isinstance(item, str)
             and re.fullmatch(
                 r"(?:invalid:[a-z_]{1,32}:[a-z_]{1,24}:(?:missing|extra|format|null|bound|type|size|invalid)"
-                r"|response:(?:incomplete|empty)|plan:(?:empty|longer|credential|non-printable|protocol|structure)"
+                r"|response:(?:incomplete|empty)|plan:(?:empty|longer|credential|non-printable|protocol|structure|constraint)"
+                r"|draft:(?:syntax|interface|unchanged|match|directory)|recovery:replacement"
+                r"|answer:(?:format|case|extra|different|evidence)|timing:load_ms:[0-9]{1,7}"
+                r"|shape:(?:imports|signature|layout|body)"
                 r"|search:(?:literal_mismatch|filter|empty|hits|controller_formatted)"
                 r"|diff:(?:outer_whitespace|same_ast|different_ast|text|unclassified))",
                 item,
@@ -4131,6 +4134,42 @@ def verify_pair(home, deadline):
     }
 
 
+def run_variations(live_root, details, deadline, *, paired=False):
+    """Optional, separate, no-tool checks. Emit four booleans or a fixed status."""
+    if deadline - time.monotonic() < 90:
+        return "skipped"
+    try:
+        root = Path(live_root) / ("transfer-pair" if paired else "transfer")
+        root.mkdir(mode=0o700)
+        env = dict(details["env"])
+        env.update(HOME=str(root), TMPDIR=str(root), TMP=str(root), TEMP=str(root))
+        script = Path(details["snapshot_root"]) / "scripts" / "evaluate.py"
+        output = run_command(
+            [
+                details["venv_python"],
+                "-B",
+                str(script),
+                "--live",
+                "--variations",
+                "--model",
+                PAIR_NAME if paired else MODEL_NAME,
+            ],
+            env,
+            root,
+            90,
+            deadline,
+            "Transfer checks",
+        )
+        cases = last_json_line(output)
+        if set(cases) == {"sequence", "signed", "context", "prerequisite"} and all(
+            type(value) is bool for value in cases.values()
+        ):
+            return cases
+    except (OSError, ValueError, KeyError, ProbeFailure):
+        pass
+    return "unavailable"
+
+
 def run_pair(home, live_root, provisioned, deadline, paired):
     """Use only the remaining time in this job, after complete primary evidence."""
     remaining = int(deadline - time.monotonic())
@@ -4185,6 +4224,7 @@ def run_pair(home, live_root, provisioned, deadline, paired):
     if not evaluation.get("complete"):
         raise ProbeFailure("Paired evaluation incomplete")
     paired["stage"] = "finished"
+    paired["variations"] = run_variations(live_root, provisioned, deadline, paired=True)
 
 
 def run_live_mode(report, deadline):
@@ -4346,6 +4386,14 @@ def run_live_mode(report, deadline):
         active_section = None
         # The full one-hour quota is reserved at submission. Never launch a
         # second job or discard verified primary evidence on comparison failure.
+        report["variations"] = run_variations(
+            live_root,
+            provisioned,
+            min(
+                evaluation_deadline,
+                deadline - SHUTDOWN_RESERVE_SECONDS - MIN_EVALUATION_SECONDS - 180,
+            ),
+        )
         paired = report["paired"] = {}
         try:
             run_pair(

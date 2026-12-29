@@ -7,5 +7,5 @@
   "monitor_seconds": 720,
   "live_monitor_seconds": 5400,
   "smoke_sha256": "b797801e53204af34a6145de8509e1f0521661beb0f9a715322577ebeedc74e0",
-  "probe_sha256": "e89d84072bac9de69a32be4f9ad0eeac6722772f5d7d9272e0acbd82f59f294b"
+  "probe_sha256": "4f1e5f53aedc4d485327abf87e0a9ca857aef5310814f68201c2a4e224907341"
 }

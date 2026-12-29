@@ -73,7 +73,7 @@ def test_committed_snapshot_and_corruption(snapshot, tmp_path):
         for name in files
     )
     assert p.SNAPSHOT_COMMIT == w.SNAPSHOT_COMMIT
-    assert p.extract_snapshot_files(tmp_path, files) == 647978
+    assert p.extract_snapshot_files(tmp_path, files) == 689096
     with pytest.raises(p.ProbeFailure, match="conflict"):
         p.extract_snapshot_files(tmp_path, files)
     with pytest.raises(p.ProbeFailure, match="payload digest"):
@@ -386,6 +386,50 @@ def evaluation_section(*, failed=()):
         "exit_code": 0 if passed == len(records) else 1,
         "timed_out": False,
     }
+
+
+def test_diagnostics_have_no_free_form_fields():
+    record = evaluation_record("logic")
+    record["diagnostics"] = [
+        "draft:syntax",
+        "draft:interface",
+        "draft:match",
+        "draft:unchanged",
+        "draft:directory",
+        "recovery:replacement",
+        "answer:format",
+        "answer:evidence",
+        "answer:extra",
+        "timing:load_ms:345",
+        "shape:body",
+        "plan:constraint",
+    ]
+    for module in (p, w):
+        assert module._normalize_evaluation_record(record, "logic")
+        for bad in (
+            "draft:private",
+            "answer:leaked",
+            "timing:load_ms:12345678",
+            "shape:secret",
+        ):
+            invalid = record | {"diagnostics": [bad]}
+            assert module._normalize_evaluation_record(invalid, "logic") is None
+
+
+def test_optional_transfer_is_bounded_and_redacted(tmp_path, monkeypatch):
+    cases = dict.fromkeys(("signed", "sequence", "context", "prerequisite"), True)
+    details = {"env": {}, "venv_python": "python", "snapshot_root": str(tmp_path)}
+    assert p.run_variations(tmp_path, details, time.monotonic() + 10) == "skipped"
+    monkeypatch.setattr(p, "run_command", lambda *args: json.dumps(cases))
+    assert p.run_variations(tmp_path, details, time.monotonic() + 120) == cases
+    w.validate_variations(cases)
+    cases["context"] = "private-sentinel"
+    assert (
+        p.run_variations(tmp_path, details, time.monotonic() + 120, paired=True)
+        == "unavailable"
+    )
+    with pytest.raises(w.Stopped):
+        w.validate_variations(cases)
 
 
 def test_uv_environment_uses_explicit_managed_python_flags(tmp_path, monkeypatch):

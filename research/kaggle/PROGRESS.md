@@ -5,6 +5,35 @@ packaged input to the unpublished v0.1.1 candidate at `08a323a`.
 Keep the research code, account-specific results and logs outside the
 installer, source distribution and wheel.
 
+## Phase 23 - research protocol - 2026-12-29
+
+Use one private job with the same 3,600 s limit, standalone and ordered
+four-case smoke gates, exact-scoped 20-case comparison and conditional
+paired `qwen3:1.7b` evaluation as 22D. The staged script embeds only the
+24 reviewed Git blobs and the unchanged smoke driver. The compact archive
+is 167,620 bytes for 689,096 bytes of member content. Manifest, tar, gzip
+and payload hashes are pinned and verified on both sides. See
+[the workflow](README.md#one-private-live-experiment) for exact pins.
+
+Product snapshot `aa832fb074af96c6d29984f5fba2105d1da729d9` includes the
+supplied-field fix. Reconstructed the archive independently from Git blobs
+and checked sizes and all hashes against both the manifest and the workflow.
+Reviewed LF-normalized probe SHA-256
+`4f1e5f53aedc4d485327abf87e0a9ca857aef5310814f68201c2a4e224907341`;
+smoke SHA-256 `b797801e53204af34a6145de8509e1f0521661beb0f9a715322577ebeedc74e0`.
+Offline research suite **62 passed**. A test payload compiled at 408,827
+bytes (512 KiB cap); private, GPU enabled, TPU off, no attached sources.
+Internet is enabled for provisioning and model pulls in this live mode.
+
+The fixed `phase22a-v1` scoring contract, profile and approval rules are
+unchanged. Both validators accept only bounded diagnostics including the
+new draft, answer, plan, structural and model-load categories. Separate
+four-boolean transfer results are optional, with at most 90 s per model
+after its complete evaluation; the primary must preserve the pair's
+minimum admission budget and the shutdown reserve. No model-selected
+commands or tool access in transfer checks. Never resubmit on a missing
+stage or unsuccessful outcome.
+
 ## Phase 22D - verified live paired result - 2026-12-28
 
 ### Provenance

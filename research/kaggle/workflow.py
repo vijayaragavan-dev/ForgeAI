@@ -48,15 +48,15 @@ MODEL_MANIFEST_SHA256 = (
 )
 MODEL_BLOB_TOTAL_BYTES = 13_793_441_566
 MODEL_STORAGE_HEADROOM_BYTES = 1024**3
-SNAPSHOT_COMMIT = "c18c7e59adc63c521f76c701ce7f023cad3ba57d"
+SNAPSHOT_COMMIT = "aa832fb074af96c6d29984f5fba2105d1da729d9"
 SNAPSHOT_FILE_COUNT = 24
-SNAPSHOT_ARCHIVE_BYTES = 158_157
+SNAPSHOT_ARCHIVE_BYTES = 167_620
 SNAPSHOT_ARCHIVE_SHA256 = (
-    "b02aa9f6bcd19471ea697368d238276c0f5d13f8f70ceb4f780b67846144744b"
+    "ffac8634a79e34f6f045afcc84f91aa927715cb73306f715ebd04a6b671e4cf5"
 )
-SNAPSHOT_RAW_SHA256 = "d6ddc9f1658ff36f9aaea22911ae13c23d686b051d4523fbe3ce71015b785e74"
+SNAPSHOT_RAW_SHA256 = "880f77f3e252fb93f3422a971adebb388e44c30a510af90b947b76d83249263a"
 SNAPSHOT_PAYLOAD_SHA256 = (
-    "b2e7a125092eedfc43fa8d51a445f2f40d7583c5838fc4d545fb92652d2aa835"
+    "88e7e92a849ac34b710da7bf12a4af1bd7f84d1072faa2dd78a452c4fd73167f"
 )
 EXPECTED_DEPENDENCIES = {
     "ollama": "0.6.5",
@@ -772,7 +772,10 @@ def _normalize_evaluation_record(raw, expected_name, expected_model=MODEL_NAME):
             isinstance(item, str)
             and re.fullmatch(
                 r"(?:invalid:[a-z_]{1,32}:[a-z_]{1,24}:(?:missing|extra|format|null|bound|type|size|invalid)"
-                r"|response:(?:incomplete|empty)|plan:(?:empty|longer|credential|non-printable|protocol|structure)"
+                r"|response:(?:incomplete|empty)|plan:(?:empty|longer|credential|non-printable|protocol|structure|constraint)"
+                r"|draft:(?:syntax|interface|unchanged|match|directory)|recovery:replacement"
+                r"|answer:(?:format|case|extra|different|evidence)|timing:load_ms:[0-9]{1,7}"
+                r"|shape:(?:imports|signature|layout|body)"
                 r"|search:(?:literal_mismatch|filter|empty|hits|controller_formatted)"
                 r"|diff:(?:outer_whitespace|same_ast|different_ast|text|unclassified))",
                 item,
@@ -921,6 +924,19 @@ def validate_evaluation(evaluation, model_name):
     return normalized_cases, summary, passed
 
 
+def validate_variations(data):
+    if data in ("skipped", "unavailable"):
+        print("  Separate transfer checks:", data)
+        return
+    require(
+        isinstance(data, dict)
+        and set(data) == {"sequence", "signed", "context", "prerequisite"}
+        and all(type(v) is bool for v in data.values()),
+        "Invalid transfer evidence.",
+    )
+    print(f"  Separate transfer checks: {sum(data.values())}/4")
+
+
 def validate_pair(paired):
     require(
         isinstance(paired, dict) and paired.get("model") == PAIR_NAME,
@@ -971,6 +987,8 @@ def validate_pair(paired):
         "Paired evaluation runtime or model evidence incomplete.",
     )
     _, summary, passed = validate_evaluation(paired.get("evaluation"), PAIR_NAME)
+    if "variations" in paired:
+        validate_variations(paired["variations"])
     print(
         f"  Paired {PAIR_NAME}: {passed}/{summary['tasks']} cases; "
         f"{summary['valid_calls']}/{summary['tool_calls']} valid tool calls."
@@ -1338,6 +1356,8 @@ def analyze_live(report, folder):
                 f"    {name}: {assertions['passed']}/{assertions['total']} assertions; "
                 f"{record['state']} ({record['code']}); {labels}"
             )
+    if "variations" in report:
+        validate_variations(report["variations"])
     validate_pair(report.get("paired"))
 
 

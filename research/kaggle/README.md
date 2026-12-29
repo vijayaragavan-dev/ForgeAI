@@ -114,15 +114,15 @@ separately approved model. No tunnels or browser-facing listeners.
 ## One private live experiment
 
 Use only with explicit permission for a new run, the snapshot and the model.
-`check --live` needs Git history containing `c18c7e59adc63c521f76c701ce7f023cad3ba57d`.
+`check --live` needs Git history containing `aa832fb074af96c6d29984f5fba2105d1da729d9`.
 The workflow reads 24 blobs from that exact commit: `scripts/evaluate.py`,
 `src/forgeai/*.py`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.md`,
-`pyproject.toml` and `uv.lock` (647,978 bytes). The deterministic 675,840-byte tar
-(SHA-256 `d6ddc9f1658ff36f9aaea22911ae13c23d686b051d4523fbe3ce71015b785e74`)
-compresses to a 158,157-byte archive (SHA-256
-`b02aa9f6bcd19471ea697368d238276c0f5d13f8f70ceb4f780b67846144744b`);
+`pyproject.toml` and `uv.lock` (689,096 bytes). The deterministic 716,800-byte tar
+(SHA-256 `880f77f3e252fb93f3422a971adebb388e44c30a510af90b947b76d83249263a`)
+compresses to a 167,620-byte archive (SHA-256
+`ffac8634a79e34f6f045afcc84f91aa927715cb73306f715ebd04a6b671e4cf5`);
 its base64 payload SHA-256 is
-`b2e7a125092eedfc43fa8d51a445f2f40d7583c5838fc4d545fb92652d2aa835`.
+`88e7e92a849ac34b710da7bf12a4af1bd7f84d1072faa2dd78a452c4fd73167f`.
 It verifies the deterministic tar and encoded payload digests,
 injects the payload and the separately pinned smoke script in memory and
 rejects scripts over 512 KiB. Neither diagnostic-only mode embeds these
@@ -192,8 +192,12 @@ files. The Linux job checks archive and member hashes before extraction.
    is capped at 128 KiB. Each case now records per-request milliseconds and
    bounded categorical diagnostics (invalid argument field/issue, response
    or plan category, literal-search mismatch/filter/observation and
-   post-denial diff comparison). Raw arguments, queries, diffs, model text
-   and reasoning are still discarded. The workflow validator requires exact
+   post-denial diff comparison, format and draft failures, and the first
+   structural difference from a synthetic target). Where available,
+   `timing:load_ms:N` gives the sum of model-reported load time for
+   completed replies, separate from wall-clock request time. The evaluator
+   discards raw arguments, queries, diffs, model text and reasoning.
+   The workflow validator requires exact
    `phase22a-v1` schema, profile, model and approval policy, positive model
    calls and observed prompt/generated tokens, exact summary recomputation
    and consistent counts and exit code; genuine model case failures are
@@ -216,6 +220,15 @@ files. The Linux job checks archive and member hashes before extraction.
    a pair failure is reported as its exception class and never discards or
    invalidates complete primary evidence. The fixed evaluator fixtures,
    scoring and acceptance criteria are unchanged.
+8. After each complete 20-case evaluation, an optional **separate** transfer
+   check uses the same installed model and comparison settings, four fresh
+   disposable workspaces, no tools or approvals, and a maximum of 90 seconds.
+   The primary check must fit before the evaluation deadline and preserve
+   the pair's minimum budget plus pull margin. Both reserve shutdown time.
+   Only the four booleans (`sequence`, `signed`, `context`, `prerequisite`)
+   or `skipped`/`unavailable` can leave this stage. It cannot change either
+   20-case summary. Validate offline with
+   `uv run python scripts/evaluate.py --variations`.
 
 Recorded results: `3d2b87eb16d5` passed 2/4 smoke cases and stopped at
 the gate. Phase 22C run `244f2dabc219` passed 4/4 and completed the
