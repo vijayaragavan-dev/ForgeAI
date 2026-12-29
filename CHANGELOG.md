@@ -4,6 +4,37 @@ All notable changes are recorded here. The project follows semantic versioning
 once releases are published; while unreleased, version numbers identify
 candidate snapshots only.
 
+## 0.2.0 — Engine readiness for UI integration (unreleased)
+
+Experimental Preview source/engine candidate. The latest published prerelease
+remains v0.1.0. The v0.1.1 Windows installer remains an unpublished candidate;
+no v0.2.0 installer, tag, release asset or PyPI package exists.
+
+- Bounded controller reliability: deterministic task briefs, capability-aware
+  prompts, local reasoning negotiation, context and output budgets, plan
+  validation against observed files/imports/tests, targeted multi-file reads
+  and edits, exact-fragment and file-hash checks, Python draft syntax and AST
+  preflight, and bounded corrective retries. Approvals, protected tests, path
+  containment and exact permission boundaries are unchanged.
+- Grounded answers and completion evidence: literal search lookups and
+  requested context-field verification before emitting answers, completion
+  checks requiring unchanged approved bytes and passing post-change tests,
+  persisted repair state, bounded tool output and sanitized diagnostics.
+- Independent 20-case evaluation harness (`scripts/evaluate.py`) with fixed
+  assertions, disposable repositories, separate tool-free transfer variations,
+  per-case JSON metrics, offline scripted self-test and opt-in local-only live
+  mode. No new runtime dependencies, model downloads or hosted services.
+- Documented the engine/UI integration contract in
+  [`docs/UI_INTEGRATION.md`](docs/UI_INTEGRATION.md): `TerminalUI` surface,
+  shared controller extraction, approval/cancellation semantics, fallback
+  routing, storage rules and integration gates. The separate CyberForge UI
+  worktree remains unmerged and is not part of this candidate.
+- Version metadata updated to `0.2.0`; schema 1 settings and local history,
+  the default `qwen3:1.7b` local-only behavior and the approved dependency set
+  remain compatible. Known limits: model reliability on multi-file, diagnosis
+  and create-app tasks, unsandboxed approved processes, unencrypted local
+  history, and no GPU or non-Windows live verification for this pass.
+
 ## 0.1.1 — Seamless Installation and Runtime Update (unreleased)
 
 Experimental Preview. The latest published prerelease remains v0.1.0.

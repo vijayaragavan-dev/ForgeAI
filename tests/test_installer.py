@@ -508,7 +508,7 @@ def test_prepare_install_upgrade_repair_downgrade_and_invalid_manifest(setup):
         ).action
         == "repair"
     )
-    document["version"] = "0.2.0"
+    document["version"] = "99.0.0"
     path.write_text(json.dumps(document), encoding="utf8")
     with pytest.raises(InstallerError, match="downgrades are not supported"):
         installer.prepare_install(

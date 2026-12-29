@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "forgeai"
-version = "0.1.1"
+version = "0.2.0"
 description = "A terminal coding agent for local Ollama models with per-action approvals"
 readme = "README.md"
 license = "MIT"

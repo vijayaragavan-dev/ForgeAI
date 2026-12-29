@@ -9,6 +9,7 @@ local history databases, private source or logs.
 
 | Version | Status |
 |---|---|
+| 0.2.0 Experimental Preview candidate | Unreleased source/engine candidate; supervised use only |
 | 0.1.1 Experimental Preview candidate | Unreleased; clean Windows installation validation pending |
 | 0.1.0 Experimental Preview | Security fixes are best effort; no SLA or bug bounty |
 | Earlier or pre-release snapshots | Unsupported |
@@ -64,7 +65,8 @@ coordinated before public disclosure.
 
 ## Installation trust
 
-The Windows candidate is unsigned. Verify the exact asset and SHA-256 against
+The Windows installer candidate is v0.1.1 and is unsigned; no v0.2.0 installer
+exists. Verify the exact asset and SHA-256 against
 trusted release metadata before launching. Do not bypass SmartScreen,
 execution policy or account permissions. The PowerShell install command
 trusts GitHub HTTPS and the official repository; a hash from the same

@@ -7,7 +7,7 @@ small coding projects. Ask a question, explore a repository or review an
 edit before it reaches your files. Inference runs on your computer through
 Ollama, without a subscription or API key.
 
-**v0.1.1 candidate · Experimental Preview** · [MIT](LICENSE) ·
+**v0.2.0 engine candidate · Experimental Preview** · [MIT](LICENSE) ·
 [CI results by platform](https://github.com/vijayaragavan-dev/ForgeAI/actions/workflows/ci.yml)
 
 ## Download ForgeAI
@@ -15,9 +15,13 @@ Ollama, without a subscription or API key.
 **[Download the published v0.1.0 preview](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)**
 · [Install its Python wheel](docs/INSTALLATION.md#from-the-published-github-wheel)
 
+**v0.2.0 is a source/engine candidate only.** There is no v0.2.0 installer,
+wheel, tag or GitHub release. Run it from a source checkout with
+[developer setup](docs/DEVELOPMENT_SETUP.md).
+
 **Windows x64 installer · v0.1.1 · 39.7 MB** (unsigned candidate).
-The installer is awaiting clean Windows validation and is not available
-on GitHub yet. The Windows instructions below apply to this candidate.
+The v0.1.1 installer is awaiting clean Windows validation and is not available
+on GitHub yet. The Windows instructions below apply to that v0.1.1 candidate.
 The published v0.1.0 preview requires Python and manual Ollama setup.
 
 <!-- Activate after the prerelease and asset are publicly verified:
@@ -30,6 +34,10 @@ The published v0.1.0 preview requires Python and manual Ollama setup.
 > Stop if it differs or Windows blocks the file. Keep security protections on.
 
 ## Quick start for Windows
+
+These steps target the unreleased **v0.1.1** Windows installer candidate. For
+the v0.2.0 source candidate, build and run from a source checkout as described
+in [development setup](docs/DEVELOPMENT_SETUP.md).
 
 1. Download and verify `ForgeAI-Setup-v0.1.1-windows-x64.exe` when available.
 2. Open it, review the installation folder and click **Install ForgeAI**.
@@ -149,10 +157,13 @@ out of prompts. See [data locations](docs/INSTALLATION.md#configuration-and-data
 ## Known limitations
 
 This is an Experimental Preview for supervised use. Small models can
-suggest incorrect code or stop early. CPU responses can be slow. Check
-the results yourself. Live desktop testing covers Windows; Linux and macOS
-have automated checks only. A hosted installer test does not establish
-clean interactive desktop behavior. See [validation status](docs/PROGRESS.md).
+suggest incorrect code, stop early, or fail multi-file, diagnosis and
+create-app tasks; check the results yourself. CPU responses can be slow.
+Live desktop testing covers Windows; Linux and macOS have automated checks
+only. A hosted installer test does not establish clean interactive desktop
+behavior. Selected local checks and scripted regressions reported zero
+security violations, but model reliability and platform coverage remain
+incomplete. See [validation status](docs/PROGRESS.md).
 
 ## Troubleshooting
 
@@ -172,5 +183,6 @@ clean interactive desktop behavior. See [validation status](docs/PROGRESS.md).
 [Source](https://github.com/vijayaragavan-dev/ForgeAI) · [Setup](docs/DEVELOPMENT_SETUP.md)
 · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/vijayaragavan-dev/ForgeAI/issues)
 · [Report a vulnerability privately](https://github.com/vijayaragavan-dev/ForgeAI/security/advisories/new)
-· [Architecture](docs/DESIGN.md) · [Benchmarks](docs/BENCHMARKS.md)
-· [Roadmap](docs/PROGRESS.md#roadmap) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+· [Architecture](docs/DESIGN.md) · [UI integration contract](docs/UI_INTEGRATION.md)
+· [Benchmarks](docs/BENCHMARKS.md) · [Roadmap](docs/PROGRESS.md#roadmap)
+· [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

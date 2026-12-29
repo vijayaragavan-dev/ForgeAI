@@ -8,8 +8,9 @@ The official repository is
 `https://github.com/vijayaragavan-dev/ForgeAI`. ForgeAI's original code is
 released under the [MIT License](LICENSE); third-party dependencies retain
 their own licenses (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
-The `v0.1.0` GitHub prerelease is published. `v0.1.1` is an unpublished
-Experimental Preview candidate. No PyPI or WinGet package is published.
+The `v0.1.0` GitHub prerelease is published. `v0.1.1` (Windows installer
+candidate) and `v0.2.0` (source/engine readiness candidate) are unpublished
+Experimental Preview candidates. No PyPI or WinGet package is published.
 Do not submit proprietary or unauthorized code, and keep model weights, private
 files and secrets out of commits and artifacts.
 

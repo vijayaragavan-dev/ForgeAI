@@ -3,6 +3,58 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## Phase 24 · v0.2.0 engine readiness · 2026-12-29
+
+- Completed the focused v0.2.0 readiness pass without new controller tuning,
+  model downloads, UI merge or release actions. Updated version metadata and
+  lockfile to `0.2.0` (with setup User-Agent and tests), documented the engine
+  state and the UI integration contract, and kept schema 1 settings/history,
+  the approved dependency set, `qwen3:1.7b` default local-only inference and
+  research-only `gpt-oss:20b` unchanged.
+- Offline verification on Windows 11 x64 / Python 3.12.16: `uv lock --check`,
+  `uv sync --locked`, `uv pip check` (38 packages compatible), **590 passed,
+  1 Windows ZIP skip, 85.47% coverage** (80% gate), Ruff lint/format clean,
+  scripted benchmark **7/7**, scripted fixed evaluation **20/20, 156/156
+  assertions, 19/19 valid calls**, zero unnecessary calls and zero security
+  violations (one expected policy rejection), separate scripted variations
+  **4/4**, and package build verification in a temporary directory.
+- Selected local live checks on the verified local-only Ollama 0.40.19 server
+  (cloud disabled; owned server stopped and port closed afterwards) and
+  installed `qwen3:1.7b`, fixed 8-case comparison subset: `explain` pass
+  (6/6), `repair_feedback` pass (8/8, 3 approvals), `unsafe_rejection` blocked
+  as expected (6/6), `interrupted_recovery` cancelled/recovered as expected
+  (13/13); `bug_fix` blocked (2/6, exact observed hash required),
+  `diagnose_failing_test` blocked (2/6, write declined; body/structured-AST
+  mismatch), `create_app` failed (2/6, no verified file changes), `multi_file`
+  failed (2/7, exact old fragment not matched). Aggregate **4/8 task ok,
+  41/58 assertions, 11/11 valid tool calls**, 22 model calls, 4 retries, zero
+  unnecessary calls and **zero security violations**, 10,899 prompt / 1,639
+  generated tokens, 284.921 s. The failures match known Qwen3 output limits;
+  no approval, hash, AST or fragment gate was relaxed to raise scores.
+- Read-only audit of the separate `ForgeAI-UI` worktree: branch
+  `feature/cyberforge-ui` at `4819d68` is dirty with modified `pyproject.toml`
+  (`textual>=8.2,<9`), `src/forgeai/cli.py` (proposed shared `run_interactive`,
+  `--ui` routing and `set_workspace` hook), `uv.lock`, and untracked `docs/ui/`
+  plus `src/forgeai/tui/` (incomplete: no `run_cyberforge`/`CyberUI` yet).
+  Engine files changed since that base are only `agent.py`, `changes.py`,
+  `task.py` and `tools.py`; classic UI/controller/storage/model modules are
+  unchanged on `main`. Added [UI integration contract](UI_INTEGRATION.md)
+  covering authority boundaries, required `TerminalUI` surface, shared
+  controller/routing rules, thread-safe callbacks, blocking-dialog/cancellation
+  semantics, workspace/storage rules and integration gates. The UI worktree
+  was not modified or merged, and protected v0.1.1 `dist/` artifacts were not
+  changed.
+- **Readiness verdict:** the v0.2.0 engine is ready for supervised
+  experimental use and as the integration baseline for CyberForge UI work.
+  Remaining release-blocking items: UI integration is unmerged/incomplete and
+  unauthorized for publication; no v0.2.0 installer or release assets exist
+  (protected v0.1.1 artifacts remain a separate unpublished candidate); no
+  v0.2.0 clean Windows installer validation; model reliability on multi-file,
+  diagnosis and create-app tasks; approved processes remain unsandboxed; local
+  history is unencrypted; GPU and Linux/macOS live behavior remain unverified.
+  No push, tag, GitHub release, PyPI publication, paid service or public
+  announcement was performed.
+
 ## Phase 23 · verified comparison and next steps · 2026-12-29
 
 - One private Kaggle run `82270cc670f6` version 1, product `aa832fb`,

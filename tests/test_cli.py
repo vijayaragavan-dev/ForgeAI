@@ -412,7 +412,7 @@ def test_interactive_new_commands_plain(ui, monkeypatch):
     out = result.stdout
     assert "Commands (details with /help):" in out
     assert "/doctor" in out and "re-check Ollama" in out
-    assert "ForgeAI 0.1.1 | experimental preview | local-only" in out
+    assert "ForgeAI 0.2.0 | experimental preview | local-only" in out
     assert "Source: https://github.com/vijayaragavan-dev/ForgeAI" in out
     assert "ForgeAI doctor (interactive):" in out
     assert "[OK] Local Ollama + model - ready" in out

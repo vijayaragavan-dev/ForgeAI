@@ -7,6 +7,12 @@ offers a [wheel](#from-the-published-github-wheel) and source, with the
 earlier manual Ollama setup. Use only the official repository and verified
 files. There is no ForgeAI PyPI or WinGet release.
 
+**v0.2.0 engine readiness is a source candidate only.** There is no v0.2.0
+installer, wheel or release asset. The Windows installer instructions in this
+guide target the unreleased v0.1.1 candidate and report version `0.1.1`. Run
+the v0.2.0 engine from a [source checkout](DEVELOPMENT_SETUP.md) or a locally
+built wheel; do not expect the v0.1.1 installer to install v0.2.0.
+
 ## Windows x64 installer
 
 1. Get `ForgeAI-Setup-v0.1.1-windows-x64.exe` (about 39.7 MB) and `SHA256SUMS.txt` from

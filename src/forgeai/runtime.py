@@ -640,7 +640,7 @@ def _remove_quietly(path):
 def _installer_metadata(context):
     """Bind the official download to the exact published release asset."""
     request = urllib.request.Request(
-        OFFICIAL_RELEASE, headers={"User-Agent": "ForgeAI-Setup/0.1.1"}
+        OFFICIAL_RELEASE, headers={"User-Agent": "ForgeAI-Setup/0.2.0"}
     )
     try:
         with urllib.request.urlopen(request, timeout=30, context=context) as response:
@@ -706,7 +706,7 @@ def download_official_installer(
     context = ssl.create_default_context()
     request = urllib.request.Request(
         OFFICIAL_WINDOWS_INSTALLER,
-        headers={"User-Agent": "ForgeAI-Setup/0.1.1"},
+        headers={"User-Agent": "ForgeAI-Setup/0.2.0"},
     )
     expected_size, expected_digest = _installer_metadata(context)
     if shutil.disk_usage(folder).free < expected_size + 32 * 1024**2:
