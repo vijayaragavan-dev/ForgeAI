@@ -3,6 +3,38 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## Phase 23 · verified comparison and next steps · 2026-12-29
+
+- One private Kaggle run `82270cc670f6` version 1, product `aa832fb`,
+  research `b0acb59`, completed on two Tesla T4s. Verified privacy,
+  script digest, isolated locked dependencies, Ollama 0.40.26 on one
+  loopback listener with cloud disabled, both model manifests and cleanup.
+  Free quota 28.25 → 28.06 h. The [research record](../research/kaggle/PROGRESS.md)
+  includes provenance and resource measurements. No further job authorized.
+- GPT-OSS: standalone **10/10 tests, 12/12 checks**, smoke **4/4,
+  30/30 checks**, fixed evaluation **16/20, 115/136 (84.6%), 18/19
+  valid calls (94.7%)**. Same task count as 22D, three fewer assertions.
+  `edge_cases` passed; `test_creation` regressed. Three declines had
+  `diff:same_ast`; neither functional equivalence nor a specific textual
+  difference can be inferred. Separate variations **4/4**. The 18-task,
+  92% assertion and 95% validity targets were missed.
+- Paired Qwen3: **11/20, 104/136 (76.5%), 17/17 valid calls**, up one
+  task and one assertion from 22D. `injection` and `refactor` recovered,
+  `edge_cases` regressed. Seven empty responses fell to two; no directory
+  error. The replacement hash check stopped `bug_fix`. Separate variations
+  **2/4** (context and prerequisites). The final local Qwen3 sweep had
+  identical case verdicts. The 13-task and 80% assertion targets were missed.
+- Both saved 20-case summaries recomputed exactly. Each model had four
+  policy rejections, zero unnecessary calls and **zero security violations**.
+  GPT-OSS began warm; Qwen's first case was 91.821 s including 36.233 s
+  reported load. See the [case and target comparison](BENCHMARKS.md#phase-23-live-comparison-2026-12-29).
+  Keep `qwen3:1.7b` the default and `gpt-oss:20b` research-only.
+- **Next priority:** ordinary Build stayed at 5/9 and 3/9 respectively.
+  Both models exhausted three exact-fragment attempts on `multi_file`.
+  Evaluate better observed-fragment selection and privacy-safe
+  presentation-difference diagnostics offline. Preserve exact approvals,
+  hashes, bounded retries and the independent scorer. No release action.
+
 ## Phase 23 · local Qwen3 on the pinned code · 2026-12-29
 
 - [Full local recheck](BENCHMARKS.md#full-local-qwen3-check-on-the-pinned-code)
@@ -115,7 +147,7 @@ refer to the private master specification. See [design and checks](DESIGN.md).
   Result: **10/20 cases, 103/136 assertions (75.7%), 11/11 valid tool
   calls (100%)**, 39 calls, five retries, four policy rejections, zero
   unnecessary calls, zero security violations and zero repair revisions.
-  Its first (`logic`) case included 91.954 s cold load; the other 19 cases
+  Its first (`logic`) request took 91.954 s from cold; the other 19 cases
   totaled 32.631 s. Four completed answers missed only the exact-response
   assertion, three writes were declined, two cases ended on empty
   responses and `multi_file` ended BLOCKED with `Not a directory.`.

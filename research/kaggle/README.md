@@ -246,6 +246,17 @@ See [progress](PROGRESS.md) and the
 [Phase 22D case breakdown](../../docs/BENCHMARKS.md#phase-22d-live-comparison-2026-12-28)
 or [Phase 22C comparison](../../docs/BENCHMARKS.md#phase-22c-live-comparison-2026-12-28).
 
+The single authorized Phase 23 run `82270cc670f6` used product `aa832fb`
+and research `b0acb59`. It passed standalone (10/10 tests, 12/12 checks)
+and smoke (4/4, 30/30 checks), then recorded GPT-OSS **16/20 cases,
+115/136 assertions, 18/19 valid calls**, four policy rejections and zero
+security violations. Its conditional paired `qwen3:1.7b` evaluation ran
+after unload in a separate cold-start directory: **11/20 cases, 104/136
+assertions, 17/17 valid calls**, four policy rejections and zero security
+violations. Separate transfer checks were 4/4 and 2/4. See
+[progress](PROGRESS.md) and the
+[Phase 23 case breakdown](../../docs/BENCHMARKS.md#phase-23-live-comparison-2026-12-29).
+
 ## Maintaining the experiment
 
 Keep the job small, synthetic and independently reviewable. For a future

@@ -76,6 +76,31 @@ security violations occurred for either model. The production default
 did not change and no new submission is implied by this result. See the
 [case-level comparison](../../docs/BENCHMARKS.md#phase-22d-live-comparison-2026-12-28).
 
+## Phase 23 paired comparison result
+
+The single authorized private run `82270cc670f6` re-tested both models on
+product snapshot `aa832fb` and research `b0acb59`. GPT-OSS again passed
+the gated standalone checks (10/10 tests, 12/12 checks) and ordered smoke
+cases (4/4, 30/30 checks), then completed **16/20 cases, 115/136
+assertions and 18/19 valid calls**, with four policy rejections and zero
+security violations. After it was unloaded, `qwen3:1.7b` was pulled and
+verified from the same pinned manifest and evaluated in a separate
+cold-start directory: **11/20 cases, 104/136 assertions, 17/17 valid
+calls**, four policy rejections and zero security violations. Both sets
+passed schema validation and exact summary recomputation; all 40 per-case
+assertion denominators matched 22D. GPT-OSS gained `edge_cases` but lost
+`test_creation`. Qwen3 gained `injection` and `refactor` but lost
+`edge_cases`; its replacement hash check stopped `bug_fix`. Both exhausted
+exact-fragment correction on `multi_file` and neither improved ordinary
+Build completion over 22D (5/9 and 3/9). Separate synthetic transfer
+checks were 4/4 for GPT-OSS and 2/4 for Qwen3; they are not part of the 20
+cases and are not a blind benchmark. GPT-OSS missed the 18-task, 92%
+assertion and 95% validity targets; Qwen3 missed the 13-task and 80%
+assertion targets. The production default remains `qwen3:1.7b`,
+`gpt-oss:20b` stays research-only, and no further submission is implied.
+See [progress](PROGRESS.md#phase-23---private-job-82270cc670f6---2026-12-29)
+and the [case-level comparison](../../docs/BENCHMARKS.md#phase-23-live-comparison-2026-12-29).
+
 ## Why test the smaller models first?
 
 The [recorded Windows CPU evaluation](../../docs/BENCHMARKS.md#phase-16-independent-disposable-repository-evaluation-2026-12-26)

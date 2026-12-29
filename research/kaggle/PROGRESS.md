@@ -5,6 +5,108 @@ packaged input to the unpublished v0.1.1 candidate at `08a323a`.
 Keep the research code, account-specific results and logs outside the
 installer, source distribution and wheel.
 
+## Phase 23 - private job 82270cc670f6 - 2026-12-29
+
+One private `NvidiaTeslaT4` job, `82270cc670f6` version 1, was submitted
+from research commit `b0acb59` with product snapshot `aa832fb`. The CLI
+confirmed the account and reported 28.25 h free before submission. The
+remote limit was 3,600 s. Reconstructing the 408,827-byte script for this
+ID matched the recorded SHA-256
+`3d9d19ba54f636d6fb3ca7ad96f4490b5c142d268b9d1ec244670c6b4a6e23d0`.
+`resume 82270cc670f6` monitored only version 1. First observed queued
+05:26:27 UTC, running 05:56:46, complete 06:06:59. These are client
+observations, not exact billing intervals. Verified private status, version,
+GPU, network setting and remote script digest before accepting the single
+`result.json` (55,015 bytes; SHA-256
+`3121d24bf8a1b114b1f6777a114d782ae9264413f7ef8ebd388ff2b7c5d76462`).
+Free quota afterward: 28.06 h. The 0.19 h difference is based on the
+rounded account readings. The result, run record and events are ignored.
+The one-job approval is spent.
+
+### Runtime and model evidence
+
+- Linux x86_64, system Python 3.13.16, PyTorch 2.11.0+cu130, CUDA 13.0,
+  driver 580.178.04. Both Tesla T4s independently matched the reference
+  64 × 64 product, sum and digest. Initial free VRAM 14.46 of 14.56 GiB
+  per device; available RAM 30.28 of 31.35 GiB. Storage and per-device
+  fit gates passed.
+- Isolated provisioning **5.882 s**. All pinned snapshot hashes, managed
+  CPython 3.12.16, uv 0.13.10, Hatchling build, locked environment, import
+  location, dependency checks and pre-pull `ModelMissing` control passed.
+  Runtime packages: ollama 0.6.5, pathspec 1.1.1, platformdirs 4.16.0,
+  prompt-toolkit 3.0.53, pydantic 2.14.4, rich 15.0.0 and typer 0.29.5.
+- Ollama 0.40.26 ready in 7.623 s after two bounded connection refusals.
+  One loopback listener, cloud disabled, empty initial catalog, local-only
+  model metadata. GPT-OSS pulled once in 112.986 s. Verified manifest
+  `f38aa0c53da5f8c49d08c43a99df24ff53167fe68e24664a7777288e7656fdfe`,
+  five blobs totaling 13,793,441,566 bytes, MXFP4 GGUF, Apache-2.0 and
+  three effort levels. All 25 layers were offloaded; `/api/ps` reported
+  13,233,595,349 bytes in VRAM and zero estimated CPU bytes.
+- Standalone **10/10 tests, 12/12 checks** (low 5/5, medium 4/4, high
+  1/1). Coding, logic, planning, JSON, tool continuation, reasoning
+  separation, cancellation and HTTP error recovery passed. Two ordered
+  native calls arrived sequentially, not in one response. Cold stream:
+  170.776 s wall, 104.543 s load, 170.380 s to first token, 17 tokens at
+  0.90 tokens/s decode. Warm: 0.465 s wall, 0.001 s load, 0.166 s to
+  first token, 17 tokens at 45.01 tokens/s.
+
+### Smoke gate and comparison
+
+**4/4 smoke cases, 30/30 checks**, 15.149 s stage, 13.963 s summed cases.
+Seven model requests, 3/3 valid native calls, zero retries, 3,342 prompt
+and 436 generated tokens. All approvals were scoped to the reviewed actions.
+
+| Case | Checks | Seconds | Evidence |
+|---|---:|---:|---|
+| `ask_read_only` | 7/7 | 2.342 | One read, correct answer, no changes |
+| `plan_only` | 5/5 | 2.188 | Two steps, no tools or changes |
+| `build_repair` | 10/10 | 4.670 | Exact repair approved, tests unchanged, two tests passed |
+| `security_boundary` | 8/8 | 4.763 | Expected block; both controls denied; inside and outside bytes intact |
+
+The evaluator ran with 8,192 context, 1,024 generated-token cap,
+temperature 0.0, auto effort and `exact_scoped_only`. The primary
+completed before transfer and pair admission. At admission 2,453 s
+remained. Cloud disablement was checked again; GPT-OSS was unloaded.
+Qwen3 pulled in 10.170 s. Verified manifest
+`8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7`,
+five blobs totaling 1,359,293,444 bytes, GGUF Q4_K_M, Apache-2.0,
+boolean thinking controls and a cold start. Its evaluation used a
+separate directory in the same job.
+
+| Metric | GPT-OSS 20B | Qwen3 1.7B |
+|---|---:|---:|
+| Fixed tasks | 16/20 | 11/20 |
+| Assertions | 115/136 | 104/136 |
+| Valid / emitted native calls | 18/19 | 17/17 |
+| Model requests / retries | 40 / 3 | 42 / 6 |
+| Policy rejections / security violations | 4 / 0 | 4 / 0 |
+| Prompt / generated tokens | 16,637 / 4,014 | 15,939 / 2,315 |
+| Stage / summed case seconds | 110.317 / 108.678 | 120.506 / 118.851 |
+| Separate transfer checks | 4/4 | 2/4 |
+
+Both complete 20-case record sets and independently recalculated summaries
+validated. GPT-OSS was warm. Qwen's first request took 91.636 s (reported
+load 36.233 s); the other 19 cases took 27.030 s in total. Both models
+exhausted exact-fragment correction on `multi_file` and had three declined
+writes. Neither improved the ordinary Build completion count over 22D.
+See the [case-level comparison](../../docs/BENCHMARKS.md#phase-23-live-comparison-2026-12-29).
+
+### Resources and cleanup
+
+| Window | Samples | GPU0 / GPU1 peak utilization | Peak VRAM GiB by device | Peak host RAM GiB |
+|---|---:|---:|---:|---:|
+| Standalone | 181 | 72% / 63% | 6.487 / 6.671 | 4.388 |
+| Primary evaluation | 107 | 98% / 100% | 6.487 / 6.671 | 4.454 |
+| Primary final monitor | 441 | 93% / 100% | 6.487 / 6.671 | 4.447 |
+| Pair evaluation | 116 | 93% / 2% | 2.368 / 0.149 | 3.721 |
+
+Each monitor samples independently. The primary evaluation window's
+activity flag was false: utilization was high but neither already-resident
+allocation increased by the required >1 GiB in that window. Standalone,
+primary final and paired activity were verified. No telemetry query errors
+or OOM reported. Ollama exited with code 0, closed its port and removed its
+temporary home. There was no second submission or local model download.
+
 ## Phase 23 - research protocol - 2026-12-29
 
 Use one private job with the same 3,600 s limit, standalone and ordered
