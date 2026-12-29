@@ -3,6 +3,17 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## Phase 23 · local Qwen3 on the pinned code · 2026-12-29
+
+- [Full local recheck](BENCHMARKS.md#full-local-qwen3-check-on-the-pinned-code)
+  on `aa832fb` with verified local-only Ollama 0.40.19 and the installed
+  `qwen3:1.7b` digest: **11/20, 104/136 (76.5%), 17/17 valid calls**, 42
+  requests, six retries and **zero security violations**. Both injected
+  contexts and the dependency plan passed. All case schemas and the
+  recomputed total matched. Variations **2/4**. The app-managed server
+  stopped cleanly. These are separate observations from the development
+  sweep, seven-case retest and private GPU trial.
+
 ## Phase 23 · private comparison preparation · 2026-12-29
 
 - Pinned the 24-file `aa832fb` Git snapshot, including the context fix,

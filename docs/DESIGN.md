@@ -96,19 +96,25 @@ preservation, and provider order where a direct import between named files
 was observed. Check edited steps again before authorization. Contradictory
 prerequisites stop planning. Generic steps can still omit details.
 
-Reasoning adaptation is controller-side. Use the available tools, reported
-capabilities, resolved effort and output budget to choose compact or detailed
-instructions. Diagnostic and multi-file requests call for failure evidence,
-dependency order and risks. The model adapter still owns thinking controls,
-including explicit user choices. No extra speculative thinking call, hidden
-reasoning replay, model-name routing or automatic escalation of effort.
+Reasoning adaptation is controller-side. Use compact instructions when the
+model does not advertise thinking, thinking is off, or the generation limit
+is at most 512 tokens. For a compact plan with explicit constraints, keep
+the order, count, requested check and test protections in the prompt. Other
+plans can use the fuller brief with requirements, acceptance checks and
+risks. Both paths use the same plan validator. The model adapter still owns
+thinking controls, including explicit user choices. No extra speculative
+thinking call, hidden reasoning replay, model-name routing or automatic
+escalation of effort.
+
 For tool-free Ask answers with recognized output constraints, buffer text,
 check e.g. case, separators, numeric order or word limits and retry with a
 controller-authored issue. Never send rejected text back as instructions.
-Format checks do not establish the truth of an answer.
+Format checks do not establish the truth of an answer. For example, a
+sorted numeric list can still omit an input or contain an extra number.
 
-An explicit request for just one named field in a single supplied-context
-file has a stronger check. Read it once through the workspace guard and
+In Ask, an explicit no-tools request such as “Use the supplied context for
+handoff.md. Return only the area code. No tools.” has a stronger check.
+Read the single named file through the workspace guard and
 match a whole `key: scalar` line. Reject missing, duplicate or complex
 values. Put only that line in the untrusted data block; omit other lines,
 project guidance and earlier turns. Require the answer to match the observed
@@ -131,8 +137,9 @@ never proves correctness or permits approval. Explicit comment or formatting
 work remains possible. Check direct `from` imports against simple static
 bindings in observed or approved modules; skip dynamic or unknown exports.
 Pending callers may follow renamed providers. Recheck the approved group
-before tests and completion. Static checks cannot validate dynamic imports,
-every interface or test coverage.
+before tests and completion. This bounded check looks at top-level `from`
+imports, not function signatures, argument types or behavior. It cannot
+validate dynamic imports, every interface or test coverage.
 
 The same per-action retry allowance covers incomplete, empty, malformed,
 format and draft corrections. A project-wide listing can correct a named
