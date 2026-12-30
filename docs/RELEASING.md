@@ -22,14 +22,15 @@ upgrades were made. Schema 1 settings/history, `qwen3:1.7b` local-only
 default and all approval/containment/hash/command constraints are unchanged.
 
 Local candidate artifacts under `dist/` (ignored, never committed) were built
-from the reviewed tree: unsigned `ForgeAI-Setup-v0.2.0-windows-x64.exe`
-(41,397,978 bytes), `forgeai-0.2.0-py3-none-any.whl` and
-`forgeai-0.2.0.tar.gz`, with a three-entry `SHA256SUMS.txt`. The installer
-embeds a verified payload (128 files, 50,999,488 uncompressed bytes,
-PyInstaller 6.22.3, CPython 3.12.16) containing `python312.dll`,
-`forgeai/tui/cyberforge.tcss`, Textual and all dependency license notices.
-Sizes and full SHA-256 values are recorded in the private release handoff,
-not tracked source. A rebuild invalidates earlier archive/installer hashes.
+from the final reviewed tree: unsigned
+`ForgeAI-Setup-v0.2.0-windows-x64.exe` (41,397,978 bytes),
+`forgeai-0.2.0-py3-none-any.whl` and `forgeai-0.2.0.tar.gz`, with a
+three-entry `SHA256SUMS.txt`. The installer embeds a verified payload (128
+files, 50,999,488 uncompressed bytes, PyInstaller 6.22.3, CPython 3.12.16)
+containing `python312.dll`, `forgeai/tui/cyberforge.tcss`, Textual and all
+dependency license notices. Sizes and full SHA-256 values are recorded in the
+private release handoff, not tracked source. A rebuild invalidates earlier
+archive/installer hashes.
 
 ### Verified evidence (2026-12-30)
 
@@ -84,10 +85,13 @@ not tracked source. A rebuild invalidates earlier archive/installer hashes.
 - Genuine v0.2.0 captures are tracked in `docs/screenshots/` with provenance
   in [UI integration](UI_INTEGRATION.md#9-genuine-v020-captures). Captures in
   `docs/ui/screenshots/` remain clearly labelled `SYNTHETIC DEMO` fixtures.
-- Local temporary wheel/sdist passed strict archive checks, isolated wheel
-  launch, stylesheet/TUI import, console launcher, help, config and non-TTY
-  denial. Final candidate archives must be rebuilt from the final commit and
-  checked with `python scripts/verify_release.py --windows-installer`.
+- The final candidate wheel, source archive and three-entry `SHA256SUMS.txt`
+  passed `python scripts/verify_release.py --windows-installer`: strict
+  archive content and checksum checks, installer payload/version probe,
+  isolated wheel install with `--no-deps`, 40 locked dependencies verified,
+  isolated import, CyberForge import and stylesheet, console launcher, help,
+  config and non-TTY denial. Any tracked-file edit requires rebuilding and
+  rerunning the verifier.
 
 ### Blocking gates and owner actions
 
