@@ -235,7 +235,7 @@ engine runs. The UI event loop must stay responsive:
   origin, TUI import, stylesheet, console launcher, help, config and non-TTY
   denial. Final candidate archives are rebuilt after the documentation commit.
 - **Frozen Windows app:** PyInstaller 6.22.3 / CPython 3.12.16; installer
-  41,399,300 bytes, payload 128 files (51,001,199 uncompressed bytes) with
+  about 41.4 MB, payload 128 files (about 51 MB uncompressed) with
   `cyberforge.tcss`, Textual data/metadata, `python312.dll` and all dependency
   notices. Embedded payload checksum, ZIP integrity and byte comparison of
   packaged app files with the frozen build output passed. The preflight

@@ -30,9 +30,9 @@ are local observations, not latency guarantees.
 | `forgeai.cli` module import | **1,416.6 ms** |
 | Combined UI module import (with Textual) | **3,092.4 ms** |
 | Classic UI module import | **1,790.2 ms** |
-| Unsigned Windows x64 installer | **41,399,300 bytes** |
-| Frozen app files (128 payload entries) | **51,001,199 bytes** uncompressed |
-| Embedded payload ZIP | **30,721,562 bytes** compressed |
+| Unsigned Windows x64 installer | **about 41.4 MB** |
+| Frozen app files (128 payload entries) | **about 51 MB** uncompressed |
+| Embedded payload ZIP | **about 30.7 MB** compressed |
 
 The UI-only synthetic harness in [docs/ui/PERFORMANCE.md](ui/PERFORMANCE.md)
 separately measured 1,652.13 ms from interpreter-already-running startup

@@ -28,7 +28,7 @@ Windows 11 x64, CPython 3.12.16, 42-package lock:
 | Scripted fixed evaluation | `uv run --locked python scripts/evaluate.py` | **20/20**, 156/156 assertions, 19/19 valid tool calls, 41 model calls, zero unnecessary calls/retries/security violations, one repair revision, one policy rejection, **19.608 s**. |
 | Separate scripted variations | `uv run --locked python scripts/evaluate.py --variations` | **4/4** (`sequence`, `signed`, `context`, `prerequisite`); excluded from fixed-suite totals. |
 | Temporary combined build + strict verifier | `uv build --offline` + `scripts/verify_release.py --directory` | Passed with 40 locked dependencies: archive content, isolated wheel origin, TUI import, `cyberforge.tcss`, console launcher, help, config and non-TTY denial. |
-| Frozen Windows package | `scripts/build_windows_installer.py` + `verify_release.py --windows-installer` | Installer **41,399,300 bytes**; 128 payload files / 51,001,199 uncompressed bytes; CSS, `python312.dll`, Textual data and license notices present; payload ZIP integrity and byte match with frozen app passed. Final archives are rebuilt from the release commit and verified before handoff. |
+| Frozen Windows package | `scripts/build_windows_installer.py` + `verify_release.py --windows-installer` | Installer **about 41.4 MB**; 128 payload files / about 51 MB uncompressed; CSS, `python312.dll`, Textual data and license notices present; payload ZIP integrity and byte match with frozen app passed. Final archives are rebuilt from the release commit and verified before handoff. |
 | Protected v0.1.1 artifacts | SHA-256 + size of primary worktree `dist/` files | Unchanged; see table below. |
 
 The skipped test is
