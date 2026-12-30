@@ -13,11 +13,10 @@ internet access and disk space.
 
 Use a 64-bit terminal, Git, stable uv, 64-bit CPython 3.12 and a stable Ollama
 release with local-only mode. Windows 11 x64 has local live verification. The
-hosted CI workflow is configured for offline checks, builds and isolated tool
-installation on Windows, Ubuntu and macOS (see
-[Actions](https://github.com/vijayaragavan-dev/ForgeAI/actions) for runs), but
-it has not yet run on the integrated v0.2.0 candidate revision; Linux/macOS
-live Ollama setup has not been verified.
+hosted CI workflow runs offline checks, builds and isolated tool installation
+on Windows, Ubuntu and macOS for the pushed v0.2.0 integration branch (see
+[Actions](https://github.com/vijayaragavan-dev/ForgeAI/actions) for runs);
+Linux/macOS live Ollama setup has not been verified.
 The Python layout is portable. OpenCode is the development interface. GitHub
 CLI is optional.
 

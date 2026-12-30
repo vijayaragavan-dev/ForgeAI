@@ -145,14 +145,16 @@ integrated layout.
 - Genuine clean Windows x64 interactive acceptance with no preinstalled
   ForgeAI, Python, uv, Ollama or weights and one consented fresh
   `qwen3:1.7b` pull. This is the mandatory release blocker.
-- Hosted CI on the exact final candidate commit (branch unpushed); Linux/macOS
-  live terminal/Ollama checks and GPU-specific checks.
+- Hosted CI passed all four jobs (Ubuntu, macOS, Windows, Windows
+  installer/release verification) on PR #1 and is re-run on the final branch
+  tip. Linux/macOS live terminal/Ollama checks and GPU-specific checks remain
+  unverified.
 - A new full 20-case live evaluation on this integrated revision; earlier
   full live results and Qwen3 limitations remain in
   [BENCHMARKS.md](../BENCHMARKS.md).
 - Formal WCAG audit, screen-reader testing (NVDA, JAWS, VoiceOver, Orca), and
   manual accessibility testing with users.
-- Publication, push, tag, release or main fast-forward.
+- Publication, merge to `main`, tag, release or main fast-forward.
 
 ## Historical pre-merge branch record
 

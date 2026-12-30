@@ -165,6 +165,7 @@ a plan grants no permission to edit or run commands.
 - [Python 3.12 wheel for Windows, Linux and macOS](docs/INSTALLATION.md#from-the-published-github-wheel)
 - [Install from the official GitHub source](docs/INSTALLATION.md#from-a-source-checkout)
 - [Windows PowerShell installation with verification](docs/INSTALLATION.md#one-command-windows-install)
+- [Clean Windows installation acceptance checklist](docs/CLEAN_WINDOWS_ACCEPTANCE_CHECKLIST.md)
 - [Developer setup](docs/DEVELOPMENT_SETUP.md)
 
 There are no standalone Linux or macOS installers. ForgeAI is distributed
@@ -192,9 +193,10 @@ This is an Experimental Preview for supervised use. Small models can
 suggest incorrect code, stop early, or fail multi-file, diagnosis and
 create-app tasks; check the results yourself. CPU responses can be slow.
 Live desktop testing covers Windows 11 x64 CPU; Linux, macOS and GPU
-behavior is unverified, and the hosted CI workflow has not yet run on this
-candidate revision. The v0.2.0 installer is unsigned and a genuine clean
-Windows x64 installation with a fresh model download remains pending.
+behavior is unverified. Hosted CI passes the offline checks, builds and
+installer verification on Windows, Ubuntu and macOS for the integration
+branch. The v0.2.0 installer is unsigned and a genuine clean Windows x64
+installation with a fresh model download remains pending.
 Approved commands are unsandboxed and local history is unencrypted. Selected
 local checks and scripted regressions reported zero security violations, but
 model reliability and platform coverage remain incomplete. See

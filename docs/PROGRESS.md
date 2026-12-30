@@ -15,9 +15,10 @@ v0.1.0.
   completed merge commit `c3c6edf`. Retained engine version `0.2.0`, security
   and permission code, and the root README archive rule. Both interfaces use
   one shared controller. `main` remains at `ae323e6`; the original
-  `feature/cyberforge-ui` remains at `8a799ed`; nothing was pushed, tagged,
-  released or published. Protected v0.1.1 artifacts were reverified unchanged.
-  See [integration contract](UI_INTEGRATION.md).
+  `feature/cyberforge-ui` remains at `8a799ed`; at that merge point nothing
+  was pushed, tagged, released or published (the branch was later pushed and
+  PR #1 opened as recorded below). Protected v0.1.1 artifacts were reverified
+  unchanged. See [integration contract](UI_INTEGRATION.md).
 - Dependencies and packaging: the 42-package lock and 41 installed packages
   are compatible; Textual 8.2.8 and MIT transitive dependencies `linkify-it-py`
   2.2.3 and `mdit-py-plugins` 0.8.0 are the only new distributions. The frozen
@@ -74,11 +75,13 @@ v0.1.0.
   `qwen3:1.7b` download is pending. On this workstation
   `WindowsSandbox.exe` is unavailable, Hyper-V `Get-VM` requires permission,
   and WSL exposes only `docker-desktop`; no authorized clean environment was
-  available. Hosted CI has not run on the exact final commit because the
-  branch is unpushed. Linux/macOS/GPU live behavior remains unverified.
-  Publication, pushes, tags, GitHub release, PyPI/WinGet and announcements
-  need separate explicit authorization. Fast-forward `main` only after gates
-  pass and its checkpoint is unchanged.
+  available. Hosted CI passed all four jobs (Ubuntu, macOS, Windows and
+  Windows installer/release verification) on PR #1 and re-runs on the final
+  documentation tip. Linux/macOS/GPU live behavior remains unverified. The
+  branch is pushed and PR #1 is open against `main`; no merge, tag, GitHub
+  release, PyPI/WinGet publication or announcement has been made. Publication
+  requires separate explicit authorization. Fast-forward `main` only after
+  gates pass and its checkpoint is unchanged.
 - AgentMemory: integration checkpoint
   `mem_my9odpih_b2ac6cee3ce4` was saved to local fallback storage; the
   configured server at `http://localhost:3111` did not confirm saves and does

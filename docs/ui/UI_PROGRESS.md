@@ -138,9 +138,10 @@ medians). They measure different things and are not additive.
   backend lifecycle check is not a real installation, and development
   desktop/runner checks do not substitute for a clean host with no preinstalled
   ForgeAI, Python, uv, Ollama or weights and a consented fresh model download.
-- **Hosted CI has not run on the exact final candidate commit** because the
-  branch is unpushed. Linux/macOS live Ollama and GPU behavior remain
-  unverified; only Windows 11 x64 CPU live checks ran in this pass.
+- **Hosted CI passed all four jobs** (Ubuntu, macOS, Windows, Windows
+  installer/release verification) on PR #1 and is re-run on the final branch
+  tip. Linux/macOS live Ollama and GPU behavior remain unverified; only
+  Windows 11 x64 CPU live checks ran in this pass.
 - The integration pass ran bounded local checks, not a new full 20-case live
   evaluation. Earlier full live Qwen3 results and known multi-file, diagnosis
   and create-app limitations remain in [BENCHMARKS.md](../BENCHMARKS.md).
@@ -169,7 +170,7 @@ medians). They measure different things and are not additive.
 | Bounded local live checks with `qwen3:1.7b` | Complete locally; disposable synthetic workspaces and isolated state. |
 | Frozen payload, strict verifier, installer preflight and simulated lifecycle | Complete locally; not a genuine clean install. |
 | Genuine clean Windows x64 acceptance + fresh default-model pull | **Pending — release blocker.** Owner action: provide/authorize a clean Windows x64 machine/VM and download consent. |
-| Hosted CI on exact final commit | **Pending — branch unpushed.** Owner action: authorize push/PR and review. |
+| Hosted CI on exact final commit | **Passed on PR #1; workflows re-run on the final documentation tip.** Owner action: review final checks before merge. |
 | Linux/macOS/GPU live verification | **Pending/unverified.** |
 | Publication, tag, release, PyPI/WinGet, main fast-forward | **Not authorized/not performed.** Owner action after gates pass. |
 
@@ -179,8 +180,8 @@ medians). They measure different things and are not additive.
 - **Combined local verification:** complete for the Windows 11 x64 CPU scope
   above; no failing local gates.
 - **Release/publication readiness:** **blocked** by genuine clean Windows
-  acceptance, unrun hosted CI/cross-platform live coverage and lack of
-  publication authorization. Do not tag, publish or fast-forward `main` yet.
+  acceptance, cross-platform live coverage and lack of publication
+  authorization. Do not merge to `main`, tag or publish yet.
 
 ## 8. Historical pre-merge branch record
 

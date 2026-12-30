@@ -101,5 +101,6 @@ version-verified locked dependencies from the current environment.
   offline research tests and Windows installer verification, with pinned
   actions and read-only permissions. Check
   [Actions](https://github.com/vijayaragavan-dev/ForgeAI/actions) for runs; the
-  v0.2.0 candidate branch has not yet been pushed. Live Ollama and console
-  checks are separate; only Windows 11 x64 CPU has live evidence.
+  v0.2.0 integration branch is pushed and PR #1 is open against `main`. Live
+  Ollama and console checks are separate; only Windows 11 x64 CPU has live
+  evidence.

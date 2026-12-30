@@ -4,11 +4,12 @@
 
 **Experimental Preview · release candidate · BLOCKED on clean Windows
 acceptance · not published.** Latest published prerelease remains v0.1.0.
-Integration lives on `release/v0.2.0-integration`; the merge commit is
-`c3c6edf` (parents `ae323e6` and `8a799ed`, common base `4819d68`). No push,
-tag, GitHub release, PyPI/WinGet publication, paid service or public
-announcement has been made or is authorized by this preparation. Protected
-v0.1.1 artifacts were reverified unchanged.
+Integration lives on `release/v0.2.0-integration` (pushed to the official
+remote); the merge commit is `c3c6edf` (parents `ae323e6` and `8a799ed`,
+common base `4819d68`). PR #1 targets `main` and remains unmerged. No tag,
+GitHub release, PyPI/WinGet publication, paid service or public announcement
+has been made or is authorized by this preparation. Protected v0.1.1
+artifacts were reverified unchanged.
 
 ### Candidate summary
 
@@ -98,7 +99,9 @@ archive/installer hashes.
 1. **Genuine clean Windows x64 interactive acceptance is pending.** Use a
    genuinely clean disposable Windows x64 host with no preinstalled ForgeAI,
    Python, uv, Ollama or weights; a development desktop, hosted runner,
-   simulated backend or redirected profile is not sufficient. Count
+   simulated backend or redirected profile is not sufficient. Follow the
+   [clean Windows installation acceptance checklist](CLEAN_WINDOWS_ACCEPTANCE_CHECKLIST.md)
+   and record each result privately. Count
    interruptions/resumption as one exercise on the same machine and obtain
    consent for the single fresh default `qwen3:1.7b` download. Cover the
    existing A-J walkthrough (installer cancellation/failure/retry, PATH,
@@ -113,10 +116,11 @@ archive/installer hashes.
    WSL exposes only `docker-desktop`; no authorized clean environment exists
    yet. **Owner action:** provide/authorize a clean Windows x64 machine or VM
    and fresh model-download consent.
-2. **Hosted CI on the exact final commit has not run** because the branch
-   has not been pushed. The workflows cover three-OS offline tests, scripted
-   checks, build/verifier, installer and opt-in Windows acceptance. **Owner
-   action:** authorize push/PR and review required CI results.
+2. **Hosted CI passed on the integration branch.** All four jobs (Ubuntu,
+   macOS, Windows and Windows installer/release verification) passed on PR #1
+   and re-run on the final branch tip. The workflows cover three-OS offline
+   tests, scripted checks, build/verifier, installer and opt-in Windows
+   acceptance. **Owner action:** review the final checks before merge.
 3. **Linux, macOS and GPU live behavior remain unverified.** Hosted CI would
    cover only offline checks.
 4. **Publication requires separate explicit authorization** after gates pass:

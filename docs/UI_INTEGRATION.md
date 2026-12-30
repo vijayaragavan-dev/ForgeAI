@@ -170,7 +170,7 @@ engine runs. The UI event loop must stay responsive:
   `release/v0.2.0-integration` is `c3c6edf`, combining engine `ae323e6`
   with UI implementation `404eacc` and UI documentation at `8a799ed`. The
   original `main` remains at `ae323e6` and `feature/cyberforge-ui` remains at
-  `8a799ed`; nothing was pushed, tagged or published.
+  `8a799ed`; at merge time nothing was pushed, tagged or published.
 - The merge retained the engine's version `0.2.0`, shared controller,
   agent/task/changes/tools/security code and root README archive rule. No
   model, storage or permission logic moved into the renderer.
@@ -211,9 +211,12 @@ engine runs. The UI event loop must stay responsive:
    unverified. The mandatory genuine clean Windows x64
    install/fresh-model-pull acceptance remains pending; the simulated-backend
    lifecycle check is not a substitute.
-5. **Publication boundary — observed.** No push, tag, GitHub release,
-   PyPI/WinGet publication, paid service or public announcement was made.
-   Main was not fast-forwarded while gates remain open.
+5. **Publication boundary — observed.** At integration completion no push,
+   tag, GitHub release, PyPI/WinGet publication, paid service or public
+   announcement had been made. The branch was later pushed and PR #1 opened
+   for hosted verification and review; no tag, release, PyPI/WinGet
+   publication, merge or announcement has been made, and `main` was not
+   fast-forwarded while gates remain open.
 
 ## 8. Verification and packaging evidence (2026-12-30)
 
@@ -265,8 +268,9 @@ engine runs. The UI event loop must stay responsive:
 - **Blocked/remaining:** genuine clean Windows x64 interactive acceptance
   with a fresh default-model download (Windows Sandbox executable absent;
   Hyper-V VM query denied; WSL has only `docker-desktop`; no authorized clean
-  environment yet), hosted CI on the exact final commit (branch unpushed),
-  Linux/macOS/GPU live verification, and explicit publication authorization.
+  environment yet), Linux/macOS/GPU live verification, and explicit
+  publication authorization. Hosted CI passed all four jobs (Ubuntu, macOS,
+  Windows, Windows installer) on PR #1 and re-runs on the final branch tip.
   AgentMemory server saves were not confirmed on
   `http://localhost:3111`; checkpoints were written to local fallback records
   that the server does not read. Git and tracked docs are authoritative.

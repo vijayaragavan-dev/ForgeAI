@@ -12,7 +12,9 @@ is still pending, so no v0.2.0 download, tag or release asset exists. The
 v0.2.0 candidate bundles the CyberForge interface as the default on compatible
 real TTYs and keeps the classic interface via `--ui classic`. Run it from a
 [source checkout](DEVELOPMENT_SETUP.md) or a locally built wheel; do not
-expect the superseded v0.1.1 installer to install v0.2.0.
+expect the superseded v0.1.1 installer to install v0.2.0. For validation on a
+clean computer, use the
+[clean Windows installation acceptance checklist](CLEAN_WINDOWS_ACCEPTANCE_CHECKLIST.md).
 
 ## Windows x64 installer
 
