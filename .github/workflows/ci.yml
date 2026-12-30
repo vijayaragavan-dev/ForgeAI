@@ -43,6 +43,11 @@ jobs:
       - run: uv run --locked pytest -q --cov=forgeai --cov-fail-under=80
       - run: uv run --locked python scripts/benchmark.py
       - run: uv run --locked python scripts/evaluate.py
+      - name: Check the four separate offline transfer cases
+        run: >-
+          uv run --locked python -c "from scripts.evaluate import variations;
+          results = variations('scripted', live=False); print(results);
+          raise SystemExit(0 if len(results) == 4 and all(results.values()) else 1)"
       - run: uv build
       - run: uv run --locked python scripts/verify_release.py --tool-install
 
@@ -53,6 +58,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Offline snapshot tests read the pinned historical commit.
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
@@ -64,6 +71,7 @@ jobs:
       - run: uv lock --check
       - run: uv pip check
       - run: uv run --locked pytest -q tests/test_installer.py tests/test_installer_gui.py
+      - run: uv run --locked python -m pytest -q research/kaggle
       - run: uv build
       - run: uv run --locked python scripts/build_windows_installer.py
       - run: uv run --locked python scripts/verify_release.py --windows-installer

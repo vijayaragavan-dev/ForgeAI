@@ -156,6 +156,19 @@ def verify_windows_installer(directory, *, required):
                 len(app.namelist()) == payload["files"] and app.testzip() is None,
                 "corrupt installer payload",
             )
+            css = "forgeai/tui/cyberforge.tcss"
+            check(
+                app.read("_internal/" + css) == (ROOT / "src" / css).read_bytes(),
+                "CyberForge stylesheet mismatch",
+            )
+            check("_internal/python312.dll" in app.namelist(), "missing Python runtime")
+            for name in ("textual", "linkify-it-py", "mdit-py-plugins"):
+                dist = importlib.metadata.distribution(name)
+                check(
+                    app.read(f"licenses/{name}-{dist.version}/LICENSE")
+                    == dist.read_text("licenses/LICENSE").encode(),
+                    f"missing or incorrect {name} license",
+                )
             for notice in (ROOT / "licenses" / "windows").glob("LICENSE.*.txt"):
                 check(
                     app.read(notice.relative_to(ROOT).as_posix())
@@ -253,7 +266,10 @@ def tracked_sources():
             ".gitignore",
             ".python-version",
         } or re.fullmatch(
-            r"(?:scripts|src/forgeai|tests)/[^/]+\.py|docs/[^/]+\.md", path
+            r"(?:scripts|src/forgeai|tests)/[^/]+\.py|docs/[^/]+\.md"
+            r"|src/forgeai/tui/(?:(?:dialogs|screens|themes|widgets)/)?\w+\.py"
+            r"|src/forgeai/tui/cyberforge\.tcss",
+            path,
         ):
             sources[path] = source.read_bytes()
     check(SCREENSHOTS <= sources.keys(), "missing reviewed terminal captures")
@@ -362,6 +378,10 @@ if not pathlib.Path(dist.locate_file('')).resolve().is_relative_to(target):
     raise SystemExit('Unexpected metadata origin')
 if dist.version != os.environ['FORGEAI_VERIFY_VERSION']:
     raise SystemExit('Unexpected installed version')
+from forgeai.tui.app import CyberForgeApp
+css = target / 'forgeai' / 'tui' / CyberForgeApp.CSS_PATH
+if not css.is_file() or not css.read_bytes():
+    raise SystemExit('Installed CyberForge stylesheet missing')
 entry, = dist.entry_points.select(group='console_scripts', name='forgeai')
 sys.argv[0] = 'forgeai'
 entry.load()()
@@ -496,7 +516,7 @@ def smoke(wheel, live):
         print(
             f"PASS: {sys.platform} {VERSION}, clean target with --no-deps, "
             f"{len(locked)} locked dependencies verified, isolated import, "
-            "console launcher, help, config, non-TTY denial"
+            "CyberForge import and stylesheet, console launcher, help, config, non-TTY denial"
         )
         if live:
             check(

@@ -1,7 +1,7 @@
 # Third-party software
 
-This is a dependency inventory for the v0.1.1 development lock, checked
-against installed metadata on 2026-12-26. It is not a license grant for
+This is a dependency inventory for the v0.2.0 development lock, with the
+CyberForge additions checked on 2026-12-30. It is not a license grant for
 third-party packages or models. ForgeAI's own original code is licensed under
 the MIT License (see [LICENSE](LICENSE)); the wheel does not vendor these
 third-party packages. Each separately installed distribution carries its own
@@ -12,6 +12,7 @@ again after any dependency or version change.
 | Component | License indicated by installed metadata or license file |
 |---|---|
 | ollama (Python client), platformdirs, pydantic, rich, typer | MIT |
+| textual 8.2.8, linkify-it-py 2.2.3, mdit-py-plugins 0.8.0 | MIT; retain all notices, including both attributions in linkify-it-py |
 | pathspec | MPL-2.0 |
 | prompt-toolkit | BSD-3-Clause |
 | annotated-doc, annotated-types, anyio, h11, markdown-it-py, mdurl, pydantic-core, typing-inspection, wcwidth | MIT |

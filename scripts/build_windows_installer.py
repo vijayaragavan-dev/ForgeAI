@@ -185,6 +185,15 @@ def build_app(entries: dict[str, Path]) -> Path:
         extra=[
             "--add-data",
             f"{ROOT / 'THIRD_PARTY_NOTICES.md'}{os.pathsep}forgeai",
+            "--add-data",
+            f"{SRC / 'forgeai/tui/cyberforge.tcss'}{os.pathsep}forgeai/tui",
+            # Textual loads widgets and drivers dynamically.
+            "--collect-submodules",
+            "textual",
+            "--collect-data",
+            "textual",
+            "--copy-metadata",
+            "textual",
             "--exclude-module",
             "tkinter",
             "--exclude-module",
@@ -234,8 +243,9 @@ def runtime_licenses() -> dict[str, Path]:
         files[relative] = ROOT / relative
     packages = (
         "annotated-doc annotated-types anyio certifi colorama h11 httpcore httpx idna "
-        "markdown-it-py mdurl ollama packaging pathspec platformdirs prompt-toolkit pydantic "
-        "pydantic-core pygments rich shellingham typer typing-extensions "
+        "linkify-it-py markdown-it-py mdit-py-plugins mdurl ollama packaging pathspec "
+        "platformdirs prompt-toolkit pydantic pydantic-core pygments rich shellingham "
+        "textual typer typing-extensions "
         "typing-inspection wcwidth pyinstaller pyinstaller-hooks-contrib"
     )
     for name in packages.split():

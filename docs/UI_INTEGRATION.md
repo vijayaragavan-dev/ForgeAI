@@ -1,10 +1,9 @@
 # Engine / CyberForge UI integration contract
 
-Status: v0.2.0 engine readiness baseline (2026-12-29). The separate
-`feature/cyberforge-ui` worktree is unmerged, incomplete (it does not yet
-contain `run_cyberforge` or a `CyberUI` implementation), and is not part of
-the v0.2.0 candidate. This document defines the stable engine surface and the
-requirements an alternative UI must satisfy before integration.
+Status: **v0.2.0 CyberForge Edition, experimental integration candidate**
+(2026-12-30). `forgeai.tui.run_cyberforge` starts the Textual application.
+`CyberUI` adapts the shared controller to the event loop. The contract below
+applies to both the new interface and the classic fallback.
 
 ## 1. Authority and security boundary
 
@@ -30,16 +29,13 @@ It must not hold or grant authority:
 - A UI must not call `Workspace`, `Registry`, `Store`, `LocalModel` or
   subprocess/network APIs to perform work itself. It may use read-only
   presentation helpers and must drive work through the shared CLI controller.
-- Existing approved runtime dependencies stay `ollama`, `typer`, `rich`,
-  `prompt-toolkit`, `pydantic`, `pathspec` and `platformdirs`. The UI worktree
-  proposes adding `textual>=8.2,<9` and changes `pyproject.toml`/`uv.lock`;
-  accepting that dependency requires explicit owner approval and a verified
-  classic fallback when Textual is absent or disabled.
+- Textual (`>=8.2,<9`) joins the approved runtime dependencies. The lock
+  adds Textual 8.2.8, linkify-it-py 2.2.3 and mdit-py-plugins 0.8.0.
+  The classic path still works when Textual is absent or disabled.
 
 ## 2. Controller and routing contract
 
-On v0.2.0 `main`, `cli.interactive(plain=None, workspace=None)` owns the
-interactive loop. The unmerged UI worktree refactors this into:
+`cli.interactive` selects a renderer. Both paths enter:
 
 ```python
 def run_interactive(ui, *, workspace=None, app_version=None):
@@ -49,7 +45,7 @@ def run_interactive(ui, *, workspace=None, app_version=None):
 The classic `TerminalUI` and any CyberForge UI must run through the same
 `run_interactive` controller so modes, commands, workspace switching, startup,
 approvals, sessions, undo, cancellation and metrics have one implementation.
-The worktree also adds `--ui cyberforge|classic`, `FORGEAI_UI`, routing helpers
+The CLI supports `--ui cyberforge|classic`, `FORGEAI_UI`, routing helpers
 (`_should_use_cyberforge`, `_real_tty`, `_ui_mode`, `_tui_environment_allows`)
 and optional presentation hooks (`set_workspace`, `theme_usage`). Integration
 must preserve these rules:
@@ -170,19 +166,16 @@ engine runs. The UI event loop must stay responsive:
 
 ## 6. v0.2.0 compatibility snapshot
 
-- Engine files changed since the UI worktree base `4819d68` are only
-  `src/forgeai/agent.py`, `src/forgeai/changes.py`, `src/forgeai/task.py` and
-  `src/forgeai/tools.py`. The classic `ui.py`, `cli.py`, `startup.py`,
-  `storage.py`, `model.py`, `config.py`, `context.py` and `workspace.py` are
-  unchanged on `main`, so the branch's `cli.py` refactor is expected to rebase
-  cleanly; verify with tests after rebase.
+- The common base is `4819d68`. Integration combines engine `ae323e6`
+  with UI implementation `404eacc` and documentation at `8a799ed`.
+  The CLI refactor preserves the engine's agent, task, changes and tools
+  modules. No model, storage or permission logic moved into the renderer.
 - v0.2.0 bumped version metadata to `0.2.0` in `pyproject.toml`,
   `src/forgeai/__init__.py` and `uv.lock`, and setup User-Agent strings to
   `ForgeAI-Setup/0.2.0`. No runtime dependency, protocol schema, approval,
   storage or security gate changed for the version bump.
-- Keep the UI worktree isolated until explicitly authorized. Do not copy,
-  merge, cherry-pick or publish the UI branch, and do not rebuild or alter the
-  protected v0.1.1 artifacts in `dist/`.
+- Stage v0.2.0 artifacts separately from the protected v0.1.1 set.
+  Integration is local; publication needs separate authorization.
 
 ## 7. Integration and release gates
 

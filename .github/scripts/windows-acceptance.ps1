@@ -7,7 +7,10 @@ $root = Join-Path $env:LOCALAPPDATA 'Programs\ForgeAI'
 $state = Join-Path $env:LOCALAPPDATA 'ForgeAI'
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ForgeAI'
 $link = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\ForgeAI.lnk'
-$setup = (Resolve-Path 'dist\ForgeAI-Setup-v0.1.1-windows-x64.exe').Path
+$version = (Get-Content -Raw 'build\installer\artifact-manifest.json' | ConvertFrom-Json).version
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid installer version' }
+$env:FORGEAI_ACCEPT_VERSION = $version
+$setup = (Resolve-Path -LiteralPath "dist\ForgeAI-Setup-v$version-windows-x64.exe").Path
 $cli = Join-Path $root 'forgeai.exe'
 $remove = Join-Path $root 'ForgeAI-Uninstall.exe'
 $oldPath = $env:PATH
@@ -33,9 +36,10 @@ function Invoke-Setup([string[]]$options, [bool]$expectSuccess = $true) {
 }
 function Check-Install {
     $registration = Get-ItemProperty -LiteralPath $key
-    Require ($registration.InstallLocation -eq $root -and $registration.DisplayVersion -eq '0.1.1' -and
+    Require ($registration.InstallLocation -eq $root -and $registration.DisplayVersion -eq $version -and
         $registration.UninstallString -eq "`"$remove`"" -and (Test-Path -LiteralPath $remove)) 'registered uninstaller and folder'
     Require ((Test-Path -LiteralPath $cli) -and (Test-Path -LiteralPath "$root\_internal\python312.dll")) 'application and private Python runtime'
+    Require (Test-Path -LiteralPath "$root\_internal\forgeai\tui\cyberforge.tcss") 'CyberForge stylesheet installed'
     Require (Test-Path -LiteralPath $link) 'Start Menu shortcut created'
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
     Require ($shortcut.TargetPath -eq $cli -and $shortcut.WorkingDirectory -eq $HOME) 'shortcut opens from home'
@@ -47,10 +51,10 @@ function Check-Install {
         & $shell -NoProfile -NonInteractive -Command @'
 $ErrorActionPreference = 'Stop'
 if ((Get-Command forgeai).Source -ne "$env:LOCALAPPDATA\Programs\ForgeAI\forgeai.exe") { throw 'Wrong launcher' }
-if ((forgeai --version) -ne '0.1.1' -or $LASTEXITCODE) { throw 'Wrong executable version' }
+if ((forgeai --version) -ne $env:FORGEAI_ACCEPT_VERSION -or $LASTEXITCODE) { throw 'Wrong executable version' }
 $help = forgeai
 if ($LASTEXITCODE -or !($help -match 'Usage')) { throw 'Redirected invocation did not show help' }
-Write-Host 'PASS: new PowerShell from home resolved the installed executable; version 0.1.1 and redirected help'
+Write-Host "PASS: new PowerShell from home resolved the installed executable; version $env:FORGEAI_ACCEPT_VERSION and redirected help"
 '@
         Require ($LASTEXITCODE -eq 0) 'new PowerShell'
     } finally {

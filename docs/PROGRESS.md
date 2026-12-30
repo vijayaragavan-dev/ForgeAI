@@ -3,6 +3,26 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
+## v0.2.0 CyberForge Edition integration · 2026-12-30
+
+- Resumed the existing merge of `8a799ed` into `ae323e6` on
+  `release/v0.2.0-integration` (base `4819d68`). Retained engine version
+  0.2.0 and the root README archive rule. Both interfaces use one controller.
+  See [integration contract](UI_INTEGRATION.md).
+- Verified the 42-package lock, 41 compatible installed packages and three
+  new MIT-licensed distributions. Included their notices and CyberForge's
+  stylesheet in the frozen application. Updated the strict archive checks,
+  installed-wheel smoke and Windows acceptance version checks.
+- Windows x64, Python 3.12.16: **616 passed, 1 skipped, 85.60% coverage**
+  (Windows normalizes a ZIP name); 62 separate offline research checks passed.
+  Ruff lint/format passed. Scripted benchmark 7/7, fixed evaluation 20/20
+  (156/156 assertions, 19/19 valid tool calls, no unnecessary calls or security
+  violations, one policy rejection), separate variations 4/4. The temporary
+  wheel and sdist passed content and clean-target checks with 40 locked
+  dependencies. The frozen application displayed recovery with Ollama stopped.
+- The clean Windows walkthrough remains a prerequisite for release. Preserve
+  the original branch tips and protected v0.1.1 artifacts pending acceptance.
+
 ## Phase 24 · v0.2.0 engine readiness · 2026-12-29
 
 - Completed the focused v0.2.0 readiness pass without new controller tuning,
