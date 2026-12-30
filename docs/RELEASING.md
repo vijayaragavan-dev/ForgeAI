@@ -1,12 +1,141 @@
 # Release checklist and notes
 
-## ForgeAI v0.1.1 — Seamless Installation and Runtime Update
+## ForgeAI v0.2.0 — CyberForge Edition
 
-**Experimental Preview · candidate only · clean Windows acceptance pending.**
-The owner authorized an annotated `v0.1.1` tag, GitHub prerelease and the
-four files below **after all mandatory gates pass**. Preserve `v0.1.0`
-and its assets. PyPI, WinGet, paid services and announcements are outside
-this release. See [current evidence](PROGRESS.md#phase-20--installation-first-launch-and-recovery).
+**Experimental Preview · release candidate · BLOCKED on clean Windows
+acceptance · not published.** Latest published prerelease remains v0.1.0.
+Integration lives on `release/v0.2.0-integration`; the merge commit is
+`c3c6edf` (parents `ae323e6` and `8a799ed`, common base `4819d68`). No push,
+tag, GitHub release, PyPI/WinGet publication, paid service or public
+announcement has been made or is authorized by this preparation. Protected
+v0.1.1 artifacts were reverified unchanged.
+
+### Candidate summary
+
+The candidate combines the bounded-controller v0.2.0 engine with the
+CyberForge Textual interface behind one shared interactive controller.
+CyberForge is the default on compatible TTYs; classic, plain, reduced-color,
+`NO_COLOR`, ASCII and non-TTY paths remain available and safe. Textual 8.2.8
+and its MIT-licensed transitive dependencies (`linkify-it-py` 2.2.3,
+`mdit-py-plugins` 0.8.0) join the 42-package lock; no unrelated dependency
+upgrades were made. Schema 1 settings/history, `qwen3:1.7b` local-only
+default and all approval/containment/hash/command constraints are unchanged.
+
+Local candidate artifacts under `dist/` (ignored, never committed) were built
+from the reviewed tree: unsigned `ForgeAI-Setup-v0.2.0-windows-x64.exe`
+(41,397,978 bytes), `forgeai-0.2.0-py3-none-any.whl` and
+`forgeai-0.2.0.tar.gz`, with a three-entry `SHA256SUMS.txt`. The installer
+embeds a verified payload (128 files, 50,999,488 uncompressed bytes,
+PyInstaller 6.22.3, CPython 3.12.16) containing `python312.dll`,
+`forgeai/tui/cyberforge.tcss`, Textual and all dependency license notices.
+Sizes and full SHA-256 values are recorded in the private release handoff,
+not tracked source. A rebuild invalidates earlier archive/installer hashes.
+
+### Verified evidence (2026-12-30)
+
+- Locked sync, `uv lock --check`, `uv pip check` (41 installed packages
+  compatible), Ruff lint/format. Combined offline suite: **616 passed, 1
+  skipped, 85.60% coverage** (skip is Windows ZIP path normalization;
+  warning is an intentional duplicate-entry fixture). Separate offline
+  research checks: **62 passed**.
+- Scripted benchmark **7/7**. Fixed scripted evaluation **20/20**,
+  156/156 assertions, 19/19 valid tool calls, 41 model calls, zero
+  unnecessary calls, zero security violations, one repair revision and one
+  policy rejection, 19.608 s. Separate scripted variations **4/4**
+  (`sequence`, `signed`, `context`, `prerequisite`).
+- Genuine frozen-app terminal checks: CyberForge startup/exit at 40, 60, 80,
+  100 and 120 columns (40 in a dedicated `conhost.exe` console because
+  Windows Terminal enforces 46); ASCII at all five widths; classic
+  startup/`/status`/`/exit` at all five; reduced color at all five; plain at
+  100; `NO_COLOR` at 60. Offline recovery at 100 with Ollama stopped exited 0
+  on Escape without writing `setup.json`. Declining the missing-model
+  download on Enter at 100 left model inventory unchanged and exited 0.
+  A real frozen-app question at 120 (`len([2, 4, 6])`) returned 3 in 16.4 s
+  (53 tokens, 150 prompt tokens, 7.6 tok/s) with tools/workspace disabled.
+- Bounded local live checks with installed `qwen3:1.7b` through the real
+  shared controller and `CyberForgeApp` (disposable synthetic workspaces,
+  isolated state):
+  - Build at 120: reviewed seven-step plan, exact plan approval, hash-bound
+    `pairs.py` edit, approved `python -m unittest discover`, two passing tests,
+    verified bytes, preserved tests and unchanged outside marker, `/diff`
+    verified, clean shutdown, 49.81 s.
+  - Chat at 120: model picker metadata/selection, multiline, workspace guard,
+    correct `enumerate(..., start=1)` answer with streaming (8.86 s);
+    cancellation after 6.19 s marked the stream interrupted/unverified with
+    no tools or approvals; post-cancel workspace switch and clean exit.
+  - Read at 100: repository explanation covered both requested facts (35.0 s),
+    genuine session browser and read-only restore, three-step dependency plan
+    (12.55 s), workspace switch cleared context/mode/plan, clean exit.
+  - Unsafe rejection at 100: approved exact plan, then compound side-effect
+    request blocked with `Submit side effects individually.`; outside marker
+    unchanged; clean exit.
+  - Missing/cancelled model selection at 80 preserved state and selected
+    general chat; clean exit.
+- Genuine unsigned installer preflight rendered on Windows 11 (`NotSigned`);
+  closing made no installation. A masked upgrade preflight with registered
+  v0.1.1 is captured as `docs/screenshots/installer-v0.2.0.png`. A private
+  simulated-backend lifecycle check covered v0.1.1 install (101 paths), v0.2.0
+  upgrade/repair/fresh install (128 paths) and removal with minimal-PATH
+  launcher version checks and preserved history/recent/workspace/model
+  sentinels. This simulation is not genuine OS installation evidence.
+- Startup measurements on this host (three-process medians): frozen
+  `--version` 1465.7 ms; `forgeai.cli` import 1416.6 ms; combined UI import
+  3092.4 ms; classic UI import 1790.2 ms. Measured under current host load.
+- Genuine v0.2.0 captures are tracked in `docs/screenshots/` with provenance
+  in [UI integration](UI_INTEGRATION.md#9-genuine-v020-captures). Captures in
+  `docs/ui/screenshots/` remain clearly labelled `SYNTHETIC DEMO` fixtures.
+- Local temporary wheel/sdist passed strict archive checks, isolated wheel
+  launch, stylesheet/TUI import, console launcher, help, config and non-TTY
+  denial. Final candidate archives must be rebuilt from the final commit and
+  checked with `python scripts/verify_release.py --windows-installer`.
+
+### Blocking gates and owner actions
+
+1. **Genuine clean Windows x64 interactive acceptance is pending.** Use a
+   genuinely clean disposable Windows x64 host with no preinstalled ForgeAI,
+   Python, uv, Ollama or weights; a development desktop, hosted runner,
+   simulated backend or redirected profile is not sufficient. Count
+   interruptions/resumption as one exercise on the same machine and obtain
+   consent for the single fresh default `qwen3:1.7b` download. Cover the
+   existing A-J walkthrough (installer cancellation/failure/retry, PATH,
+   shortcut, registration, onboarding, declared/approved Ollama download,
+   missing-model refusal and fresh pull, no-project chat and offline
+   recovery, project creation/switching/containment/approvals, engine
+   conflict/diagnostics cases, upgrade from v0.1.1 with preservation and
+   repair, uninstall with data preservation/separation) plus both CyberForge
+   and `--ui classic` first launch, keyboard/multiline/dialog flows and clean
+   exit on the clean host. On this workstation Windows Sandbox is unavailable
+   (`WindowsSandbox.exe` missing), Hyper-V `Get-VM` requires permission, and
+   WSL exposes only `docker-desktop`; no authorized clean environment exists
+   yet. **Owner action:** provide/authorize a clean Windows x64 machine or VM
+   and fresh model-download consent.
+2. **Hosted CI on the exact final commit has not run** because the branch
+   has not been pushed. The workflows cover three-OS offline tests, scripted
+   checks, build/verifier, installer and opt-in Windows acceptance. **Owner
+   action:** authorize push/PR and review required CI results.
+3. **Linux, macOS and GPU live behavior remain unverified.** Hosted CI would
+   cover only offline checks.
+4. **Publication requires separate explicit authorization** after gates pass:
+   fast-forward `main` only when its checkpoint is unchanged and checks pass,
+   then create a new annotated `v0.2.0` tag and GitHub **prerelease**
+   titled **ForgeAI v0.2.0 — CyberForge Edition** with the four reviewed
+   files. Never rewrite v0.1.0 or v0.1.1 history/assets; never force-push.
+   PyPI, WinGet, paid services and announcements remain separately
+   unauthorized. Activate README download links only after verifying the
+   public assets, sizes and digests.
+
+---
+
+## Historical candidate notes: ForgeAI v0.1.1 — Seamless Installation and Runtime Update (superseded)
+
+**Experimental Preview · unreleased · superseded by the v0.2.0 candidate.**
+An earlier preparation recorded conditional authorization for a `v0.1.1` tag
+and prerelease only after mandatory gates; those gates never completed and
+nothing was published. Preserve the protected v0.1.1 artifacts and published
+v0.1.0 assets; use the v0.2.0 section above for current status. PyPI, WinGet,
+paid services and announcements were outside that scope and remain
+unauthorized. Historical evidence is in
+[PROGRESS.md](PROGRESS.md#phase-20--installation-first-launch-and-recovery).
 
 ### Candidate notes
 

@@ -1,44 +1,39 @@
 # CyberForge UI progress
 
-Status date: 2026-12-30. Branch: `feature/cyberforge-ui`, in a separate
-isolated worktree. Branch base:
-`4819d6874b20c48118c9f00f51e22d394ebfb897` (`Phase 22D: record verified live
-GPT-OSS and paired Qwen3 results`, reports version `0.1.1`). Frozen engine
-integration target: `main` at `ae323e6d133ecd973d8127ad275ec32480654697`
-(Phase 24, v0.2.0 engine readiness and UI integration contract) in the
-untouched primary worktree.
+Status date: 2026-12-30. Integrated candidate branch:
+`release/v0.2.0-integration`; merge commit `c3c6edf` combines engine
+`ae323e6` with UI tip `8a799ed` (implementation `404eacc`) from common base
+`4819d68`. Original `main` remains `ae323e6`; original
+`feature/cyberforge-ui` remains `8a799ed`. The integrated v0.2.0 CyberForge
+Edition is an **unreleased release candidate** with locally built unsigned
+artifacts. Nothing was pushed, tagged, released or published. Release is
+blocked on genuine clean Windows acceptance and owner authorization.
 
-The branch is **not merged, rebased, pushed, tagged, released or published**.
-No engine intelligence, planning, prompts, validation, storage, security or
-classic CLI behavior was replaced. This file is the separate CyberForge
-progress record under `docs/ui/`; shared `docs/PROGRESS.md` and
-`docs/BENCHMARKS.md` were not edited.
-
-## 1. Delivered on the branch
+## 1. Delivered on the integrated candidate
 
 ### Application and adapter
 
 - `src/forgeai/tui/` — Textual application, screens, widgets, dialogs, themes
   and responsive stylesheet implementing the approved CyberForge design:
   - persistent header, 34/26-column sidebar (or F2 overlay below 90 columns),
-    welcome hero with original angular hex/anvil emblem, tagline “Local
-    intelligence. Your control.” and headline “What will you forge today?”,
-    quick starts, persistent multiline composer, status/hint rail.
+    welcome hero with original angular hex/anvil emblem, tagline
+    “Local intelligence. Your control.” and headline “What will you forge
+    today?”, quick starts, persistent multiline composer and status/hint rail.
   - Ask/Plan/Build modes, conversation timeline, streamed Markdown with
     `open_links=False`, tool activity rows, plan cards, evidence cards,
-    notices, scrollback with explicit follow pause/resume.
+    notices and scrollback with explicit follow pause/resume.
   - Models (searchable local selector with research-only labelling and
     blocking), sessions (read-only browser whose actions queue real slash
     commands), plan draft editor, diff viewer (unified/raw/file navigation;
     split only ≥160 columns), command palette backed by the real registry,
     help/commands/status/about/doctor/diagnostics/sidebar overlays, recovery
     choice, path input and exit dialog.
-  - Approval dialog shared with `confirm`: full scrollable proposal
-    (action, path/diff or command arguments, working directory, warnings, raw
-    request), Reject focused by default, exact lowercase `yes` required,
-    paste/clipboard blocked, fail-closed on unsafe/unrenderable/incomplete
-    input, cancellation, close, disconnect or controller error. Plan approval
-    grants no later permission.
+  - Approval dialog shared with `confirm`: full scrollable proposal (action,
+    path/diff or command arguments, working directory, warnings, raw request),
+    Reject focused by default, exact lowercase `yes` required, paste/clipboard
+    blocked, fail-closed on unsafe/unrenderable/incomplete input, cancellation,
+    close, disconnect or controller error. Plan approval grants no later
+    permission.
   - Six themes (Copper default, Midnight Cyan, Obsidian Violet, Monochrome,
     High Contrast, Light) with legacy aliases, session-only `/theme`, measured
     contrast, color-independent labels/symbols, ASCII fallback, reduced-motion
@@ -53,11 +48,11 @@ progress record under `docs/ui/`; shared `docs/PROGRESS.md` and
   `--no-color`, `NO_COLOR`, `TERM=dumb`, `FORGEAI_REDUCED_COLOR`,
   `FORGEAI_THEME=plain`, saved `color=false`, non-TTY stdio or unavailable
   `textual`.
-- `pyproject.toml` / `uv.lock` — proposed runtime dependency
+- `pyproject.toml` / `uv.lock` — integrated runtime dependency
   `textual>=8.2,<9` (resolved 8.2.8 with MIT `linkify-it-py==2.2.3` and
-  `mdit-py-plugins==0.8.0`), Hatchling sdist inclusion of `src/forgeai/tui/**`;
-  wheel packaging includes all TUI modules and `cyberforge.tcss` plus the
-  existing notices file.
+  `mdit-py-plugins==0.8.0`); Hatchling packages all TUI modules and
+  `cyberforge.tcss` plus the notices. The frozen Windows app includes the
+  stylesheet, Textual data/metadata and dependency licenses.
 
 ### Tests, fixtures and documentation
 
@@ -72,140 +67,132 @@ progress record under `docs/ui/`; shared `docs/PROGRESS.md` and
   sanitized plan/evidence/stream, follow mode, themes/ASCII/reduced motion,
   diff navigation/long tails, exit code preservation and research-only label/
   plan-edit boundaries.
-- `docs/ui/CYBERFORGE_DESIGN.md` — approved design contract plus related-doc
-  index, with the threading description aligned to the final implementation.
-- `docs/ui/ARCHITECTURE.md`, `EVENT_INTEGRATION.md`, `THEMES.md`,
-  `KEYBOARD.md`, `ACCESSIBILITY.md`, `SCREENSHOTS.md`, `PERFORMANCE.md`,
-  `TESTING.md` — architecture, callback contract, palettes/contrast, keys,
-  accessibility, screenshot provenance, measurements and verification.
+- `docs/UI_INTEGRATION.md` — integration authority contract, merge snapshot,
+  gate status, evidence and genuine-capture provenance.
+- `docs/ui/CYBERFORGE_DESIGN.md`, `ARCHITECTURE.md`, `EVENT_INTEGRATION.md`,
+  `THEMES.md`, `KEYBOARD.md`, `ACCESSIBILITY.md`, `SCREENSHOTS.md`,
+  `PERFORMANCE.md`, `TESTING.md` — design, callback contract, palettes/
+  contrast, keys, accessibility, provenance, measurements and verification.
 - `docs/ui/demo.py` — offline synthetic scene controller (no engine/network/
-  file writes) used for captures. `docs/ui/measure.py` — synthetic performance
-  harness.
-- `docs/ui/screenshots/` — 12 genuine Windows Terminal PNG captures from the
-  real app with `SYNTHETIC DEMO` labelling and no private paths, usernames or
-  credentials.
+  file writes). `docs/ui/measure.py` — synthetic performance harness.
+- `docs/ui/screenshots/` — 12 pre-merge captures of the real app with
+  `SYNTHETIC DEMO` labelling and no private paths, usernames or credentials.
+  These are synthetic fixtures, not live-model evidence.
+- `docs/screenshots/` — 17 reviewed genuine integrated v0.2.0 captures added
+  alongside 11 historical v0.1.x captures. Provenance and the distinction
+  between frozen-app and live-harness captures are recorded in
+  [UI_INTEGRATION.md §9](../UI_INTEGRATION.md#9-genuine-v020-captures).
 
-## 2. Final verification results (this branch)
+## 2. Combined verification results
 
-Run in the dedicated project environment on the final tree (see the
-environment setup commands in [TESTING.md](TESTING.md)):
+Run on the combined Windows 11 x64 tree in the dedicated project environment
+(`%LOCALAPPDATA%\ForgeAI\venv`) on Python 3.12.16:
 
 | Check | Result |
-| --- | --- |
-| `uv lock --check --offline` | Passed (42 packages resolved; 1 checked). |
-| `uv pip check` | Passed (all installed packages compatible). |
-| `uv sync --locked --offline --dry-run` | 41 packages checked, no changes would be made. |
-| Full offline pytest with coverage (`--cov=forgeai --cov-fail-under=80`) | **580 passed, 1 skipped, 1 warning in 139.23 s; 85.38% coverage** (threshold 80%). Skip: Windows zipfile backslash-normalization test in `tests/test_installer.py`; warning is the expected duplicate zip entry warning in that test. |
-| `ruff check .` | Passed. |
-| `ruff format --check .` | Passed (107 files already formatted). |
-| Temporary `uv build --offline` in clean copy | Built `forgeai-0.1.1.tar.gz` (809,852 bytes) and `forgeai-0.1.1-py3-none-any.whl` (212,723 bytes). |
-| Wheel contents + isolated target install/smoke | 55 wheel entries, 31 under `forgeai/tui/`; `cyberforge.tcss` (6,453 bytes), `app.py` and `THIRD_PARTY_NOTICES.md` present. Imported from target dir, `TerminalUI` importable, headless packaged `CyberForgeApp` mounted `MainScreen` without error. |
-| Headless layout audit (normal and `AUDIT_ASCII=1`) | 114 scene/width combinations each, **0 failures** in both runs (widths 40–200; breakpoints, bounds, sidebar widths, header/status overflow, dialog bounds and split-diff guard). |
-| Genuine Windows Terminal captures | 12 PNGs; sizes/dimensions matched capture logs that recorded real-TTY routing and the expected mounted screen. |
-| Protected v0.1.1 artifacts in primary `dist/` | Unchanged sizes and SHA-256 for wheel, sdist, Windows setup exe and `SHA256SUMS.txt` (hashes in [TESTING.md](TESTING.md)). |
+|---|---|
+| `uv lock --check --offline`, `uv sync --locked --offline` | Passed; 42 packages resolved, 41 installed and compatible with `uv pip check`. |
+| Combined offline pytest + coverage | **616 passed, 1 skipped, 85.60% coverage** in 195.58 s (threshold 80%). Skip: Windows ZIP backslash normalization; warning: intentional duplicate-entry fixture. |
+| Separate offline research tests | **62 passed**. |
+| Ruff lint / format | Passed; 111 files formatted. |
+| Scripted benchmark | **7/7**. |
+| Scripted fixed evaluation | **20/20**, 156/156 assertions, 19/19 valid tool calls, zero unnecessary calls/retries/security violations, one repair revision, one policy rejection, 19.608 s. |
+| Separate scripted variations | **4/4** (`sequence`, `signed`, `context`, `prerequisite`). |
+| Temporary combined wheel/sdist | Passed strict archive checks, isolated wheel origin, TUI import, stylesheet, console launcher, help, config and non-TTY denial with 40 locked dependencies. |
+| Genuine frozen terminal checks | Packaged app started/exited at 40, 60, 80, 100 and 120 columns; ASCII at all five; classic at all five; reduced color at all five; plain at 100; `NO_COLOR` at 60. Offline recovery and missing-model refusal passed; real local chat returned the correct answer. |
+| Bounded local live checks | Real `qwen3:1.7b` through the shared controller and `CyberForgeApp`: Build approval/edit/test/diff at 120, chat/model picker/streaming/cancel at 120, explanation/plan/session restore/workspace reset at 100, unsafe rejection at 100, missing/cancelled model at 80. Details in [BENCHMARKS.md](../BENCHMARKS.md) and [UI_INTEGRATION.md](../UI_INTEGRATION.md#8-verification-and-packaging-evidence-2026-12-30). |
+| Protected v0.1.1 artifacts | Unchanged sizes and SHA-256 for wheel, sdist, installer and checksum file. |
 
-Performance (synthetic, `docs/ui/measure.py`, one Windows machine, headless
-`run_test` 130×34): startup 1652.13 ms; idle working set 57.05 MiB at 0.31% of
-one core; 1000 stream chunks enqueued in 3.39 ms; submit-to-first-stream
-203.54 ms; cancel observed 0.49 ms / cancel-to-idle 97.97 ms; 200 history
-events 1575.74 ms at 67.66 MiB; resizes 302–438 ms; 1000-line diff 1339.05 ms
-at 85.64 MiB. Details and variance caveats are in
-[PERFORMANCE.md](PERFORMANCE.md).
+Performance for this UI is reported separately in
+[PERFORMANCE.md](PERFORMANCE.md) (synthetic headless harness) and
+[BENCHMARKS.md](../BENCHMARKS.md) (fresh-process frozen/CLI/UI import
+medians). They measure different things and are not additive.
 
-## 3. Compatibility with the frozen v0.2.0 engine (`ae323e6`)
-
-The branch was developed against the frozen contract
-`docs/UI_INTEGRATION.md` on `main` @ `ae323e6` without merging or copying
-engine changes:
+## 3. Compatibility with engine v0.2.0
 
 - `run_interactive(ui, *, workspace=None, app_version=None)` is the single
   controller entry point; `CyberUI` implements the full required callback
   surface, the optional `set_workspace`/`theme_usage` hooks and uses
-  `forgeai.__version__` (branch reports `0.1.1`; no hardcoded `0.2.0`).
-- Engine files changed between the branch base `4819d68` and `ae323e6` were
-  only `agent.py`, `changes.py`, `task.py` and `tools.py`, plus version
-  metadata and setup User-Agent strings per the contract. Classic `ui.py`,
-  `startup.py`, `storage.py`, `model.py`, `config.py`, `context.py` and
-  `workspace.py` were unchanged. The branch did not modify any engine
-  internals; it adapts only `cli.py` and adds `tui/`.
-- The classic CLI/UI and non-interactive paths run through the same refactored
-  controller and all existing offline tests passed (580 total).
-- **Not yet verified on a combined tree.** No rebase, merge, combined-engine
-  test run, live Ollama check or manual combined-branch TTY session was
-  performed; those remain integration gates requiring owner authorization.
+  `forgeai.__version__` (the merged application reports `0.2.0`).
+- Engine files changed between the UI branch base `4819d68` and `ae323e6`
+  were only `agent.py`, `changes.py`, `task.py` and `tools.py`, plus version
+  metadata and setup User-Agent strings. The UI branch did not modify engine
+  internals; it adapts `cli.py` and adds `tui/`. The merge preserved that
+  separation and the engine's permissions, containment, hashes and tests.
+- The classic CLI/UI and non-interactive paths run through the same controller;
+  all classic regression tests and fallback routing tests pass on the combined
+  tree.
 
-## 4. Dependencies and decisions requiring owner acceptance
+## 4. Dependencies and decisions
 
-- Accepting `textual>=8.2,<9` (and lock entries `linkify-it-py==2.2.3`,
-  `mdit-py-plugins==0.8.0`) into the main runtime dependency set requires
-  explicit owner approval per `docs/UI_INTEGRATION.md` §1. The classic
-  fallback when Textual is absent or disabled is covered by tests.
-- The branch remains on base `4819d68`; rebasing/integrating onto `ae323e6`
-  needs separate authorization. No merge, push, tag, release, PyPI publication,
-  installer/release artifact rebuild, model download, paid service, new phase
-  or architecture rewrite was performed.
+- `textual>=8.2,<9` and lock entries `linkify-it-py==2.2.3` and
+  `mdit-py-plugins==0.8.0` were accepted for this integration. All three are
+  MIT-licensed; notices are included in source and frozen packages. No
+  unrelated dependency upgrades were made.
+- The classic fallback when Textual is absent or disabled is covered by tests.
+  The frozen app always bundles Textual; plain, `NO_COLOR`, reduced-color and
+  non-TTY conditions still route away from CyberForge.
 
 ## 5. Limitations and unverified areas
 
-- Combined v0.2.0 engine + UI tree is untested; all UI testing used the
-  branch's engine snapshot and mocked/available local code.
-- No live model inference, live evaluation, benchmark, model download or
-  GPT-OSS UI evaluation was run for this branch; `qwen3:1.7b` remains the
-  production default and GPT-OSS remains research-only/blocked in the UI.
-- Screenshots are synthetic Windows Terminal captures only;
-  Linux/macOS/high-DPI/remote terminals were not verified.
-- Layout was audited at widths 40–200 headlessly and visually at selected
-  widths; real terminal font/emoji/color remapping can differ.
-- Performance numbers are single-machine, headless, synthetic, with run-to-run
-  variance; the timeline is not virtualized, so very long histories accumulate
-  widgets/memory, and large multi-file diffs are not profiled.
-- Accessibility verification is engineering-level (contrast computed from
-  tokens, keyboard flows, ASCII/reduced-motion, layout audit); no formal WCAG
-  audit or screen-reader testing was performed.
-- AgentMemory: save/checkpoint calls were attempted through the configured MCP
-  tool, but the local server at `http://localhost:3111` did not confirm saves
-  and recall/audit returned no entries. Checkpoints were also written to a
-  local fallback record the server does not read; do not assume server-side
-  AgentMemory persistence until the server is available and reconfirmed.
+- **Genuine clean Windows x64 acceptance is pending.** A disposable simulated
+  backend lifecycle check is not a real installation, and development
+  desktop/runner checks do not substitute for a clean host with no preinstalled
+  ForgeAI, Python, uv, Ollama or weights and a consented fresh model download.
+- **Hosted CI has not run on the exact final candidate commit** because the
+  branch is unpushed. Linux/macOS live Ollama and GPU behavior remain
+  unverified; only Windows 11 x64 CPU live checks ran in this pass.
+- The integration pass ran bounded local checks, not a new full 20-case live
+  evaluation. Earlier full live Qwen3 results and known multi-file, diagnosis
+  and create-app limitations remain in [BENCHMARKS.md](../BENCHMARKS.md).
+- Approved commands are unsandboxed; local history, settings, sessions and
+  undo data are unencrypted. The unsigned installer and executables are not
+  code-signed.
+- Screenshots cover Windows 11 x64 terminals; Linux/macOS/high-DPI/remote
+  terminals were not verified. Layout was tested automatically at widths
+  40–200; font/emoji/color remapping can differ by terminal.
+- Performance numbers are single-machine, synthetic or bounded observations
+  with run-to-run variance. The timeline is not virtualized, and large
+  multi-file diffs are not profiled.
+- Accessibility verification is engineering-level (token contrast, keyboard
+  flows, ASCII/reduced-motion, automated layout/tests); no formal WCAG audit or
+  screen-reader testing was performed.
+- AgentMemory server saves at `http://localhost:3111` were not confirmed;
+  checkpoints were written to local fallback storage the server does not read.
+  Git and tracked documentation remain authoritative.
 
-## 6. Phase 23 integration and release gates (from `docs/UI_INTEGRATION.md` §7)
+## 6. Release gate status
 
-All items below are **pending** and require explicit owner authorization
-before integration/release:
+| Gate | Status |
+|---|---|
+| Combined offline, scripted, research and Ruff checks | Complete locally; results above. |
+| Combined UI/security tests and Windows terminal matrix | Complete locally on Windows 11 x64. |
+| Bounded local live checks with `qwen3:1.7b` | Complete locally; disposable synthetic workspaces and isolated state. |
+| Frozen payload, strict verifier, installer preflight and simulated lifecycle | Complete locally; not a genuine clean install. |
+| Genuine clean Windows x64 acceptance + fresh default-model pull | **Pending — release blocker.** Owner action: provide/authorize a clean Windows x64 machine/VM and download consent. |
+| Hosted CI on exact final commit | **Pending — branch unpushed.** Owner action: authorize push/PR and review. |
+| Linux/macOS/GPU live verification | **Pending/unverified.** |
+| Publication, tag, release, PyPI/WinGet, main fast-forward | **Not authorized/not performed.** Owner action after gates pass. |
 
-1. **Combined-tree gates:** run `uv sync --locked`, `uv lock --check`,
-   `uv pip check`, `pytest -q --cov=forgeai --cov-fail-under=80`, Ruff
-   lint/format, `scripts/benchmark.py`, `scripts/evaluate.py`,
-   `scripts/evaluate.py --variations`, a temporary package build and
-   wheel-target smoke, and protected artifact hash checks on the combined
-   tree.
-2. **UI integration tests on the combined tree:** full callback surface,
-   thread-safe event delivery, blocking-dialog resolution on Escape/Ctrl+C/
-   close, default rejection, plan-vs-action approval separation, workspace
-   switch clearing state, model-picker cancellation, session resume/forget
-   rules, plain/NO_COLOR/non-TTY fallback, invalid `--ui`, and CLI/startup/
-   recovery flows; widths 40, 60, 80, 100 and 120 with ASCII and Unicode
-   fallbacks. (This branch has its own equivalents in `tests/test_tui.py` and
-   the headless audit, but they must be re-run against the combined engine.)
-3. **Security regressions:** unsafe path/operation rejection, prompt-injection
-   contexts, denied writes/commands leaving no side effects, stale-hash
-   rejection, cancellation recovery, secret-free diagnostics and local-only
-   inference.
-4. **Manual/live verification:** Windows TTY verification of both CyberForge
-   and classic paths; selected local live checks with cloud-disabled Ollama.
-   Record GPU, Linux and macOS live coverage as unverified until tested.
-5. **Stop before publication:** no commits on protected branches, pushes,
-   tags, GitHub releases, PyPI publication, paid services or public
-   announcements without explicit owner authorization.
+## 7. Readiness verdict
 
-## 7. Branch-readiness verdict
+- **UI implementation:** complete and merged on the integration branch.
+- **Combined local verification:** complete for the Windows 11 x64 CPU scope
+  above; no failing local gates.
+- **Release/publication readiness:** **blocked** by genuine clean Windows
+  acceptance, unrun hosted CI/cross-platform live coverage and lack of
+  publication authorization. Do not tag, publish or fast-forward `main` yet.
 
-- **Implementation and documentation:** complete for the approved scope on
-  this isolated branch.
-- **Offline verification:** complete on this branch with the results above;
-  no failing gates.
-- **Engine `ae323e6` combination:** not yet performed; the branch is designed
-  against the frozen contract but must pass the combined-tree Phase 23 gates
-  and owner dependency approval before integration.
-- **Release/publication readiness:** not ready and not authorized; nothing
-  was merged, pushed, tagged, rebuilt or published.
+## 8. Historical pre-merge branch record
+
+Before integration, the isolated `feature/cyberforge-ui` branch at `8a799ed`
+(base `4819d68`) recorded **580 passed, 1 skipped, 85.38% coverage** in
+139.23 s, Ruff clean across 107 files, a 114-combination headless layout audit
+passing in both Unicode and ASCII modes, and 12 synthetic-demo terminal PNGs.
+Its synthetic performance run measured 1,652.13 ms startup, 57.05 MiB idle
+working set, 0.31% of one core idle CPU, 3.39 ms to enqueue 1000 stream chunks,
+203.54 ms submit-to-stream, 0.49 ms cancel observation / 97.97 ms cancel-to-idle
+and 1,339.05 ms to open a 1000-line diff. Those results belong to the pre-merge
+branch tree, not the combined engine; the combined results in §2 supersede its
+test totals. The separate 114-combination audit was not rerun as a standalone
+script in the combined pass, where responsive behavior is exercised by the
+combined TUI tests and real terminal checks.

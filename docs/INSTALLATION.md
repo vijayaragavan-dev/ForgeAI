@@ -1,27 +1,28 @@
 # Install ForgeAI — Experimental Preview
 
-**v0.1.1 — Seamless Installation and Runtime Update** is an unreleased
-candidate. Its Windows installer and startup menus are described below.
-The [published v0.1.0 preview](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
-offers a [wheel](#from-the-published-github-wheel) and source, with the
-earlier manual Ollama setup. Use only the official repository and verified
-files. There is no ForgeAI PyPI or WinGet release.
+**v0.2.0 — CyberForge Edition** is an unreleased release candidate. The
+[latest published prerelease](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
+is still v0.1.0; it offers a wheel and source with the earlier classic
+interface and manual Ollama setup. Use only the official repository and
+verified files. There is no ForgeAI PyPI or WinGet release.
 
-**v0.2.0 engine readiness is a source candidate only.** There is no v0.2.0
-installer, wheel or release asset. The Windows installer instructions in this
-guide target the unreleased v0.1.1 candidate and report version `0.1.1`. Run
-the v0.2.0 engine from a [source checkout](DEVELOPMENT_SETUP.md) or a locally
-built wheel; do not expect the v0.1.1 installer to install v0.2.0.
+A v0.2.0 unsigned Windows x64 installer, wheel and source archive have been
+built and checked locally but are **not published**. Clean-Windows acceptance
+is still pending, so no v0.2.0 download, tag or release asset exists. The
+v0.2.0 candidate bundles the CyberForge interface as the default on compatible
+real TTYs and keeps the classic interface via `--ui classic`. Run it from a
+[source checkout](DEVELOPMENT_SETUP.md) or a locally built wheel; do not
+expect the superseded v0.1.1 installer to install v0.2.0.
 
 ## Windows x64 installer
 
-1. Get `ForgeAI-Setup-v0.1.1-windows-x64.exe` (about 39.7 MB) and `SHA256SUMS.txt` from
+1. Get `ForgeAI-Setup-v0.2.0-windows-x64.exe` (about 41.4 MB) and `SHA256SUMS.txt` from
    the **same** [official release](https://github.com/vijayaragavan-dev/ForgeAI/releases)
    when available. For a local candidate, use a build you trust and its
    independently recorded SHA-256. In the download folder run:
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 -LiteralPath .\ForgeAI-Setup-v0.1.1-windows-x64.exe
+   Get-FileHash -Algorithm SHA256 -LiteralPath .\ForgeAI-Setup-v0.2.0-windows-x64.exe
    ```
 
    Compare **all 64 hexadecimal characters** with the trusted value. Stop if
@@ -45,10 +46,16 @@ built wheel; do not expect the v0.1.1 installer to install v0.2.0.
    reported status, inspect any remaining backup and retry after resolving
    the cause. Recovery from OS or power failures is best effort.
 4. Open **ForgeAI** from Start or a **new** terminal. Run `forgeai --version`
-   (expected `0.1.1`), then `forgeai`. If the launcher isn't found, try
+   (expected `0.2.0`), then `forgeai`. If the launcher isn't found, try
    `& "$env:LOCALAPPDATA\Programs\ForgeAI\forgeai.exe"` for the default install.
 
-![Windows installer with a masked pre-existing launcher path](screenshots/installer.png)
+![v0.2.0 installer upgrade preflight with private values masked](screenshots/installer-v0.2.0.png)
+
+The installer capture above shows the genuine v0.2.0 unsigned preflight with a
+registered v0.1.1 installation present; private path and size details are
+masked. The earlier v0.1.x capture remains at `installer.png` for history.
+Local packaging checks verified the embedded payload and a simulated Windows
+lifecycle, but not a genuine clean Windows installation.
 
 ### One-command Windows install
 
@@ -63,7 +70,7 @@ Until the release exists it must stop at the metadata request.
 & {
     $ErrorActionPreference = 'Stop'
     $repo = 'vijayaragavan-dev/ForgeAI'
-    $tag = 'v0.1.1'
+    $tag = 'v0.2.0'
     $name = "ForgeAI-Setup-$tag-windows-x64.exe"
     $url = "https://github.com/$repo/releases/download/$tag/$name"
     $r = Invoke-RestMethod -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 30 -Uri "https://api.github.com/repos/$repo/releases/tags/$tag"
@@ -92,14 +99,21 @@ If the API is unavailable or rate limited, stop and use the manual
 verification steps with a trusted checksum. The command changes no execution
 policy. The installer still presents its normal choices.
 
-## First launch on v0.1.1
+## First launch on v0.2.0
+
+On a compatible real terminal, `forgeai` opens the **CyberForge** interface:
+a header and sidebar show workspace, model and readiness; the composer accepts
+multiline input (`Ctrl+J`); `F1` help, `F2` sidebar, `F3` models, `F4` mode,
+`F5` sessions, `Ctrl+P` command palette and `Ctrl+Q` quit. Use `--ui classic`
+or set `FORGEAI_UI=classic` for the classic `ask>` interface. An explicit
+`--ui` value other than `cyberforge` or `classic` exits with code 2.
 
 From home, choose **Continue without a project**, **Open an existing
 project**, **Create a new project** or **Exit**. Recent projects appear only
 when valid. A normal project directory opens directly. Use `/workspace` to
 choose again, including the current directory when allowed.
 
-![Welcome and project choices from the Windows home folder](screenshots/workspace.png)
+![CyberForge welcome at 120 columns with no project](screenshots/cyberforge-welcome.png)
 
 - `forgeai --workspace none` starts general chat. Ask for explanations or code
   examples without giving file or command access. Plan, Build, project
@@ -113,13 +127,13 @@ choose again, including the current directory when allowed.
   Links, junctions and reparse points can be refused.
 - Switching returns to Ask and clears active context, plans and approvals.
   Each project's saved sessions and checkpoints remain scoped to it.
-- ForgeAI checks **local Ollama and the selected model** before entering
-  `ask>`. It records completion only on readiness and checks again next time.
+- ForgeAI checks **local Ollama and the selected model** before entering the
+  composer. It records completion only on readiness and checks again next time.
   Exit or cancel to resume setup later.
 
 ### If Ollama isn't ready
 
-![Runtime recovery choices](screenshots/recovery.png)
+![CyberForge local Ollama not ready dialog](screenshots/cyberforge-offline.png)
 
 After setup, if nothing is listening, ForgeAI tries once to start an
 officially signed Windows Ollama executable with local-only settings.
@@ -147,8 +161,6 @@ Ollama tray app has cloud enabled, quit it and choose **Start local Ollama**
 again. A managed server uses local-only settings for that process. No manual
 environment setup is needed for this route. Do not close someone else's server.
 
-![Official Ollama setup choices](screenshots/ollama.png)
-
 ### If the selected model is missing
 
 Choose an already installed model for the session, retry, exit or approve
@@ -159,21 +171,28 @@ guarantee for other tags. Progress comes from Ollama and can refer to one
 layer. Some steps report only a status. Ctrl+C interrupts the request.
 The server may retain partial data. Check installed models and retry; ForgeAI
 verifies the result before chat and never removes models or fetches a substitute.
+The frozen v0.2.0 application was verified to decline an unapproved model
+download on Enter without changing model inventory or writing `setup.json`.
 
-![Model requirements and download approval options](screenshots/model.png)
-![Ready with an installed local model](screenshots/ready.png)
+![No-project question answered by qwen3:1.7b in the frozen app](screenshots/cyberforge-chat.png)
 
-These are Windows captures of the actual interface with temporary ForgeAI
-state. The recovery, Ollama installation and missing-model screens used
-controlled absence responses. The ready screen and [chat](screenshots/chat.png)
-used an installed local model. The installer capture shows preflight only.
-They do not establish a clean installation or a fresh model pull.
+The captures above are genuine Windows 11 captures of the v0.2.0 candidate
+with isolated state and disposable synthetic projects. The welcome, chat and
+offline-recovery screens come from the frozen unsigned v0.2.0 executable. The
+offline screen used a controlled unavailable-server state; chat used the real
+installed local model. Older v0.1.x captures (`workspace`, `recovery`, `ollama`,
+`model`, `ready`, `chat`, `installer`) remain in `docs/screenshots/` for
+history and do not establish clean installation or fresh model pull evidence.
 
 ## From the published GitHub wheel
 
 For this route use **64-bit Python 3.12** and
 [uv](https://docs.astral.sh/uv/getting-started/installation/). For v0.1.0,
 start in a dedicated project directory and configure Ollama manually.
+A locally built v0.2.0 candidate wheel (`forgeai-0.2.0-py3-none-any.whl`) is
+not published; verify its full SHA-256 against the independently recorded
+local build value before installing it with the same `uv tool install`
+command. Do not treat a local candidate hash as publisher authentication.
 
 Download `forgeai-0.1.0-py3-none-any.whl` and `SHA256SUMS.txt` from the
 [v0.1.0 release](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0).
@@ -234,11 +253,15 @@ forgeai --help
 A local rebuild can have different bytes from the published wheel; use it only
 if you built or trust it. For development, use `uv run forgeai --help` in the
 checkout. The rest of this guide assumes the `forgeai` command is on your PATH.
+The unpublished v0.2.0 candidate has no tag yet: build it from a trusted
+release-branch checkout (`uv sync --locked`, `uv build`) or a verified local
+wheel; see [development setup](DEVELOPMENT_SETUP.md).
 
 ## Set up local inference
 
-**For v0.1.0 or a manually managed server.** With the Windows v0.1.1
-candidate, follow [first launch](#first-launch-on-v011) instead.
+**For v0.1.0 or v0.2.0 with a manually managed server.** With the Windows
+v0.2.0 installer candidate, follow [first launch](#first-launch-on-v020)
+instead.
 
 Install [Ollama](https://ollama.com/download) if needed. Use one local server,
 bound to `127.0.0.1:11434`. Before starting it set `OLLAMA_NO_CLOUD=1`.
@@ -263,7 +286,7 @@ forgeai doctor --json
 `setup` checks the local runtime and in a terminal lets you select an
 installed tag. It does not persist settings by default. `forgeai setup
 --model qwen3:1.7b --save` offers to create a user config if none exists.
-On v0.1.1 it can also update an existing valid file with explicit consent.
+On v0.2.0 it can also update an existing valid file with explicit consent.
 To switch later, edit the file, use `--model` with `run` or `/model` in
 the prompt. Chat-only models cannot Build.
 
@@ -294,11 +317,11 @@ retention_days = 30
 color = true
 ```
 
-v0.1.1 accepts the v0.1.0 format above as schema 1. Saving writes
+v0.2.0 accepts the v0.1.0/v0.1.1 format above as schema 1. Saving writes
 `schema_version = 1` to the user file, preserving validated settings but
 reformatting the file and dropping comments. Keep a backup if you plan to
-return to v0.1.0. Interactive recovery can move an invalid config aside
-with permission. Inspect the backup privately. An unsafe file or invalid
+return to an earlier version. Interactive recovery can move an invalid config
+aside with permission. Inspect the backup privately. An unsafe file or invalid
 project configuration needs manual correction.
 
 | Windows location | Contents |
@@ -349,20 +372,30 @@ the current model. `/model NAME:TAG` selects one for that session only.
 `/status` refreshes local metadata. `/doctor` includes terminal and workspace
 details; `forgeai doctor --json` is the compact CLI diagnostic.
 
-`/theme` reports the current theme. Choose `/theme dark`, `/theme light`
-or `/theme plain`. `FORGEAI_THEME`, `FORGEAI_REDUCED_COLOR=1` and
-`FORGEAI_ASCII=1` also work at startup. Use a fresh terminal if a console
-buffer resize leaves stale text. The single-line fallback accepts `/exit`;
-terminal-specific paste and EOF behavior can vary.
+`/theme` reports the current theme. In the classic interface choose
+`/theme dark`, `/theme light` or `/theme plain`. In CyberForge, `/theme`
+accepts `copper`, `cyan`, `violet`, `mono`, `contrast` or `light` for the
+session.
+`FORGEAI_THEME`, `FORGEAI_ASCII=1`, `FORGEAI_REDUCED_COLOR=1`,
+`FORGEAI_REDUCED_MOTION=1` and `NO_COLOR` also affect startup. CyberForge is
+used only on a real TTY with color allowed and available `textual`; plain
+settings, `NO_COLOR`, `FORGEAI_REDUCED_COLOR`, `FORGEAI_THEME=plain`,
+`TERM=dumb`, redirected streams and non-TTY runs use the classic or plain
+fallback. `FORGEAI_ASCII=1` switches branding and symbols to ASCII in either
+interface. Use a fresh terminal if a console buffer resize leaves stale text.
+The single-line fallback accepts `/exit`; terminal-specific paste and EOF
+behavior can vary.
 
 ## Upgrade and uninstall
 
 **Standalone Windows installer.** Close ForgeAI and run a verified installer
 against the registered folder. The same version repairs it; a newer one
 upgrades it. Downgrades, unrecognized files or a different registered folder
-stop the operation. Move your own files out of the application folder before
-retrying. For removal use **Settings → Apps → Installed apps → ForgeAI →
-Uninstall**. The per-user entry is under
+stop the operation. Running the v0.2.0 installer over a registered v0.1.1
+installation upgrades it in place, preserves settings, sessions, projects
+and local models, and registers version 0.2.0. Move your own files out of
+the application folder before retrying. For removal use **Settings → Apps →
+Installed apps → ForgeAI → Uninstall**. The per-user entry is under
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\ForgeAI`.
 Removal targets managed app files, the owned shortcut, matching registration
 and the PATH entry added by the installer. By default it preserves settings,
@@ -370,13 +403,20 @@ sessions, history, projects, Ollama and model weights. Optional deletion of
 known ForgeAI data files needs separate confirmation and discards undo history.
 Check remaining backups and unrelated files yourself.
 
-**Moving from v0.1.0.** Run `Get-Command forgeai -All` and `uv tool list`.
-The preview wheel and source checkout aren't managed Windows installations.
-Keep them separate. Setup asks before proceeding past a conflicting launcher;
-it does not delete that launcher, source, sessions or weights. Decline to
-leave it in place without installing. If you continue, check the resolved
-command and version in a fresh terminal. A shell alias or machine PATH entry
-can still take precedence. Remove the old uv tool only if you choose to.
+A local simulated-backend check covered v0.1.1 installation, v0.2.0 upgrade,
+v0.2.0 repair, fresh v0.2.0 installation and removal with preserved user-data
+and model sentinels. It is not a genuine Windows installation; clean Windows
+x64 acceptance remains mandatory before publication. GPU, Linux and macOS
+live behavior remain unverified.
+
+**Moving from v0.1.0 or v0.1.1.** Run `Get-Command forgeai -All` and
+`uv tool list`. The preview wheel and source checkout aren't managed Windows
+installations. Keep them separate. Setup asks before proceeding past a
+conflicting launcher; it does not delete that launcher, source, sessions or
+weights. Decline to leave it in place without installing. If you continue,
+check the resolved command and version (`0.2.0`) in a fresh terminal. A shell
+alias or machine PATH entry can still take precedence. Remove the old uv tool
+only if you choose to.
 
 **Wheel upgrades.** The following uses the published wheel as an example.
 Exit ForgeAI with `/exit` in every terminal using this tool. Let approved
@@ -428,15 +468,21 @@ entire application directory that may also hold development or private data.
 ForgeAI's original code is licensed under the [MIT License](../LICENSE),
 Copyright (c) 2026 Vijayaragavan. Third-party Python dependencies retain their
 own licenses; see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). The
-Windows installer carries a private Python runtime, without a Python command,
-uv, Git, Ollama or model weights. Install project tools separately only for
-commands you need. Inspect the exact model tag and license before downloading.
+Windows installer carries a private Python runtime plus the bundled Python
+libraries (including Textual, `linkify-it-py` and `mdit-py-plugins`, all MIT),
+without a Python command, uv, Git, Ollama or model weights. Install project
+tools separately only for commands you need. Inspect the exact model tag and
+license before downloading.
 
 ## Troubleshooting
 
 - **Home directory or private state error:** check `forgeai --version` and
-  `Get-Command forgeai -All`. On v0.1.1 use `forgeai --workspace none` or a
+  `Get-Command forgeai -All`. On v0.2.0 use `forgeai --workspace none` or a
   separate project. On v0.1.0 change to the project first.
+- **CyberForge display or input issues:** try `--no-color`, `FORGEAI_ASCII=1`,
+  `FORGEAI_REDUCED_COLOR=1` or `--ui classic`. Windows Terminal enforces a
+  46-column minimum; use a classic console for 40-column layouts. If a console
+  resize leaves stale cells, reopen the terminal at the desired width.
 - **Engine not ready:** check the actual server, port and cloud setting.
   Don't start a second server on an occupied port. Use `forgeai doctor --json`
   after fixing the issue. For a failed download, check network access and

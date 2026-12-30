@@ -2,8 +2,9 @@
 
 This guide builds the experimental terminal agent and verifies local inference.
 For end-user installation and startup see [installation](INSTALLATION.md).
-The Windows v0.1.1 candidate bundles a private runtime. These development
-requirements apply to working from source.
+The Windows v0.2.0 CyberForge Edition candidate bundles a private runtime
+(including Textual and its stylesheet). These development requirements apply
+to working from source.
 The required tools and local evaluation need **no paid software, API key,
 subscription or hosted inference**. Initial package and model downloads need
 internet access and disk space.
@@ -11,10 +12,12 @@ internet access and disk space.
 ## 1. Tools
 
 Use a 64-bit terminal, Git, stable uv, 64-bit CPython 3.12 and a stable Ollama
-release with local-only mode. Windows 11 x64 has local live verification; the
-hosted CI workflow runs offline checks, builds and isolated tool installation on
-Windows, Ubuntu and macOS (see [Actions](https://github.com/vijayaragavan-dev/ForgeAI/actions)
-for current results), while Linux/macOS live Ollama setup has not been verified.
+release with local-only mode. Windows 11 x64 has local live verification. The
+hosted CI workflow is configured for offline checks, builds and isolated tool
+installation on Windows, Ubuntu and macOS (see
+[Actions](https://github.com/vijayaragavan-dev/ForgeAI/actions) for runs), but
+it has not yet run on the integrated v0.2.0 candidate revision; Linux/macOS
+live Ollama setup has not been verified.
 The Python layout is portable. OpenCode is the development interface. GitHub
 CLI is optional.
 
@@ -103,21 +106,33 @@ or assume that their licenses match ForgeAI's MIT license or each other.
 ```sh
 uv lock --check
 uv pip check --python .venv
+uv run --locked pytest -q --cov=forgeai --cov-fail-under=80
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked python scripts/benchmark.py
+uv run --locked python scripts/evaluate.py
+uv run --locked python scripts/evaluate.py --variations
+uv run --locked python -m pytest -q research/kaggle
 uv run python scripts/verify_environment.py
 uv run python scripts/verify_environment.py --json
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
-uv run python scripts/benchmark.py
-uv run python scripts/evaluate.py
 uv build
-uv run python scripts/verify_release.py --live
+uv run --locked python scripts/verify_release.py --live
 ```
 
-The evaluation harness uses fresh disposable repositories and the real
-controller, registry, storage and local model adapter; scripted mode runs
-offline, while `--live` requires a ready local Ollama service. Optional live
-benchmarking is described in [benchmarks](BENCHMARKS.md).
+The combined offline suite includes `tests/test_tui.py`,
+`tests/test_cli.py`, `tests/test_ui.py` and the security regressions. The
+evaluation harness uses fresh disposable repositories and the real controller,
+registry, storage and local model adapter; scripted mode runs offline, while
+`--live` requires a ready local Ollama service. Variations are separate
+tool-free transfer checks and never count toward the fixed 20-case suite.
+Optional live benchmarking is described in [benchmarks](BENCHMARKS.md).
+
+To exercise the interfaces from a disposable project folder, run
+`uv run --locked forgeai` (CyberForge on a compatible real TTY) and
+`uv run --locked forgeai --ui classic` (classic fallback). Test widths 40, 60,
+80, 100 and 120 columns, Unicode and ASCII (`FORGEAI_ASCII=1`), reduced color
+(`FORGEAI_REDUCED_COLOR=1`), `NO_COLOR`, plain output and non-TTY input. See
+[UI testing](ui/TESTING.md) for the headless suite and layout audit.
 
 For an external environment, substitute its directory for `.venv` in the
 pip check. On PowerShell use `uv pip check --python $env:UV_PROJECT_ENVIRONMENT`.
@@ -169,7 +184,8 @@ uv run --locked python scripts/verify_release.py --windows-installer
 
 The builder freezes a console app folder, a windowed single-file uninstaller,
 then a windowed setup executable carrying the validated payload ZIP. It
-includes the private Python runtime, local notices and application libraries,
+includes the private Python runtime (`python312.dll`), local notices,
+application libraries, the CyberForge stylesheet and Textual's data/metadata,
 without a developer toolchain or weights. The build checks PE architecture
 and version output. `dist/` contains the wheel, sdist, unsigned installer and
 `SHA256SUMS.txt`; `build/installer/artifact-manifest.json` records sizes,
@@ -177,7 +193,10 @@ digests and runtime versions. Keep these generated files untracked. The
 verifier compares archives with **tracked** files, including the reviewed PNGs
 and native notices, and checks the ZIP inside the installer against the manifest;
 stage intended additions before running it. Rebuild all outputs together
-after changing bundled files. Binaries need not be byte-reproducible.
+after changing bundled or packaged files. Binaries need not be
+byte-reproducible. On the integrated candidate, the single-file installer was
+41,397,978 bytes with 128 payload files; startup measurements are in
+[benchmarks](BENCHMARKS.md).
 
 The Windows CI job exercises the packaging path alongside the three-OS
 offline matrix. A build, fake backend, isolated wheel target or developer
@@ -187,7 +206,9 @@ for that separate check. Never remove existing tools or models to simulate it.
 Maintainers can dispatch the CI workflow on `main` with `windows_acceptance`
 set to `package` for a real per-user install, repair, fresh PowerShell
 resolution, registered removal and v0.1.0 wheel coexistence on a disposable
-Windows runner. `runtime` additionally installs the verified official Ollama
+Windows runner. The script reads the expected version from the build manifest
+and verifies the installed CyberForge stylesheet; it is not a substitute for
+the clean interactive desktop check. `runtime` additionally installs the verified official Ollama
 package. `model` also interrupts and resumes a fresh `qwen3:1.7b` pull and
 checks restart and local chat. Obtain permission for those downloads first.
 The default `skip` keeps ordinary checks offline with respect to Ollama.

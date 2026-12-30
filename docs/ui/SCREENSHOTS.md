@@ -1,5 +1,13 @@
 # CyberForge screenshots
 
+> **Synthetic-demo fixture set, not integrated v0.2.0 evidence.** The twelve
+> PNGs in `docs/ui/screenshots/` were captured on the pre-merge
+> `feature/cyberforge-ui` branch (branch version `0.1.1`) with a `SYNTHETIC
+> DEMO` badge and a demo controller (no engine, network or model inference).
+> For the seventeen genuine integrated v0.2.0 captures in `docs/screenshots/`
+> — including frozen-app, live-model and installer captures — see
+> [UI integration §9](../UI_INTEGRATION.md#9-genuine-v020-captures).
+
 All twelve PNGs in `docs/ui/screenshots/` were captured from a genuine Windows
 Terminal client running the real `CyberForgeApp` and its real renderer on this
 Windows machine. They are not mockups, HTML renders or terminal dumps.
@@ -32,9 +40,14 @@ Windows machine. They are not mockups, HTML renders or terminal dumps.
 To reproduce a scene without capturing a window:
 
 ```powershell
-$env:UV_PROJECT_ENVIRONMENT = Join-Path $env:LOCALAPPDATA 'ForgeAI-UI\venv'
+$env:UV_PROJECT_ENVIRONMENT = Join-Path $env:LOCALAPPDATA 'ForgeAI\venv'
 uv run python docs/ui/demo.py welcome    # any scene name from SCENES
 ```
+
+On the integrated v0.2.0 tree the same demo still feeds only synthetic events
+and labels the session as a synthetic demo; its package version display comes
+from metadata (`0.2.0`). The tracked PNGs in this folder remain the untouched
+pre-merge `0.1.1` fixture captures.
 
 `SCENES = welcome, conversation, ask, plan, build, diff, approval, models,
 palette, sessions, narrow, cyan`.
@@ -54,7 +67,8 @@ task yet); the welcome hero with the angular hex/anvil emblem, `CYBERFORGE`,
 `FORGEAI v0.1.1`, tagline “Local intelligence. Your control.” and headline
 “What will you forge today?”; the five quick starts; the persistent ASK
 composer, key-hint rail and `READY` status bar. Version `0.1.1` comes from the
-branch package metadata.
+pre-merge branch package metadata; see the genuine v0.2.0 captures linked at
+the top for the integrated application.
 
 ### 2. `conversation.png` — Multi-turn Ask conversation (136×40 cells, 1954×1145 px)
 

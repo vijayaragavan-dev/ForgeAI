@@ -1,6 +1,8 @@
 # CyberForge architecture
 
-CyberForge is a presentation layer around the existing ForgeAI interactive
+This describes the integrated v0.2.0 candidate on
+`release/v0.2.0-integration` (merge `c3c6edf`, combining engine `ae323e6` and
+UI `8a799ed`). CyberForge is a presentation layer around the existing ForgeAI interactive
 controller. It has no engine authority: it receives the same public UI
 callbacks as `TerminalUI`, renders them honestly, and returns user input
 through those callbacks. This page describes how the pieces fit; the exact
@@ -114,8 +116,9 @@ forgeai [--ui cyberforge|classic] [--no-color] [--workspace PATH]
   ignored rather than fatal.
 - Textual's stdout capture reports `isatty() == -1`; `_stdio_is_tty()` unwraps
   `_PrintCapture` to `sys.__stdout__` so worker-thread TTY checks stay truthful.
-- `run_cyberforge()` passes `app_version=__version__` (the branch reports
-  `0.1.1`; no hardcoded `0.2.0`).
+- `run_cyberforge()` passes `app_version=__version__` (the integrated
+  application reports `0.2.0` from package metadata; no hardcoded UI
+  version).
 
 ## Presentation state
 
@@ -175,13 +178,19 @@ Honesty rules enforced in widgets:
 
 ## Packaging and dependencies
 
-- Runtime dependencies added for the UI (owner acceptance remains an
-  integration gate; see [UI_PROGRESS.md](UI_PROGRESS.md)):
-  `textual>=8.2,<9`, which resolves to 8.2.8 in `uv.lock` and installs MIT
-  `linkify-it-py==2.2.3` and `mdit-py-plugins==0.8.0`.
+- Runtime dependencies integrated for the UI:
+  `textual>=8.2,<9`, which resolves to 8.2.8 in the 42-package `uv.lock` and
+  installs MIT `linkify-it-py==2.2.3` and `mdit-py-plugins==0.8.0`. These
+  additions were accepted for the v0.2.0 candidate; no unrelated upgrades
+  were made. Their notices are included in source and frozen packages.
 - Hatchling wheel target `packages = ["src/forgeai"]` includes the TUI Python
   modules and `cyberforge.tcss`; the sdist include list adds
-  `src/forgeai/tui/**`.
+  `src/forgeai/tui/**` and the reviewed documentation/screenshots.
+- The frozen Windows application includes the TUI modules, stylesheet,
+  Textual data/metadata, dependency licenses and private runtime
+  (`python312.dll`). See [UI_PROGRESS.md](UI_PROGRESS.md) and
+  [TESTING.md](TESTING.md) for current build and verification evidence.
 - The classic UI and non-interactive entry points remain functional if the
   TUI modules are not imported; when `textual` is unavailable, routing falls
-  back to classic.
+  back to classic. Plain, `NO_COLOR`, reduced-color and non-TTY conditions
+  also route away from CyberForge.

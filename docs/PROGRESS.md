@@ -3,25 +3,88 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-## v0.2.0 CyberForge Edition integration · 2026-12-30
+## v0.2.0 CyberForge Edition integration and release preparation · 2026-12-30
 
-- Resumed the existing merge of `8a799ed` into `ae323e6` on
-  `release/v0.2.0-integration` (base `4819d68`). Retained engine version
-  0.2.0 and the root README archive rule. Both interfaces use one controller.
+**Status: Experimental Preview release candidate, locally verified and
+prepared; NOT published. Release remains BLOCKED on genuine clean Windows x64
+acceptance and owner authorization.** Latest published prerelease is still
+v0.1.0.
+
+- Resumed the existing merge of UI tip `8a799ed` (implementation `404eacc`)
+  into engine `ae323e6` on `release/v0.2.0-integration` (base `4819d68`) and
+  completed merge commit `c3c6edf`. Retained engine version `0.2.0`, security
+  and permission code, and the root README archive rule. Both interfaces use
+  one shared controller. `main` remains at `ae323e6`; the original
+  `feature/cyberforge-ui` remains at `8a799ed`; nothing was pushed, tagged,
+  released or published. Protected v0.1.1 artifacts were reverified unchanged.
   See [integration contract](UI_INTEGRATION.md).
-- Verified the 42-package lock, 41 compatible installed packages and three
-  new MIT-licensed distributions. Included their notices and CyberForge's
-  stylesheet in the frozen application. Updated the strict archive checks,
-  installed-wheel smoke and Windows acceptance version checks.
-- Windows x64, Python 3.12.16: **616 passed, 1 skipped, 85.60% coverage**
-  (Windows normalizes a ZIP name); 62 separate offline research checks passed.
-  Ruff lint/format passed. Scripted benchmark 7/7, fixed evaluation 20/20
-  (156/156 assertions, 19/19 valid tool calls, no unnecessary calls or security
-  violations, one policy rejection), separate variations 4/4. The temporary
-  wheel and sdist passed content and clean-target checks with 40 locked
-  dependencies. The frozen application displayed recovery with Ollama stopped.
-- The clean Windows walkthrough remains a prerequisite for release. Preserve
-  the original branch tips and protected v0.1.1 artifacts pending acceptance.
+- Dependencies and packaging: the 42-package lock and 41 installed packages
+  are compatible; Textual 8.2.8 and MIT transitive dependencies `linkify-it-py`
+  2.2.3 and `mdit-py-plugins` 0.8.0 are the only new distributions. The frozen
+  application includes the CyberForge stylesheet, Textual data/metadata,
+  `python312.dll`, dependency notices and runtime. Strict archive/installer
+  verification and Windows acceptance version checks were updated.
+- Combined offline verification (Windows 11 x64, Python 3.12.16):
+  **616 passed, 1 skipped, 85.60% coverage** in 195.58 s (skip: Windows ZIP
+  path normalization); **62** separate offline research checks passed; Ruff
+  lint/format passed (111 files). Scripted benchmark **7/7**; fixed scripted
+  evaluation **20/20** (156/156 assertions, 19/19 valid calls, 41 model calls,
+  no unnecessary calls/retries/security violations, one repair revision, one
+  policy rejection, 19.608 s); separate scripted variations **4/4**. A
+  temporary combined wheel/sdist passed strict archive, isolated-wheel,
+  stylesheet, launcher, help, config and non-TTY checks with 40 locked
+  dependencies.
+- Windows packaging and terminals: built unsigned
+  `ForgeAI-Setup-v0.2.0-windows-x64.exe` (41,397,978 bytes) with PyInstaller
+  6.22.3 carrying a verified 128-file payload (50,999,488 uncompressed bytes).
+  The real frozen executable started/exited cleanly at 40, 60, 80, 100 and 120
+  columns (40 in dedicated `conhost.exe` consoles because Windows Terminal
+  enforces 46); verified ASCII at all five, classic `--ui classic`
+  startup/`/status`/`/exit` at all five, reduced color at all five, plain at
+  100 and `NO_COLOR` at 60. Verified offline recovery at 100 with Ollama
+  stopped (Escape exits 0 without writing `setup.json`), refusal of the
+  missing-model download (inventory unchanged), and a real local-model chat
+  answer at 120. Genuine unsigned installer preflight rendered and closed
+  without installing.
+- Bounded local live verification through the real shared controller and
+  `CyberForgeApp` with cloud-disabled `qwen3:1.7b`, disposable synthetic
+  workspaces and isolated state: Build at 120 (seven-step reviewed plan,
+  exact approvals, hash-bound `pairs.py` edit, approved
+  `python -m unittest discover`, two passing tests, verified `/diff`, clean
+  exit, 49.81 s); general chat/model picker/multiline/workspace guard,
+  correct `enumerate(..., start=1)` answer, cancellation and post-cancel
+  workspace switch; repository explanation, three-step dependency plan,
+  session browser read-only restore and context clearing at 100; unsafe
+  compound request blocked with outside marker unchanged; missing/cancelled
+  model selection at 80. Full details are in [UI_INTEGRATION.md](UI_INTEGRATION.md)
+  and [BENCHMARKS.md](BENCHMARKS.md).
+- Release preparation: staged the unsigned installer, wheel, source archive
+  and checksum manifest locally without touching v0.1.1; a private
+  simulated-Windows-backend lifecycle check covered v0.1.1 install, v0.2.0
+  upgrade, repair, fresh install and removal with user-data/model sentinels
+  preserved (not genuine OS installation evidence). Added 17 reviewed genuine
+  v0.2.0 captures to `docs/screenshots/` with provenance in
+  [UI_INTEGRATION.md](UI_INTEGRATION.md#9-genuine-v020-captures); the 12
+  `docs/ui/screenshots/` fixtures remain labelled synthetic demos. Updated
+  README, changelog, security, contribution, installation, release, setup,
+  integration, benchmark and UI documentation. All 28 tracked PNGs pass the
+  private-data scan.
+- **Blocking gates:** genuine clean Windows x64 interactive acceptance with
+  no preinstalled ForgeAI/Python/uv/Ollama/weights and one consented fresh
+  `qwen3:1.7b` download is pending. On this workstation
+  `WindowsSandbox.exe` is unavailable, Hyper-V `Get-VM` requires permission,
+  and WSL exposes only `docker-desktop`; no authorized clean environment was
+  available. Hosted CI has not run on the exact final commit because the
+  branch is unpushed. Linux/macOS/GPU live behavior remains unverified.
+  Publication, pushes, tags, GitHub release, PyPI/WinGet and announcements
+  need separate explicit authorization. Fast-forward `main` only after gates
+  pass and its checkpoint is unchanged.
+- AgentMemory: integration checkpoint
+  `mem_my9odpih_b2ac6cee3ce4` was saved to local fallback storage; the
+  configured server at `http://localhost:3111` did not confirm saves and does
+  not read fallback files. Verification and release-preparation checkpoints
+  follow the same separate fallback procedure and are listed in the handoff.
+  Git and tracked documentation are authoritative meanwhile.
 
 ## Phase 24 · v0.2.0 engine readiness · 2026-12-29
 
@@ -64,14 +127,16 @@ refer to the private master specification. See [design and checks](DESIGN.md).
   semantics, workspace/storage rules and integration gates. The UI worktree
   was not modified or merged, and protected v0.1.1 `dist/` artifacts were not
   changed.
-- **Readiness verdict:** the v0.2.0 engine is ready for supervised
-  experimental use and as the integration baseline for CyberForge UI work.
-  Remaining release-blocking items: UI integration is unmerged/incomplete and
-  unauthorized for publication; no v0.2.0 installer or release assets exist
-  (protected v0.1.1 artifacts remain a separate unpublished candidate); no
+- **Readiness verdict (Phase 24 close):** the v0.2.0 engine was ready for
+  supervised experimental use and as the integration baseline for CyberForge
+  UI work. At that point, remaining release-blocking items were: UI
+  integration unmerged/incomplete; no v0.2.0 installer or release assets
+  (protected v0.1.1 artifacts remained a separate unpublished candidate); no
   v0.2.0 clean Windows installer validation; model reliability on multi-file,
-  diagnosis and create-app tasks; approved processes remain unsandboxed; local
-  history is unencrypted; GPU and Linux/macOS live behavior remain unverified.
+  diagnosis and create-app tasks; approved processes unsandboxed; local
+  history unencrypted; GPU and Linux/macOS live behavior unverified. The
+  2026-12-30 integration section above supersedes the UI and local packaging
+  status; clean Windows acceptance and cross-platform live checks remain open.
   No push, tag, GitHub release, PyPI publication, paid service or public
   announcement was performed.
 

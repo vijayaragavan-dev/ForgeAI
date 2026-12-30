@@ -8,9 +8,11 @@ The official repository is
 `https://github.com/vijayaragavan-dev/ForgeAI`. ForgeAI's original code is
 released under the [MIT License](LICENSE); third-party dependencies retain
 their own licenses (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
-The `v0.1.0` GitHub prerelease is published. `v0.1.1` (Windows installer
-candidate) and `v0.2.0` (source/engine readiness candidate) are unpublished
-Experimental Preview candidates. No PyPI or WinGet package is published.
+The `v0.1.0` GitHub prerelease is published. `v0.1.1` (superseded Windows
+installer candidate) and `v0.2.0` (CyberForge Edition integration candidate,
+with a locally built unsigned Windows installer) are unpublished
+Experimental Preview candidates. No v0.2.0 or v0.1.1 PyPI, WinGet or GitHub
+release package is published.
 Do not submit proprietary or unauthorized code, and keep model weights, private
 files and secrets out of commits and artifacts.
 
@@ -67,8 +69,12 @@ uv run python scripts/verify_release.py
 
 For an external environment substitute its path for `.venv`. Check terminal
 changes at 40, 60, 80, 100 and 120 columns, including plain output and
-redirected input. Use a disposable workspace for interactive checks. Review
-captures for paths, history and other private data before staging them.
+redirected input, for both CyberForge and `--ui classic`. Use a disposable
+workspace for interactive checks. Review captures for paths, history and
+other private data before staging them, and label synthetic captures as
+synthetic. UI work should keep engine authority in the shared controller and
+run `tests/test_tui.py` plus the offline research checks
+(`python -m pytest -q research/kaggle` or the CI command).
 For Windows packaging changes, also run the
 [installer build checks](docs/DEVELOPMENT_SETUP.md#5-windows-x64-packaging).
 Keep `build/`, `dist/`, local manifests and verification logs out of Git.
@@ -89,9 +95,11 @@ version-verified locked dependencies from the current environment.
   risk in the pull request or change note.
 - Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md),
   not in a public issue with exploit details or secrets.
-- Hosted CI runs offline checks, scripted evaluation, builds and an isolated
-  tool-install smoke test (including forced reinstall/upgrade) on Windows, Linux
-  and macOS with pinned actions and read-only permissions. Check
-  [Actions](https://github.com/vijayaragavan-dev/ForgeAI/actions) for the
-  revision under review. Live Ollama and console checks are separate; only
-  Windows has live evidence.
+- Hosted CI is configured to run offline checks, scripted benchmark/evaluation,
+  separate variation checks, builds and an isolated tool-install smoke test
+  (including forced reinstall/upgrade) on Windows, Linux and macOS, plus
+  offline research tests and Windows installer verification, with pinned
+  actions and read-only permissions. Check
+  [Actions](https://github.com/vijayaragavan-dev/ForgeAI/actions) for runs; the
+  v0.2.0 candidate branch has not yet been pushed. Live Ollama and console
+  checks are separate; only Windows 11 x64 CPU has live evidence.

@@ -135,13 +135,18 @@ glyphs are required, reducing conflicts with terminal menus and shells.
 
 ## Verification coverage and limits
 
-Verified by tests/audits and screenshots on this branch:
+Verified by pre-merge audits and combined-candidate tests/captures:
 
 - Keyboard flows, default rejection, exact-`yes` gating, paste/clipboard
   blocking, close/disconnect/cancel denial, draft preservation, follow-mode
-  scroll behavior and dialog resolution are covered in `tests/test_tui.py`.
-- Normal and ASCII layout audits covered 114 scene/width combinations without
-  overflow; 12 genuine Windows Terminal captures include a 48×32 narrow view.
+  scroll behavior and dialog resolution are covered in `tests/test_tui.py`
+  and pass in the combined 616-test suite.
+- Pre-merge normal and ASCII layout audits covered 114 scene/width
+  combinations without overflow. The combined frozen packaged executable was
+  also checked at 40, 60, 80, 100 and 120 columns with ASCII and classic
+  fallbacks, and 17 genuine v0.2.0 captures were added under
+  `docs/screenshots/` alongside the 12 synthetic `docs/ui/screenshots/`
+  fixtures.
 - Contrast values were computed directly from the six token palettes.
 
 Not verified or environment-dependent:
@@ -149,7 +154,7 @@ Not verified or environment-dependent:
 - No screen-reader testing (NVDA, JAWS, VoiceOver, Orca) was performed. TUI
   accessibility depends on how the terminal exposes the cell grid to assistive
   technology; Textual's screen-reader support and terminal settings were not
-  evaluated on this branch.
+  evaluated in this candidate pass.
 - No formal audit against WCAG 2.2, EN 301 549 or platform accessibility
   guidelines was performed; contrast measurement covers token pairs, not
   every rendered state or user-remapped terminal palette.
@@ -159,5 +164,6 @@ Not verified or environment-dependent:
   block-drawing glyphs and mouse-only accessibility were not tested live.
 - Terminal zoom, OS high-contrast mode integration and IME behavior are
   terminal-owned and were not audited.
-- The 12 screenshots are synthetic and do not replace assistive-technology
-  testing on a real workflow.
+- The 12 screenshots under `docs/ui/screenshots/` are synthetic fixtures; the
+  17 genuine v0.2.0 captures under `docs/screenshots/` are functional
+  evidence. Neither replaces assistive-technology testing on a real workflow.

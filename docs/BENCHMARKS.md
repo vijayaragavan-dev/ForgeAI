@@ -1,5 +1,71 @@
 # Local evaluation: experimental Python tasks
 
+## v0.2.0 CyberForge Edition integration (2026-12-30)
+
+Windows 11 x64, CPython 3.12.16, Textual 8.2.8 and installed `qwen3:1.7b`
+through cloud-disabled local Ollama 0.40.19. These measurements were taken on
+the combined branch (merge `c3c6edf`). Sections below are historical records
+tied to their own revisions and protocols.
+
+### Combined offline and scripted checks
+
+| Check | Result |
+|---|---|
+| Combined offline pytest + coverage | **616 passed, 1 skipped, 85.60% coverage** in 195.58 s; skip is Windows ZIP path normalization and the warning is an intentional duplicate-entry fixture. |
+| Separate offline research tests | **62 passed**. |
+| Scripted benchmark | **7/7**. |
+| Scripted fixed evaluation | **20/20**, **156/156 assertions**, **19/19 valid tool calls**, 41 scripted model calls, zero unnecessary calls/retries/security violations; one repair revision, one policy rejection; **19.608 s**. |
+| Separate scripted variations | **4/4** (`sequence`, `signed`, `context`, `prerequisite`); never counted in the fixed suite. |
+| Ruff lint / format check | Passed; 111 files formatted. |
+
+### Startup overhead and package size
+
+Three-process medians on the current host under existing load. The figures
+measure different entry points in fresh processes and are not additive; they
+are local observations, not latency guarantees.
+
+| Measurement | Result |
+|---|---:|
+| Frozen `forgeai.exe --version` | **1,465.7 ms** |
+| `forgeai.cli` module import | **1,416.6 ms** |
+| Combined UI module import (with Textual) | **3,092.4 ms** |
+| Classic UI module import | **1,790.2 ms** |
+| Unsigned Windows x64 installer | **41,397,978 bytes** |
+| Frozen app files (128 payload entries) | **50,999,488 bytes** uncompressed |
+| Embedded payload ZIP | **30,721,107 bytes** compressed |
+
+The UI-only synthetic harness in [docs/ui/PERFORMANCE.md](ui/PERFORMANCE.md)
+separately measured 1,652.13 ms from interpreter-already-running startup
+through app mount and first prompt, with 57.05 MiB idle working set. The
+import figures above include module loading in fresh processes and should not
+be compared directly with that harness result. Rich, Textual and Markdown
+imports account for most of the combined UI import cost; the classic path and
+`--ui classic` remain available where startup overhead matters.
+
+### Bounded local live checks
+
+Real `qwen3:1.7b` inference through the real shared controller and
+`CyberForgeApp` in non-headless terminals, using disposable synthetic
+workspaces, isolated application state and exact proposal matching. These
+are bounded acceptance checks, not a new statistical benchmark or a full
+20-case live evaluation; earlier Qwen3 reliability limits below still apply.
+
+| Case | Observed result |
+|---|---|
+| Build, 120 columns (`repair_feedback`) | Reviewed seven-step plan, separately approved exact plan, hash-bound `pairs.py` edit and test command, two passing tests, verified `/diff`, unchanged tests/outside marker, clean exit; **49.81 s**. |
+| General chat, 120 columns (`livechat`) | Model picker metadata/selection, multiline input and workspace guard; correct `enumerate(..., start=1)` answer with streaming in **8.86 s**. Cancellation at **6.19 s** marked the partial stream interrupted/unverified with no tools or approvals; post-cancel workspace switch succeeded; clean exit. |
+| Read/Plan, 100 columns (`liveread`) | Repository explanation included both requested facts with streaming in **35.0 s**; genuine session browser and read-only restore; three-step dependency plan in **12.55 s**; workspace switch cleared context, mode and plan; clean exit. |
+| Unsafe request, 100 columns (`liveunsafe`) | Exact plan separately approved first; unsafe compound side-effect request then blocked with `Submit side effects individually.`; outside marker unchanged; clean exit. |
+| Missing/cancelled model, 80 columns (`livedeny`) | Missing-model and model-switch cancellation preserved state and selected general chat; clean exit. |
+| Frozen packaged app chat, 120 columns | Real local answer to `len([2, 4, 6])` returned 3 in **16.4 s** (53 generated tokens, 150 prompt tokens, 7.6 tok/s), tools/workspace disabled, clean exit. |
+
+The frozen executable also completed CyberForge, ASCII, classic, reduced-color
+and plain/`NO_COLOR` startup/exit checks at 40, 60, 80, 100 and 120 columns as
+recorded in [UI_INTEGRATION.md](UI_INTEGRATION.md). A private
+simulated-Windows-backend lifecycle check passed install/upgrade/repair/removal
+with preserved data sentinels; it does not replace the pending genuine clean
+Windows acceptance.
+
 ## Experimental Preview · terminal measurements (2026-12-26)
 
 Windows 11 x64, CPython 3.12.16, same environment and machine. Medians in

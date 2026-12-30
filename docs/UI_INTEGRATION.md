@@ -164,42 +164,145 @@ engine runs. The UI event loop must stay responsive:
   reports, model metadata). No fabricated context token usage, percentages,
   verification badges or model details.
 
-## 6. v0.2.0 compatibility snapshot
+## 6. v0.2.0 compatibility and merge snapshot
 
-- The common base is `4819d68`. Integration combines engine `ae323e6`
-  with UI implementation `404eacc` and documentation at `8a799ed`.
-  The CLI refactor preserves the engine's agent, task, changes and tools
-  modules. No model, storage or permission logic moved into the renderer.
-- v0.2.0 bumped version metadata to `0.2.0` in `pyproject.toml`,
+- The common base is `4819d68`. The merge commit on
+  `release/v0.2.0-integration` is `c3c6edf`, combining engine `ae323e6`
+  with UI implementation `404eacc` and UI documentation at `8a799ed`. The
+  original `main` remains at `ae323e6` and `feature/cyberforge-ui` remains at
+  `8a799ed`; nothing was pushed, tagged or published.
+- The merge retained the engine's version `0.2.0`, shared controller,
+  agent/task/changes/tools/security code and root README archive rule. No
+  model, storage or permission logic moved into the renderer.
+- v0.2.0 separately bumped version metadata in `pyproject.toml`,
   `src/forgeai/__init__.py` and `uv.lock`, and setup User-Agent strings to
-  `ForgeAI-Setup/0.2.0`. No runtime dependency, protocol schema, approval,
-  storage or security gate changed for the version bump.
-- Stage v0.2.0 artifacts separately from the protected v0.1.1 set.
-  Integration is local; publication needs separate authorization.
+  `ForgeAI-Setup/0.2.0`. The UI integration added the approved
+  `textual>=8.2,<9` runtime dependency and its MIT-licensed transitive
+  dependencies (`linkify-it-py` 2.2.3, `mdit-py-plugins` 0.8.0); the rest of
+  the 42-package lock was unchanged.
+- v0.2.0 artifacts are staged separately from the protected v0.1.1 set.
+  Integration and local verification are complete; publication still needs
+  separate authorization and the remaining release gates below.
 
-## 7. Integration and release gates
+## 7. Integration and release gate status
 
-Before merging or releasing a UI integration:
+1. **Combined offline and packaging gates — complete locally.** Locked sync,
+   lock/pip checks, 616-test suite at 85.60% coverage, separate 62 offline
+   research tests, Ruff lint/format, scripted benchmark, scripted evaluation,
+   separate variations, temporary wheel/sdist strict verification and
+   protected v0.1.1 hash checks all passed. Final local archives are rebuilt
+   from the release commit and verified before handoff.
+2. **Combined UI tests — complete locally.** `tests/test_tui.py`,
+   `tests/test_cli.py`, `tests/test_ui.py`, `tests/test_terminal.py` and the
+   full suite cover the callback surface, thread-safe delivery, blocking
+   dialogs, default rejection, plan-vs-action approval separation, workspace
+   reset, model/session rules, fallbacks, invalid `--ui`, startup/recovery and
+   ASCII/Unicode widths. The frozen packaged executable was exercised at 40,
+   60, 80, 100 and 120 columns.
+3. **Security regressions — complete locally for the supported test set.**
+   Unsafe path/operation rejection, prompt-injection contexts, denied writes
+   and commands, stale hash rejection, cancellation recovery, sanitized
+   diagnostics, local-only inference, secret exclusions and exact approvals
+   remain covered; the bounded live unsafe request was blocked. This is not a
+   formal penetration test or a sandbox for approved processes.
+4. **Manual/live verification — Windows 11 x64 complete locally; other
+   environments pending.** Frozen-app terminal and recovery checks and bounded
+   local live checks completed; GPU, Linux and macOS coverage remain
+   unverified. The mandatory genuine clean Windows x64
+   install/fresh-model-pull acceptance remains pending; the simulated-backend
+   lifecycle check is not a substitute.
+5. **Publication boundary — observed.** No push, tag, GitHub release,
+   PyPI/WinGet publication, paid service or public announcement was made.
+   Main was not fast-forwarded while gates remain open.
 
-1. Run the full offline engine gates on the combined tree: `uv sync --locked`,
-   `uv lock --check`, `uv pip check`, `pytest -q --cov=forgeai
-   --cov-fail-under=80`, Ruff lint/format, `scripts/benchmark.py`,
-   `scripts/evaluate.py`, `scripts/evaluate.py --variations`, a temporary
-   package build and wheel-target smoke, and protected artifact hash checks.
-2. Add UI tests for the full required callback surface, thread-safe event
-   delivery, blocking-dialog resolution on Escape/Ctrl+C/close, default
-   rejection, plan-vs-action approval separation, workspace switch clearing
-   state, model-picker cancellation, session resume/forget rules, plain/
-   NO_COLOR/non-TTY fallback, invalid `--ui`, and CLI/startup/recovery flows.
-   Exercise widths 40, 60, 80, 100 and 120 columns with ASCII and Unicode
-   fallbacks.
-3. Re-run security regressions: unsafe path/operation rejection, prompt
-   injection contexts, denied writes/commands leaving no side effects, stale
-   hash rejection, cancellation recovery, secret-free diagnostics and
-   local-only inference.
-4. Complete manual Windows TTY verification of both CyberForge and classic
-   paths and repeat selected local live checks with cloud-disabled Ollama.
-   Record GPU, Linux and macOS live coverage as unverified until tested.
-5. Stop before commits on protected branches, pushes, tags, GitHub releases,
-   PyPI publication, paid services or public announcements without explicit
-   owner authorization.
+## 8. Verification and packaging evidence (2026-12-30)
+
+- **Offline:** Windows 11 x64, CPython 3.12.16, 42-package lock and 41
+  compatible installed packages. Combined suite **616 passed, 1 skipped,
+  85.60% coverage** in 195.58 s (skip: host Windows ZIP path normalization;
+  warning: intentional duplicate ZIP fixture). Separate research suite **62
+  passed**. Ruff lint and format clean (111 files).
+- **Evaluation:** scripted benchmark **7/7**; fixed scripted evaluation
+  **20/20**, **156/156 assertions**, **19/19 valid tool calls**, 41 model
+  calls, zero unnecessary calls or retries, zero security violations, one
+  repair revision and one policy rejection, 19.608 s. Separate scripted
+  variations **4/4** (`sequence`, `signed`, `context`, `prerequisite`).
+- **Temporary packaging:** a pre-merge combined wheel and sdist passed
+  `verify_release.py --directory` with 40 locked dependencies, isolated wheel
+  origin, TUI import, stylesheet, console launcher, help, config and non-TTY
+  denial. Final candidate archives are rebuilt after the documentation commit.
+- **Frozen Windows app:** PyInstaller 6.22.3 / CPython 3.12.16; installer
+  41,397,978 bytes, payload 128 files (50,999,488 uncompressed bytes) with
+  `cyberforge.tcss`, Textual data/metadata, `python312.dll` and all dependency
+  notices. Embedded payload checksum, ZIP integrity and byte comparison of
+  packaged app files with the frozen build output passed. The preflight
+  executable displayed version `0.2.0`, offline recovery at 100 columns and
+  clean exit on Escape; the unsigned installer preflight rendered and closed
+  without installing.
+- **Terminals:** frozen packaged executable started/exited cleanly at real 40,
+  60, 80, 100 and 120 columns (40-column sessions in dedicated `conhost.exe`
+  consoles because Windows Terminal enforces a 46-column minimum); ASCII at
+  all five widths; classic startup, `/status` and `/exit` at all five;
+  reduced color at all five; plain at 100; `NO_COLOR` at 60. Declining the
+  default `qwen3:1.7b` download on Enter at 100 left model inventory and
+  `setup.json` unchanged. A real no-project question at 120 returned 3 in
+  16.4 s through local `qwen3:1.7b`.
+- **Bounded local live checks:** installed `qwen3:1.7b` through the real
+  shared controller and `CyberForgeApp` in disposable synthetic workspaces
+  with isolated state: general chat/streaming/cancellation, repository
+  explanation, dependency plan, exact plan/file/test approvals, verified edit
+  and passing tests, `/diff`, session browser read-only restore, workspace
+  switch clearing state, unsafe compound-request block and clean shutdown.
+  Detailed timings are in [BENCHMARKS.md](BENCHMARKS.md).
+- **Packaging lifecycle:** private simulated-Windows-backend check passed
+  v0.1.1 install (101 paths), v0.2.0 upgrade/repair/fresh install (128 paths)
+  and removal with minimal-PATH launcher version checks and preservation of
+  history, recent projects, workspace and model sentinels. This uses a fake
+  backend and is **not** genuine OS installation evidence.
+- **Startup (three-process medians on this host):** frozen `--version`
+  1,465.7 ms; CLI import 1,416.6 ms; combined UI import 3,092.4 ms; classic
+  UI import 1,790.2 ms. Local host load affects these figures.
+- **Blocked/remaining:** genuine clean Windows x64 interactive acceptance
+  with a fresh default-model download (Windows Sandbox executable absent;
+  Hyper-V VM query denied; WSL has only `docker-desktop`; no authorized clean
+  environment yet), hosted CI on the exact final commit (branch unpushed),
+  Linux/macOS/GPU live verification, and explicit publication authorization.
+  AgentMemory server saves were not confirmed on
+  `http://localhost:3111`; checkpoints were written to local fallback records
+  that the server does not read. Git and tracked docs are authoritative.
+
+## 9. Genuine v0.2.0 captures
+
+Seventeen reviewed PNGs were added to `docs/screenshots/` alongside the eleven
+historical v0.1.x captures. All 28 pass the release verifier's private-data
+scan. These 17 are genuine v0.2.0 evidence: the `frozen` rows came from the
+real packaged executable; the `live harness` rows came from the real shared
+controller, real `CyberForgeApp` renderer and real local `qwen3:1.7b`
+inference in a non-headless terminal over disposable synthetic workspaces
+with isolated application state. They are not mock renderings. The installer
+capture has private path/size details masked and shows preflight only.
+
+| Tracked capture | Source fixture | Provenance and content |
+|---|---|---|
+| `cyberforge-welcome.png` | `default120.png` | Frozen app; no-project CyberForge welcome at 120 columns. |
+| `cyberforge-compact.png` | `default80.png` | Frozen app; 80-column compact layout. |
+| `cyberforge-ascii.png` | `ascii80.png` | Frozen app; ASCII fallback at 80 columns. |
+| `cyberforge-classic.png` | `classic100.png` | Frozen app; `--ui classic` at 100 columns. |
+| `cyberforge-offline.png` | `offline.png` | Frozen app; Ollama stopped, local recovery dialog at 100 columns. |
+| `cyberforge-chat.png` | `frozenchat.png` | Frozen app; real local no-project answer at 120 columns. |
+| `installer-v0.2.0.png` | masked `upgrade.png` | Unsigned v0.2.0 installer preflight with a registered v0.1.1 install; closed without installing. |
+| `cyberforge-answer.png` | `coding.png` | Live harness; general coding answer with streaming. |
+| `cyberforge-explain.png` | `explain.png` | Live harness; read-only repository explanation. |
+| `cyberforge-plan.png` | `dependency_plan.png` | Live harness; three-step dependency plan. |
+| `cyberforge-plan-approval.png` | `repair_feedback-plan.png` | Live harness; exact seven-step Build plan approval. |
+| `cyberforge-file-approval.png` | `repair_feedback-file.png` | Live harness; hash-bound `pairs.py` edit approval with full diff. |
+| `cyberforge-build.png` | `repair_feedback.png` | Live harness; completed Build with approved edit and two passing tests. |
+| `cyberforge-diff.png` | `diff.png` | Live harness; verified `/diff` of the approved edit. |
+| `cyberforge-sessions.png` | `sessions.png` | Live harness; genuine session browser and read-only restore. |
+| `cyberforge-blocked.png` | `unsafe_rejection.png` | Live harness; unsafe compound side-effect request blocked with outside marker unchanged. |
+| `cyberforge-cancelled.png` | `cancel.png` | Live harness; stream interrupted, marked unverified, no tools or approvals. |
+
+The twelve PNGs under `docs/ui/screenshots/` are a separate pre-merge UI
+fixture set produced by `docs/ui/demo.py` with a `SYNTHETIC DEMO` badge and no
+engine/network access. They are not v0.2.0 live evidence; see
+[docs/ui/SCREENSHOTS.md](ui/SCREENSHOTS.md).

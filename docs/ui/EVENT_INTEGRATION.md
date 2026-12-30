@@ -1,7 +1,8 @@
 # CyberForge event and controller integration
 
-This page describes how the CyberForge TUI satisfies the frozen engine/UI
-contract in `docs/UI_INTEGRATION.md` (v0.2.0 baseline, commit `ae323e6`). The
+This page describes how the CyberForge TUI satisfies the engine/UI contract
+in `docs/UI_INTEGRATION.md`. It was authored against the v0.2.0 baseline
+(`ae323e6`) and is verified on the combined integration merge `c3c6edf`. The
 engine and shared interactive controller stay authoritative; `CyberUI` in
 `src/forgeai/tui/adapter.py` is the complete adapter between the synchronous
 controller callback surface and the Textual app.
@@ -217,6 +218,10 @@ events is `workspace_facts()` in `state.py`, which reads the safe `.git/HEAD`
 text to show a branch name; change status comes solely from `/diff` and the
 sidebar shows `not read by UI` until then.
 
-This isolation is what allows the UI branch to stay frozen on base `4819d68`
-while the engine `main` advanced to v0.2.0 (`ae323e6`); the integration gates
-for combining the trees are listed in [UI_PROGRESS.md](UI_PROGRESS.md).
+This separation allowed the UI branch (base `4819d68`) to be combined with the
+engine v0.2.0 work (`ae323e6`) without moving engine authority into the
+renderer. The merge commit is `c3c6edf` on
+`release/v0.2.0-integration`; combined verification status, genuine captures
+and remaining release gates are recorded in [UI_PROGRESS.md](UI_PROGRESS.md)
+and [../UI_INTEGRATION.md](../UI_INTEGRATION.md). The original `main` remains
+at `ae323e6`, and nothing has been published.

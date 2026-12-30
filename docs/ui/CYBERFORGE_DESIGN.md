@@ -1,9 +1,17 @@
 # CyberForge — terminal UI redesign
 
-Status: design baseline for the isolated `feature/cyberforge-ui` branch.
+Status: design baseline authored for `feature/cyberforge-ui`; implemented and
+integrated into the unreleased v0.2.0 CyberForge Edition candidate (merge
+`c3c6edf` on `release/v0.2.0-integration`).
 Product: **ForgeAI** · Design system: **CyberForge** · Default theme: **CyberForge Copper**.
 Tagline: **Local intelligence. Your control.**
 Welcome headline: **What will you forge today?**
+
+The ASCII wireframes and mockups in this document are design illustrations
+from the pre-merge branch (some show version `0.1.1`); they are not test
+captures. Verified rendered captures are linked in
+[SCREENSHOTS.md](SCREENSHOTS.md), with genuine integrated v0.2.0 captures in
+`docs/screenshots/` and [UI_INTEGRATION.md §9](../UI_INTEGRATION.md#9-genuine-v020-captures).
 
 CyberForge is a terminal-native redesign of ForgeAI's interactive interface. It
 does not add authority to the UI: the engine, planner, tool registry, approval
@@ -601,8 +609,9 @@ the TUI uses the same `cancelled` event checked by `Registry.confirm`.
   dialog's dismiss callback (or aborted with `EOFError` on shutdown). Details
   are in [EVENT_INTEGRATION.md](EVENT_INTEGRATION.md) and
   [ARCHITECTURE.md](ARCHITECTURE.md).
-- No changes to `agent.py`, `tools.py`, `changes.py`, `model.py`, `storage.py`,
-  `startup.py`, `terminal.py`, planners, prompts or security checks.
+- The UI implementation did not change `agent.py`, `tools.py`, `changes.py`,
+  `model.py`, `storage.py`, `startup.py`, `terminal.py`, planners, prompts or
+  security checks; the merge retains the engine-side changes from `ae323e6`.
 - Model/tool/approval/state presentation reuses pure parsing helpers from
   `forgeai.ui` (`_parse_proposal`, `_parse_unified_diff`, `_plan_files`,
   `_model_compat`, `_tool_preview`, `format_metrics`) so classic and CyberForge
@@ -617,11 +626,17 @@ the TUI uses the same `cancelled` event checked by `Registry.confirm`.
 3. Measure startup, idle CPU, RSS/tracemalloc, streaming latency, large history,
    large diff, resize and cancellation on this machine; results go to
    [PERFORMANCE.md](PERFORMANCE.md).
-4. Run genuine terminal sessions using the real entry point with synthetic demo
-   data, saving 12 PNG captures under `docs/ui/screenshots/` with captions in
-   [SCREENSHOTS.md](SCREENSHOTS.md). All demo data is clearly labelled synthetic.
-5. Run the full existing test suite, new TUI tests, Ruff check/format and
-   temporary `uv build`; verify protected v0.1.1 artifacts are unchanged.
+4. Run genuine terminal sessions. The pre-merge branch saved 12 synthetic-demo
+   PNG captures under `docs/ui/screenshots/` (clearly labelled `SYNTHETIC
+   DEMO`); the integrated v0.2.0 pass added 17 reviewed captures under
+   `docs/screenshots/` from the frozen packaged app, unsigned installer
+   preflight and bounded live-model harness. See
+   [SCREENSHOTS.md](SCREENSHOTS.md) and
+   [UI_INTEGRATION.md §9](../UI_INTEGRATION.md#9-genuine-v020-captures).
+5. Run the full existing test suite, new TUI tests, Ruff check/format, scripted
+   checks, temporary `uv build` and frozen packaging; verify protected v0.1.1
+   artifacts are unchanged. Combined results and remaining release gates are
+   in [TESTING.md](TESTING.md) and [UI_PROGRESS.md](UI_PROGRESS.md).
 
 See [UI_PROGRESS.md](UI_PROGRESS.md) for actual measured outcomes and remaining
 limitations. Design decisions in this document are not claims of completed
@@ -639,10 +654,13 @@ report.
 - [KEYBOARD.md](KEYBOARD.md) — every shortcut, dialog and composer key.
 - [ACCESSIBILITY.md](ACCESSIBILITY.md) — keyboard, focus, contrast, layout,
   fallbacks and untested areas.
-- [SCREENSHOTS.md](SCREENSHOTS.md) — 12 genuine Windows Terminal captures with
-  synthetic-data provenance.
-- [PERFORMANCE.md](PERFORMANCE.md) — synthetic harness and final measurements.
-- [TESTING.md](TESTING.md) — automated tests, layout audit, build smoke and
-  protected-artifact verification.
-- [UI_PROGRESS.md](UI_PROGRESS.md) — branch status, limitations and Phase 23
-  integration gates.
+- [SCREENSHOTS.md](SCREENSHOTS.md) — pre-merge `SYNTHETIC DEMO` fixture captures
+  and pointer to genuine integrated v0.2.0 captures.
+- [PERFORMANCE.md](PERFORMANCE.md) — synthetic harness, measurements and
+  measured startup evidence.
+- [TESTING.md](TESTING.md) — combined automated tests, terminal/live checks,
+  layout audit, package verification and protected-artifact checks.
+- [UI_PROGRESS.md](UI_PROGRESS.md) — integrated candidate status, evidence,
+  limitations and remaining release gates.
+- [../UI_INTEGRATION.md](../UI_INTEGRATION.md) — engine/UI authority contract,
+  merge snapshot, gate status and genuine-capture provenance.

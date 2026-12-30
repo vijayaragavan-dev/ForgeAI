@@ -39,6 +39,23 @@ SCREENSHOTS = {
         "recovery",
         "ollama",
         "model",
+        "cyberforge-welcome",
+        "cyberforge-compact",
+        "cyberforge-ascii",
+        "cyberforge-classic",
+        "cyberforge-offline",
+        "cyberforge-chat",
+        "installer-v0.2.0",
+        "cyberforge-answer",
+        "cyberforge-explain",
+        "cyberforge-plan",
+        "cyberforge-plan-approval",
+        "cyberforge-file-approval",
+        "cyberforge-build",
+        "cyberforge-diff",
+        "cyberforge-sessions",
+        "cyberforge-blocked",
+        "cyberforge-cancelled",
     )
 }
 STEM = f"forgeai-{VERSION}"

@@ -26,10 +26,14 @@ The harness also asserts the 1000 streamed chunks reconstruct to exactly
 `"word " * 1000`, that all 200 notices exist, and that the controller thread
 joins within 2 seconds after quit.
 
-## Final measured run (formatted tree)
+## Measured run (pre-merge UI branch, formatted tree)
 
-Recorded on the final tree on this Windows machine, Python 3.12, Textual 8.2.8,
-using `uv run python docs/ui/measure.py`:
+These synthetic-harness numbers were recorded on the pre-merge
+`feature/cyberforge-ui` branch on this Windows machine, Python 3.12, Textual
+8.2.8, using `uv run python docs/ui/measure.py`. Fresh-process startup medians
+for the integrated frozen/CLI/combined-UI entry points are reported separately
+in [../BENCHMARKS.md](../BENCHMARKS.md); they measure different scopes and are
+not directly comparable.
 
 | Metric | Result |
 | --- | --- |
@@ -94,10 +98,12 @@ memory stayed within about 1 MiB and event/diff timings within roughly 5%.
 - Headless `run_test` timing is not the same as a real Windows Terminal frame
   rate; terminal emulator rendering cost (especially for very large scrollback)
   is outside the harness.
-- No live model evaluation was run: time-to-first-token from real Ollama
-  inference, long real tool outputs and concurrent engine load are not
-  included. `qwen3:1.7b` remains the production default; research-only GPT-OSS
-  models were not evaluated in the UI.
+- This synthetic harness does not include live model inference: real Ollama
+  time-to-first-token, long real tool outputs and concurrent engine load are
+  not included. The integrated pass separately ran bounded live checks with
+  `qwen3:1.7b` (timings in [../BENCHMARKS.md](../BENCHMARKS.md)), not a
+  statistical performance benchmark. `qwen3:1.7b` remains the production
+  default; research-only GPT-OSS models were not evaluated in the UI.
 - Linux, macOS, low-memory machines, high-DPI rendering and remote/SSH
   terminals were not measured.
 - Idle CPU excludes terminal emulator process CPU.

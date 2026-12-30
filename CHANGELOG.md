@@ -4,12 +4,25 @@ All notable changes are recorded here. The project follows semantic versioning
 once releases are published; while unreleased, version numbers identify
 candidate snapshots only.
 
-## 0.2.0 — Engine readiness for UI integration (unreleased)
+## 0.2.0 — CyberForge Edition (unreleased release candidate)
 
-Experimental Preview source/engine candidate. The latest published prerelease
-remains v0.1.0. The v0.1.1 Windows installer remains an unpublished candidate;
-no v0.2.0 installer, tag, release asset or PyPI package exists.
+Experimental Preview release candidate. The latest published prerelease
+remains v0.1.0. The v0.1.1 Windows installer remains an unpublished
+candidate. Locally built v0.2.0 artifacts (unsigned Windows x64 installer,
+wheel, source archive) are staged for review only; no v0.2.0 tag, GitHub
+release, PyPI package or WinGet package exists. Genuine clean-Windows
+acceptance is still pending.
 
+- Integrated the CyberForge Textual UI into the v0.2.0 engine and added the
+  shared interactive controller used by both interfaces. CyberForge is the
+  default on compatible real TTYs; `--ui classic` and `FORGEAI_UI=classic`
+  select the classic interface, and plain, ASCII, reduced-color, `NO_COLOR`,
+  non-TTY and unsupported terminals keep safe fallbacks.
+- Added Textual 8.2.8 with its MIT-licensed transitive dependencies
+  `linkify-it-py` 2.2.3 and `mdit-py-plugins` 0.8.0. Existing Rich 15.0.0,
+  prompt-toolkit 3.0.53 and the rest of the 42-package lock are unchanged.
+  The frozen Windows application includes `cyberforge.tcss`, Textual data and
+  metadata, the new license notices and `python312.dll`.
 - Bounded controller reliability: deterministic task briefs, capability-aware
   prompts, local reasoning negotiation, context and output budgets, plan
   validation against observed files/imports/tests, targeted multi-file reads
@@ -23,17 +36,28 @@ no v0.2.0 installer, tag, release asset or PyPI package exists.
 - Independent 20-case evaluation harness (`scripts/evaluate.py`) with fixed
   assertions, disposable repositories, separate tool-free transfer variations,
   per-case JSON metrics, offline scripted self-test and opt-in local-only live
-  mode. No new runtime dependencies, model downloads or hosted services.
-- Documented the engine/UI integration contract in
-  [`docs/UI_INTEGRATION.md`](docs/UI_INTEGRATION.md): `TerminalUI` surface,
-  shared controller extraction, approval/cancellation semantics, fallback
-  routing, storage rules and integration gates. The separate CyberForge UI
-  worktree remains unmerged and is not part of this candidate.
+  mode. No model downloads or hosted services were added.
+- Updated the strict release verifier and Windows packaging for the nested
+  TUI sources, stylesheet, dependency licenses and archive checks, plus
+  separate variation checks and offline research tests in CI. Documented the
+  integration contract and evidence in
+  [`docs/UI_INTEGRATION.md`](docs/UI_INTEGRATION.md) and added genuine v0.2.0
+  captures to `docs/screenshots/`.
+- Verification on Windows 11 x64 / Python 3.12.16: 616 offline tests passed,
+  1 skipped, 85.60% coverage; 62 separate offline research tests passed;
+  scripted benchmark 7/7; scripted fixed evaluation 20/20 (156/156
+  assertions, 19/19 valid tool calls, zero unnecessary calls or security
+  violations); separate variations 4/4. The frozen app, unsigned installer
+  payload and simulated Windows lifecycle passed local checks, and bounded
+  local live checks with `qwen3:1.7b` exercised chat, explanation, planning,
+  approved edit/verification, diff, sessions, unsafe rejection and
+  cancellation. Start-up overhead and package size were measured and recorded.
 - Version metadata updated to `0.2.0`; schema 1 settings and local history,
   the default `qwen3:1.7b` local-only behavior and the approved dependency set
-  remain compatible. Known limits: model reliability on multi-file, diagnosis
-  and create-app tasks, unsandboxed approved processes, unencrypted local
-  history, and no GPU or non-Windows live verification for this pass.
+  remain compatible. Known limits: clean Windows installation and fresh
+  model download unverified, model reliability on multi-file, diagnosis and
+  create-app tasks, unsandboxed approved processes, unencrypted local history,
+  unsigned installer and no GPU or Linux/macOS live verification.
 
 ## 0.1.1 — Seamless Installation and Runtime Update (unreleased)
 

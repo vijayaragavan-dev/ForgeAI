@@ -9,8 +9,8 @@ local history databases, private source or logs.
 
 | Version | Status |
 |---|---|
-| 0.2.0 Experimental Preview candidate | Unreleased source/engine candidate; supervised use only |
-| 0.1.1 Experimental Preview candidate | Unreleased; clean Windows installation validation pending |
+| 0.2.0 CyberForge Edition candidate | Unreleased release candidate; local unsigned installer built, clean Windows validation and publication pending; supervised use only |
+| 0.1.1 Experimental Preview candidate | Superseded unreleased candidate; not published |
 | 0.1.0 Experimental Preview | Security fixes are best effort; no SLA or bug bounty |
 | Earlier or pre-release snapshots | Unsupported |
 
@@ -65,11 +65,11 @@ coordinated before public disclosure.
 
 ## Installation trust
 
-The Windows installer candidate is v0.1.1 and is unsigned; no v0.2.0 installer
-exists. Verify the exact asset and SHA-256 against
-trusted release metadata before launching. Do not bypass SmartScreen,
-execution policy or account permissions. The PowerShell install command
-trusts GitHub HTTPS and the official repository; a hash from the same
+The v0.2.0 Windows x64 installer candidate is **unsigned** and unpublished.
+No v0.2.0 asset, tag or GitHub release exists. Verify the exact asset and
+SHA-256 against trusted release metadata before launching. Do not bypass
+SmartScreen, execution policy or account permissions. The PowerShell install
+command trusts GitHub HTTPS and the official repository; a hash from the same
 compromised source would not independently establish publisher identity.
 Ollama's separately approved Windows download requires the size and SHA-256
 published by the official `ollama/ollama` GitHub release and a valid Windows
@@ -78,6 +78,10 @@ includes creating `~/.ollama/server.json` with cloud disabled only if absent.
 Exit setup if you do not want that account-wide setting. Model pulls use the local
 server's registry connection; inference stays on cloud-disabled loopback.
 User settings, recent paths, logs, prompt history, sessions and undo data
-are unencrypted. Treat the per-user application and data folders as private.
+are unencrypted and not sandboxed from your account. CyberForge renders
+only bounded engine events and final assistant content; hidden model
+reasoning and tool output beyond sanitized limits are never displayed or
+granted authority by the UI. Treat the per-user application and data
+folders as private. The Windows installer and packaged runtime are unsigned.
 
 The design and threat review are in [docs/DESIGN.md](docs/DESIGN.md).
