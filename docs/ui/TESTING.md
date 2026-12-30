@@ -1,8 +1,9 @@
 # CyberForge testing and verification
 
-This page covers the integrated v0.2.0 CyberForge Edition candidate on
-`release/v0.2.0-integration` (merge `c3c6edf`). The pre-merge branch results
-are preserved at the end as a historical record.
+This page covers the integrated v0.2.0 CyberForge Edition release (merge
+`c3c6edf`, published as an Experimental Preview GitHub prerelease at commit
+`ebe5df6`). The pre-merge branch results are preserved at the end as a
+historical record.
 
 All automated checks below are offline unless explicitly marked as bounded
 local live checks. They run in the dedicated Python 3.12 environment configured

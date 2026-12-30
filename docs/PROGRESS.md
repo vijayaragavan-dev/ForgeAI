@@ -3,12 +3,54 @@
 Read this first, then `git status -sb` and `git log -1 --oneline`. Phase numbers
 refer to the private master specification. See [design and checks](DESIGN.md).
 
-## v0.2.0 CyberForge Edition integration and release preparation · 2026-12-30
+## v0.2.0 CyberForge Edition publication · 2026-12-30
 
-**Status: Experimental Preview release candidate, locally verified and
-prepared; NOT published. Release remains BLOCKED on genuine clean Windows x64
-acceptance and owner authorization.** Latest published prerelease is still
-v0.1.0.
+**Status: Experimental Preview published as a GitHub prerelease on
+2026-12-30.** The owner explicitly authorized this limited prerelease with
+transparent disclosure that genuine clean Windows x64 interactive acceptance
+remains pending. It is not production-ready software.
+
+- Release:
+  [ForgeAI v0.2.0 — CyberForge Edition](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.2.0)
+  (`draft=false`, `prerelease=true`, published `2026-12-30T13:25:13Z`).
+  PR #1 was merged and `main` was fast-forwarded to release commit
+  `ebe5df6cff728a9401e03e5d52084fd0b4a3f5ba`. Annotated tag `v0.2.0` (tag
+  object `30eb3140a5d549918312229c96e18f5c1f534880`) peels to that commit.
+- Published assets: unsigned `ForgeAI-Setup-v0.2.0-windows-x64.exe`
+  (41,398,476 bytes, SHA-256
+  `6bf2530f40f8ee4df52a91a7290fc53e984edad3a32512318f1435ac0fc498f7`),
+  `forgeai-0.2.0-py3-none-any.whl` (223,526 bytes,
+  `467dead272602c2cb61276cca4263d903c650d3e25240b111b9f5453a5ece751`),
+  `forgeai-0.2.0.tar.gz` (2,172,081 bytes,
+  `c6cf0e320aa717ad90956ed58f3d5d3222431b8ed081d97aaad1c4ab6cfd9b92`) and
+  `SHA256SUMS.txt` (290 bytes,
+  `cf4162fcd4b9394c73ca1e39e3186a9114e6feb13fdcdd144d16032595a14b4c`).
+- Public post-publication verification (anonymous HTTPS, no GitHub auth)
+  returned the release page/API with the exact title and prerelease status,
+  downloaded all four assets into a fresh temporary directory, and matched
+  sizes, SHA-256 values and manifest entries. Wheel and source archive
+  metadata identify `0.2.0`; the installer is PE/`MZ` and `NotSigned`.
+  Anonymous tag lookup confirms the annotated tag object and peeled release
+  commit. The v0.1.0 release, tag and three assets are unchanged. Download
+  verification is not clean-machine installation evidence.
+- README (through the required download button, genuine CyberForge
+  screenshots and release-status sections) and release-related docs were
+  updated on `main` in a separate documentation commit after publication;
+  final commit and CI evidence are recorded in the external handoff.
+- Remaining limitations: genuine clean Windows x64 interactive acceptance is
+  pending; small local-model accuracy varies; approved commands are not
+  sandboxed; local history is unencrypted; the installer is unsigned; Linux,
+  macOS and GPU live behavior is unverified; initial ForgeAI/Ollama/model
+  downloads need internet. PyPI, WinGet, paid services, new model experiments
+  and public announcements remain unauthorized and were not performed.
+
+## v0.2.0 CyberForge Edition integration and pre-publication preparation (historical) · 2026-12-30
+
+**Status at this checkpoint: Experimental Preview release candidate, locally
+verified and prepared; not yet published.** It was later merged and published
+as a GitHub prerelease, as recorded in the publication section above; the
+owner authorized the prerelease with genuine clean Windows x64 interactive
+acceptance still pending.
 
 - Resumed the existing merge of UI tip `8a799ed` (implementation `404eacc`)
   into engine `ae323e6` on `release/v0.2.0-integration` (base `4819d68`) and
@@ -70,18 +112,17 @@ v0.1.0.
   README, changelog, security, contribution, installation, release, setup,
   integration, benchmark and UI documentation. All 28 tracked PNGs pass the
   private-data scan.
-- **Blocking gates:** genuine clean Windows x64 interactive acceptance with
-  no preinstalled ForgeAI/Python/uv/Ollama/weights and one consented fresh
-  `qwen3:1.7b` download is pending. On this workstation
-  `WindowsSandbox.exe` is unavailable, Hyper-V `Get-VM` requires permission,
-  and WSL exposes only `docker-desktop`; no authorized clean environment was
-  available. Hosted CI passed all four jobs (Ubuntu, macOS, Windows and
-  Windows installer/release verification) on PR #1 and re-runs on the final
-  documentation tip. Linux/macOS/GPU live behavior remains unverified. The
-  branch is pushed and PR #1 is open against `main`; no merge, tag, GitHub
-  release, PyPI/WinGet publication or announcement has been made. Publication
-  requires separate explicit authorization. Fast-forward `main` only after
-  gates pass and its checkpoint is unchanged.
+- **Open items at preparation time:** genuine clean Windows x64 interactive
+  acceptance with no preinstalled ForgeAI/Python/uv/Ollama/weights and one
+  consented fresh `qwen3:1.7b` download was pending. On this workstation
+  `WindowsSandbox.exe` was unavailable, Hyper-V `Get-VM` required permission,
+  and WSL exposed only `docker-desktop`; no authorized clean environment was
+  available. Hosted CI passed the checks on PR #1. Linux/macOS/GPU live
+  behavior remained unverified. At this checkpoint the branch was pushed and
+  PR #1 was open against `main`; no merge, tag, GitHub release, PyPI/WinGet
+  publication or announcement had been made. The owner later authorized and
+  completed the experimental prerelease recorded in the publication section
+  above; clean Windows acceptance and cross-platform live checks remain open.
 - AgentMemory: integration checkpoint
   `mem_my9odpih_b2ac6cee3ce4` was saved to local fallback storage; the
   configured server at `http://localhost:3111` did not confirm saves and does

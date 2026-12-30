@@ -1,15 +1,16 @@
 # CyberForge UI progress
 
-Status date: 2026-12-30. Integrated candidate branch:
-`release/v0.2.0-integration`; merge commit `c3c6edf` combines engine
-`ae323e6` with UI tip `8a799ed` (implementation `404eacc`) from common base
-`4819d68`. Original `main` remains `ae323e6`; original
-`feature/cyberforge-ui` remains `8a799ed`. The integrated v0.2.0 CyberForge
-Edition is an **unreleased release candidate** with locally built unsigned
-artifacts. Nothing was pushed, tagged, released or published. Release is
-blocked on genuine clean Windows acceptance and owner authorization.
+Status date: 2026-12-30. The integrated v0.2.0 CyberForge Edition is
+**published as an Experimental Preview GitHub prerelease**:
+<https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.2.0>. PR #1 was
+merged and `main` was fast-forwarded to release commit
+`ebe5df6cff728a9401e03e5d52084fd0b4a3f5ba`; annotated tag `v0.2.0` targets
+that commit. The merge `c3c6edf` combined engine `ae323e6` with UI tip
+`8a799ed` (implementation `404eacc`) from common base `4819d68`. Genuine
+clean Windows x64 interactive acceptance remains pending and is disclosed in
+the prerelease; this is not production readiness.
 
-## 1. Delivered on the integrated candidate
+## 1. Delivered on the integrated release
 
 ### Application and adapter
 
@@ -139,9 +140,9 @@ medians). They measure different things and are not additive.
   desktop/runner checks do not substitute for a clean host with no preinstalled
   ForgeAI, Python, uv, Ollama or weights and a consented fresh model download.
 - **Hosted CI passed all four jobs** (Ubuntu, macOS, Windows, Windows
-  installer/release verification) on PR #1 and is re-run on the final branch
-  tip. Linux/macOS live Ollama and GPU behavior remain unverified; only
-  Windows 11 x64 CPU live checks ran in this pass.
+  installer/release verification) on PR #1. Linux/macOS live Ollama and GPU
+  behavior remain unverified; only Windows 11 x64 CPU live checks ran in this
+  pass.
 - The integration pass ran bounded local checks, not a new full 20-case live
   evaluation. Earlier full live Qwen3 results and known multi-file, diagnosis
   and create-app limitations remain in [BENCHMARKS.md](../BENCHMARKS.md).
@@ -169,19 +170,22 @@ medians). They measure different things and are not additive.
 | Combined UI/security tests and Windows terminal matrix | Complete locally on Windows 11 x64. |
 | Bounded local live checks with `qwen3:1.7b` | Complete locally; disposable synthetic workspaces and isolated state. |
 | Frozen payload, strict verifier, installer preflight and simulated lifecycle | Complete locally; not a genuine clean install. |
-| Genuine clean Windows x64 acceptance + fresh default-model pull | **Pending — release blocker.** Owner action: provide/authorize a clean Windows x64 machine/VM and download consent. |
-| Hosted CI on exact final commit | **Passed on PR #1; workflows re-run on the final documentation tip.** Owner action: review final checks before merge. |
+| Genuine clean Windows x64 acceptance + fresh default-model pull | **Pending — disclosed experimental limitation.** Owner accepted this gap for the prerelease; a clean Windows x64 machine/VM and download consent are still needed to close it. |
+| Hosted CI on exact release commit | **Passed all four jobs on PR #1.** Final documentation-commit CI is recorded in Actions and the external handoff. |
 | Linux/macOS/GPU live verification | **Pending/unverified.** |
-| Publication, tag, release, PyPI/WinGet, main fast-forward | **Not authorized/not performed.** Owner action after gates pass. |
+| Publication, tag, release, main fast-forward | **Completed 2026-12-30 under owner authorization:** annotated `v0.2.0`, GitHub prerelease with four verified assets, PR #1 merged and `main` fast-forwarded. PyPI/WinGet and announcements not performed. |
 
 ## 7. Readiness verdict
 
-- **UI implementation:** complete and merged on the integration branch.
+- **UI implementation:** complete and merged into `main` and the v0.2.0
+  release.
 - **Combined local verification:** complete for the Windows 11 x64 CPU scope
   above; no failing local gates.
-- **Release/publication readiness:** **blocked** by genuine clean Windows
-  acceptance, cross-platform live coverage and lack of publication
-  authorization. Do not merge to `main`, tag or publish yet.
+- **Release/publication readiness:** published as an **Experimental Preview**
+  with explicit disclosure of pending genuine clean Windows acceptance,
+  cross-platform/GPU live coverage, unsigned installer, variable small-model
+  accuracy, unsandboxed approved processes and unencrypted local history. Do
+  not describe it as production-ready or stable.
 
 ## 8. Historical pre-merge branch record
 

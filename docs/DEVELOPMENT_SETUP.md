@@ -2,9 +2,9 @@
 
 This guide builds the experimental terminal agent and verifies local inference.
 For end-user installation and startup see [installation](INSTALLATION.md).
-The Windows v0.2.0 CyberForge Edition candidate bundles a private runtime
-(including Textual and its stylesheet). These development requirements apply
-to working from source.
+The published Windows v0.2.0 CyberForge Edition installer bundles a private
+runtime (including Textual and its stylesheet). These development requirements
+apply to working from source.
 The required tools and local evaluation need **no paid software, API key,
 subscription or hosted inference**. Initial package and model downloads need
 internet access and disk space.
@@ -14,7 +14,7 @@ internet access and disk space.
 Use a 64-bit terminal, Git, stable uv, 64-bit CPython 3.12 and a stable Ollama
 release with local-only mode. Windows 11 x64 has local live verification. The
 hosted CI workflow runs offline checks, builds and isolated tool installation
-on Windows, Ubuntu and macOS for the pushed v0.2.0 integration branch (see
+on Windows, Ubuntu and macOS for the repository (see
 [Actions](https://github.com/vijayaragavan-dev/ForgeAI/actions) for runs);
 Linux/macOS live Ollama setup has not been verified.
 The Python layout is portable. OpenCode is the development interface. GitHub
@@ -193,9 +193,9 @@ verifier compares archives with **tracked** files, including the reviewed PNGs
 and native notices, and checks the ZIP inside the installer against the manifest;
 stage intended additions before running it. Rebuild all outputs together
 after changing bundled or packaged files. Binaries need not be
-byte-reproducible. On the integrated candidate, the single-file installer was
-about 41.4 MB with 128 payload files; startup measurements are in
-[benchmarks](BENCHMARKS.md).
+byte-reproducible. On the published v0.2.0 release, the single-file installer
+is 41,398,476 bytes (about 41.4 MB) with 128 payload files; startup
+measurements are in [benchmarks](BENCHMARKS.md).
 
 The Windows CI job exercises the packaging path alongside the three-OS
 offline matrix. A build, fake backend, isolated wheel target or developer

@@ -1,37 +1,42 @@
 # Install ForgeAI — Experimental Preview
 
-**v0.2.0 — CyberForge Edition** is an unreleased release candidate. The
-[latest published prerelease](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
-is still v0.1.0; it offers a wheel and source with the earlier classic
-interface and manual Ollama setup. Use only the official repository and
-verified files. There is no ForgeAI PyPI or WinGet release.
+**v0.2.0 — CyberForge Edition** is published as an Experimental Preview
+GitHub prerelease: [release notes and downloads](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.2.0).
+It includes an unsigned Windows x64 installer, wheel, source archive and
+`SHA256SUMS.txt`. Genuine clean Windows interactive acceptance remains
+pending, so use it for supervised testing only. The earlier
+[v0.1.0 prerelease](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
+remains available. Use only the official repository and verified files.
+There is no ForgeAI PyPI or WinGet release.
 
-A v0.2.0 unsigned Windows x64 installer, wheel and source archive have been
-built and checked locally but are **not published**. Clean-Windows acceptance
-is still pending, so no v0.2.0 download, tag or release asset exists. The
-v0.2.0 candidate bundles the CyberForge interface as the default on compatible
-real TTYs and keeps the classic interface via `--ui classic`. Run it from a
-[source checkout](DEVELOPMENT_SETUP.md) or a locally built wheel; do not
-expect the superseded v0.1.1 installer to install v0.2.0. For validation on a
-clean computer, use the
+The Windows installer bundles CyberForge as the default on compatible real
+TTYs and keeps the classic interface via `--ui classic`. It needs no separate
+Python, uv, Git, OpenCode or development dependency installation to launch
+and chat; project commands and tests may need optional tools you install
+separately. Do not expect the superseded v0.1.1 installer to install v0.2.0.
+For validation on a clean computer, use the
 [clean Windows installation acceptance checklist](CLEAN_WINDOWS_ACCEPTANCE_CHECKLIST.md).
 
 ## Windows x64 installer
 
-1. Get `ForgeAI-Setup-v0.2.0-windows-x64.exe` (about 41.4 MB) and `SHA256SUMS.txt` from
-   the **same** [official release](https://github.com/vijayaragavan-dev/ForgeAI/releases)
-   when available. For a local candidate, use a build you trust and its
-   independently recorded SHA-256. In the download folder run:
+1. Get `ForgeAI-Setup-v0.2.0-windows-x64.exe` (41,398,476 bytes, about
+   41.4 MB) and `SHA256SUMS.txt` from the same
+   [official v0.2.0 release](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.2.0)
+   (direct asset:
+   <https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.2.0/ForgeAI-Setup-v0.2.0-windows-x64.exe>).
+   In the download folder run:
 
    ```powershell
    Get-FileHash -Algorithm SHA256 -LiteralPath .\ForgeAI-Setup-v0.2.0-windows-x64.exe
    ```
 
-   Compare **all 64 hexadecimal characters** with the trusted value. Stop if
-   the file, digest or release is missing, ambiguous or different. This is an
-   **unsigned** preview; a checksum alone cannot authenticate a publisher.
-   SmartScreen or organization policy may block the file. Do not disable
-   protections, unblock by script, elevate or bypass policy.
+   Compare **all 64 hexadecimal characters** with the installer's trusted
+   SHA-256 shown in `SHA256SUMS.txt` and the release notes:
+   `6bf2530f40f8ee4df52a91a7290fc53e984edad3a32512318f1435ac0fc498f7`.
+   Stop if the file, digest or release is missing, ambiguous or different.
+   This is an **unsigned** preview; a checksum alone cannot authenticate a
+   publisher. SmartScreen or organization policy may block the file. Do not
+   disable protections, unblock by script, elevate or bypass policy.
 2. Review the [runtime terms](../THIRD_PARTY_NOTICES.md#windows-native-components)
    before installing. Open the verified installer. Check the version, location,
    free space and any existing launcher. Keep the default folder or choose
@@ -57,16 +62,17 @@ The installer capture above shows the genuine v0.2.0 unsigned preflight with a
 registered v0.1.1 installation present; private path and size details are
 masked. The earlier v0.1.x capture remains at `installer.png` for history.
 Local packaging checks verified the embedded payload and a simulated Windows
-lifecycle, but not a genuine clean Windows installation.
+lifecycle, but not a genuine clean Windows installation. The published
+v0.2.0 prerelease is therefore experimental and still awaits genuine clean
+Windows x64 interactive acceptance.
 
 ### One-command Windows install
 
-After publication, paste the following **single PowerShell command** as a
-normal user. Read it first. It trusts the official repository's release
-metadata over HTTPS and checks the exact uploaded asset, URL, size and
-GitHub SHA-256 digest. It does not execute downloaded script text. It asks
-before downloading the binary and again before opening the installer.
-Until the release exists it must stop at the metadata request.
+Paste the following **single PowerShell command** as a normal user. Read it
+first. It trusts the official repository's release metadata over HTTPS and
+checks the exact uploaded asset, URL, size and GitHub SHA-256 digest. It does
+not execute downloaded script text. It asks before downloading the binary and
+again before opening the installer.
 
 ```powershell
 & {
@@ -178,7 +184,7 @@ download on Enter without changing model inventory or writing `setup.json`.
 
 ![No-project question answered by qwen3:1.7b in the frozen app](screenshots/cyberforge-chat.png)
 
-The captures above are genuine Windows 11 captures of the v0.2.0 candidate
+The captures above are genuine Windows 11 captures of the v0.2.0 release
 with isolated state and disposable synthetic projects. The welcome, chat and
 offline-recovery screens come from the frozen unsigned v0.2.0 executable. The
 offline screen used a controlled unavailable-server state; chat used the real
@@ -189,25 +195,23 @@ history and do not establish clean installation or fresh model pull evidence.
 ## From the published GitHub wheel
 
 For this route use **64-bit Python 3.12** and
-[uv](https://docs.astral.sh/uv/getting-started/installation/). For v0.1.0,
-start in a dedicated project directory and configure Ollama manually.
-A locally built v0.2.0 candidate wheel (`forgeai-0.2.0-py3-none-any.whl`) is
-not published; verify its full SHA-256 against the independently recorded
-local build value before installing it with the same `uv tool install`
-command. Do not treat a local candidate hash as publisher authentication.
-
-Download `forgeai-0.1.0-py3-none-any.whl` and `SHA256SUMS.txt` from the
-[v0.1.0 release](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0).
-Compare the **entire** SHA-256 to the wheel line in `SHA256SUMS.txt` and stop
-if it differs.
+[uv](https://docs.astral.sh/uv/getting-started/installation/). This is a
+separate path from the Windows installer; it is not a PyPI package. Download
+`forgeai-0.2.0-py3-none-any.whl` (223,526 bytes) and `SHA256SUMS.txt` from
+the [v0.2.0 prerelease](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.2.0).
+Compare the **entire** SHA-256 with the wheel line in `SHA256SUMS.txt` (or
+the published checksum
+`467dead272602c2cb61276cca4263d903c650d3e25240b111b9f5453a5ece751`) and stop
+if it differs. Linux and macOS live Ollama behavior is unverified; Windows
+11 x64 is the tested live platform.
 
 Windows PowerShell:
 
 ```powershell
-Invoke-WebRequest -Uri https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/forgeai-0.1.0-py3-none-any.whl -OutFile .\forgeai-0.1.0-py3-none-any.whl
-Invoke-WebRequest -Uri https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/SHA256SUMS.txt -OutFile .\SHA256SUMS.txt
-(Get-FileHash -Algorithm SHA256 .\forgeai-0.1.0-py3-none-any.whl).Hash.ToLower()
-uv tool install --python 3.12 .\forgeai-0.1.0-py3-none-any.whl
+Invoke-WebRequest -Uri https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.2.0/forgeai-0.2.0-py3-none-any.whl -OutFile .\forgeai-0.2.0-py3-none-any.whl
+Invoke-WebRequest -Uri https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.2.0/SHA256SUMS.txt -OutFile .\SHA256SUMS.txt
+(Get-FileHash -Algorithm SHA256 .\forgeai-0.2.0-py3-none-any.whl).Hash.ToLower()
+uv tool install --python 3.12 .\forgeai-0.2.0-py3-none-any.whl
 forgeai --version
 forgeai --help
 ```
@@ -215,10 +219,10 @@ forgeai --help
 Linux or macOS:
 
 ```sh
-curl -fLO https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/forgeai-0.1.0-py3-none-any.whl
-curl -fLO https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.1.0/SHA256SUMS.txt
-sha256sum forgeai-0.1.0-py3-none-any.whl    # macOS: shasum -a 256 forgeai-0.1.0-py3-none-any.whl
-uv tool install --python 3.12 ./forgeai-0.1.0-py3-none-any.whl
+curl -fLO https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.2.0/forgeai-0.2.0-py3-none-any.whl
+curl -fLO https://github.com/vijayaragavan-dev/ForgeAI/releases/download/v0.2.0/SHA256SUMS.txt
+sha256sum forgeai-0.2.0-py3-none-any.whl    # macOS: shasum -a 256 forgeai-0.2.0-py3-none-any.whl
+uv tool install --python 3.12 ./forgeai-0.2.0-py3-none-any.whl
 forgeai --version
 forgeai --help
 ```
@@ -229,7 +233,9 @@ download Python packages. Git is needed for Git tools. Ollama and its weights
 are separate. No service account, cloud API key or paid service is required.
 The local release validator also exercises clean install, the documented
 `--force` reinstall/upgrade command, version/help/non-TTY checks and uninstall
-in isolated temporary tool directories.
+in isolated temporary tool directories. The earlier
+[v0.1.0 release](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.1.0)
+remains available for its original wheel and manual Ollama setup.
 
 To install a different trusted wheel, verify its full SHA-256 against the
 checksum supplied with it or with your local build, then use the same
@@ -243,11 +249,11 @@ OneDrive checkout, set
 before the first uv command in each PowerShell session.
 
 ```sh
-git clone --branch v0.1.0 https://github.com/vijayaragavan-dev/ForgeAI.git
+git clone --branch v0.2.0 https://github.com/vijayaragavan-dev/ForgeAI.git
 cd ForgeAI
 uv sync --locked
 uv build
-uv tool install --python 3.12 ./dist/forgeai-0.1.0-py3-none-any.whl
+uv tool install --python 3.12 ./dist/forgeai-0.2.0-py3-none-any.whl
 forgeai --version
 forgeai --help
 ```
@@ -255,15 +261,12 @@ forgeai --help
 A local rebuild can have different bytes from the published wheel; use it only
 if you built or trust it. For development, use `uv run forgeai --help` in the
 checkout. The rest of this guide assumes the `forgeai` command is on your PATH.
-The unpublished v0.2.0 candidate has no tag yet: build it from a trusted
-release-branch checkout (`uv sync --locked`, `uv build`) or a verified local
-wheel; see [development setup](DEVELOPMENT_SETUP.md).
+See [development setup](DEVELOPMENT_SETUP.md) for source development details.
 
 ## Set up local inference
 
 **For v0.1.0 or v0.2.0 with a manually managed server.** With the Windows
-v0.2.0 installer candidate, follow [first launch](#first-launch-on-v020)
-instead.
+v0.2.0 installer, follow [first launch](#first-launch-on-v020) instead.
 
 Install [Ollama](https://ollama.com/download) if needed. Use one local server,
 bound to `127.0.0.1:11434`. Before starting it set `OLLAMA_NO_CLOUD=1`.
@@ -407,9 +410,9 @@ Check remaining backups and unrelated files yourself.
 
 A local simulated-backend check covered v0.1.1 installation, v0.2.0 upgrade,
 v0.2.0 repair, fresh v0.2.0 installation and removal with preserved user-data
-and model sentinels. It is not a genuine Windows installation; clean Windows
-x64 acceptance remains mandatory before publication. GPU, Linux and macOS
-live behavior remain unverified.
+and model sentinels. It is not a genuine Windows installation; genuine clean
+Windows x64 interactive acceptance remains pending for this experimental
+prerelease. GPU, Linux and macOS live behavior remain unverified.
 
 **Moving from v0.1.0 or v0.1.1.** Run `Get-Command forgeai -All` and
 `uv tool list`. The preview wheel and source checkout aren't managed Windows
@@ -428,7 +431,7 @@ verified local build), and substitute its actual path:
 
 ```sh
 uv tool list
-uv tool install --python 3.12 --force ./dist/forgeai-0.1.0-py3-none-any.whl
+uv tool install --python 3.12 --force ./forgeai-0.2.0-py3-none-any.whl
 forgeai --version
 forgeai doctor
 ```

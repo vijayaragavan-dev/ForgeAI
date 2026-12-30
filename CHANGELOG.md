@@ -4,15 +4,22 @@ All notable changes are recorded here. The project follows semantic versioning
 once releases are published; while unreleased, version numbers identify
 candidate snapshots only.
 
-## 0.2.0 — CyberForge Edition (unreleased release candidate)
+## 0.2.0 — CyberForge Edition (Experimental Preview, 2026-12-30)
 
-Experimental Preview release candidate. The latest published prerelease
-remains v0.1.0. The v0.1.1 Windows installer remains an unpublished
-candidate. Locally built v0.2.0 artifacts (unsigned Windows x64 installer,
-wheel, source archive) are staged for review only; no v0.2.0 tag, GitHub
-release, PyPI package or WinGet package exists. Genuine clean-Windows
-acceptance is still pending.
+Published as a GitHub prerelease on 2026-12-30 with an unsigned Windows x64
+installer, wheel, source archive and `SHA256SUMS.txt`. This is an
+Experimental Preview, not production-ready software; genuine clean Windows
+x64 interactive acceptance remains pending. The v0.1.1 Windows installer
+remains an unpublished, superseded candidate. No PyPI or WinGet package
+exists.
 
+- Published annotated tag `v0.2.0` (target commit
+  `ebe5df6cff728a9401e03e5d52084fd0b4a3f5ba`) and the
+  [ForgeAI v0.2.0 — CyberForge Edition prerelease](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.2.0)
+  after explicit owner authorization. All four assets were downloaded and
+  verified anonymously against their sizes, SHA-256 values and
+  `SHA256SUMS.txt`; the earlier v0.1.0 release and assets remain unchanged.
+  The README and release documentation were updated after publication.
 - Integrated the CyberForge Textual UI into the v0.2.0 engine and added the
   shared interactive controller used by both interfaces. CyberForge is the
   default on compatible real TTYs; `--ui classic` and `FORGEAI_UI=classic`
@@ -59,9 +66,9 @@ acceptance is still pending.
   create-app tasks, unsandboxed approved processes, unencrypted local history,
   unsigned installer and no GPU or Linux/macOS live verification.
 
-## 0.1.1 — Seamless Installation and Runtime Update (unreleased)
+## 0.1.1 — Seamless Installation and Runtime Update (unreleased, superseded)
 
-Experimental Preview. The latest published prerelease remains v0.1.0.
+Experimental Preview. Superseded by v0.2.0; never published.
 
 - Added an unsigned, per-user Windows x64 installer with a private runtime,
   disk and launcher checks, staged replacement, repair, shortcut, PATH and

@@ -220,8 +220,8 @@ sidebar shows `not read by UI` until then.
 
 This separation allowed the UI branch (base `4819d68`) to be combined with the
 engine v0.2.0 work (`ae323e6`) without moving engine authority into the
-renderer. The merge commit is `c3c6edf` on
-`release/v0.2.0-integration`; combined verification status, genuine captures
-and remaining release gates are recorded in [UI_PROGRESS.md](UI_PROGRESS.md)
-and [../UI_INTEGRATION.md](../UI_INTEGRATION.md). The original `main` remains
-at `ae323e6`, and nothing has been published.
+renderer. The merge commit is `c3c6edf`; combined verification status, genuine
+captures and remaining limitations are recorded in [UI_PROGRESS.md](UI_PROGRESS.md)
+and [../UI_INTEGRATION.md](../UI_INTEGRATION.md). At merge time `main` was at
+`ae323e6`; it was later fast-forwarded to `ebe5df6` and the v0.2.0
+Experimental Preview prerelease was published on 2026-12-30.

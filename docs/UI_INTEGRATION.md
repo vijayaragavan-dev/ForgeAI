@@ -1,7 +1,8 @@
 # Engine / CyberForge UI integration contract
 
-Status: **v0.2.0 CyberForge Edition, experimental integration candidate**
-(2026-12-30). `forgeai.tui.run_cyberforge` starts the Textual application.
+Status: **v0.2.0 CyberForge Edition, Experimental Preview published as a
+GitHub prerelease** (2026-12-30). `forgeai.tui.run_cyberforge` starts the
+Textual application.
 `CyberUI` adapts the shared controller to the event loop. The contract below
 applies to both the new interface and the classic fallback.
 
@@ -180,9 +181,12 @@ engine runs. The UI event loop must stay responsive:
   `textual>=8.2,<9` runtime dependency and its MIT-licensed transitive
   dependencies (`linkify-it-py` 2.2.3, `mdit-py-plugins` 0.8.0); the rest of
   the 42-package lock was unchanged.
-- v0.2.0 artifacts are staged separately from the protected v0.1.1 set.
-  Integration and local verification are complete; publication still needs
-  separate authorization and the remaining release gates below.
+- v0.2.0 artifacts were staged separately from the protected v0.1.1 set and
+  verified locally. After explicit owner authorization, PR #1 was merged,
+  `main` was fast-forwarded to `ebe5df6cff728a9401e03e5d52084fd0b4a3f5ba`,
+  annotated tag `v0.2.0` was created and the GitHub prerelease was published
+  with the four verified assets. Genuine clean Windows x64 interactive
+  acceptance remains pending and is disclosed in the prerelease.
 
 ## 7. Integration and release gate status
 
@@ -208,15 +212,17 @@ engine runs. The UI event loop must stay responsive:
 4. **Manual/live verification — Windows 11 x64 complete locally; other
    environments pending.** Frozen-app terminal and recovery checks and bounded
    local live checks completed; GPU, Linux and macOS coverage remain
-   unverified. The mandatory genuine clean Windows x64
-   install/fresh-model-pull acceptance remains pending; the simulated-backend
-   lifecycle check is not a substitute.
-5. **Publication boundary — observed.** At integration completion no push,
-   tag, GitHub release, PyPI/WinGet publication, paid service or public
-   announcement had been made. The branch was later pushed and PR #1 opened
-   for hosted verification and review; no tag, release, PyPI/WinGet
-   publication, merge or announcement has been made, and `main` was not
-   fast-forwarded while gates remain open.
+   unverified. The genuine clean Windows x64 install/fresh-model-pull
+   acceptance remains pending and is disclosed in the published Experimental
+   Preview; the simulated-backend lifecycle check is not a substitute.
+5. **Publication — completed 2026-12-30 under explicit owner authorization.**
+   PR #1 was merged, `main` was fast-forwarded to
+   `ebe5df6cff728a9401e03e5d52084fd0b4a3f5ba`, annotated tag `v0.2.0` was
+   pushed and the GitHub prerelease was published with four assets after
+   anonymous HTTPS download, size and SHA-256 verification. PyPI, WinGet,
+   paid services and public announcements were not performed. The v0.1.0
+   release/assets and protected v0.1.1 candidate artifacts were untouched;
+   genuine clean Windows x64 interactive acceptance remains an open limitation.
 
 ## 8. Verification and packaging evidence (2026-12-30)
 
@@ -230,10 +236,12 @@ engine runs. The UI event loop must stay responsive:
   calls, zero unnecessary calls or retries, zero security violations, one
   repair revision and one policy rejection, 19.608 s. Separate scripted
   variations **4/4** (`sequence`, `signed`, `context`, `prerequisite`).
-- **Temporary packaging:** a pre-merge combined wheel and sdist passed
+- **Packaging:** a pre-merge combined wheel and sdist passed
   `verify_release.py --directory` with 40 locked dependencies, isolated wheel
   origin, TUI import, stylesheet, console launcher, help, config and non-TTY
-  denial. Final candidate archives are rebuilt after the documentation commit.
+  denial. The published v0.2.0 wheel, source archive and installer were built
+  from the tagged release tree and verified locally and after publication;
+  documentation-only commits do not replace those release assets.
 - **Frozen Windows app:** PyInstaller 6.22.3 / CPython 3.12.16; installer
   about 41.4 MB, payload 128 files (about 51 MB uncompressed) with
   `cyberforge.tcss`, Textual data/metadata, `python312.dll` and all dependency
@@ -265,13 +273,14 @@ engine runs. The UI event loop must stay responsive:
 - **Startup (three-process medians on this host):** frozen `--version`
   1,465.7 ms; CLI import 1,416.6 ms; combined UI import 3,092.4 ms; classic
   UI import 1,790.2 ms. Local host load affects these figures.
-- **Blocked/remaining:** genuine clean Windows x64 interactive acceptance
-  with a fresh default-model download (Windows Sandbox executable absent;
-  Hyper-V VM query denied; WSL has only `docker-desktop`; no authorized clean
-  environment yet), Linux/macOS/GPU live verification, and explicit
-  publication authorization. Hosted CI passed all four jobs (Ubuntu, macOS,
-  Windows, Windows installer) on PR #1 and re-runs on the final branch tip.
-  AgentMemory server saves were not confirmed on
+- **Remaining:** genuine clean Windows x64 interactive acceptance with a
+  fresh default-model download (Windows Sandbox executable absent; Hyper-V VM
+  query denied; WSL has only `docker-desktop`; no authorized clean environment
+  yet), plus Linux/macOS/GPU live verification. Hosted CI passed all four jobs
+  (Ubuntu, macOS, Windows, Windows installer) on PR #1; final `main` CI status
+  is recorded in Actions and the external handoff. Publication completed
+  2026-12-30 as authorized; PyPI/WinGet/paid services/announcements were not
+  performed. AgentMemory server saves were not confirmed on
   `http://localhost:3111`; checkpoints were written to local fallback records
   that the server does not read. Git and tracked docs are authoritative.
 

@@ -1,8 +1,8 @@
 # CyberForge architecture
 
-This describes the integrated v0.2.0 candidate on
-`release/v0.2.0-integration` (merge `c3c6edf`, combining engine `ae323e6` and
-UI `8a799ed`). CyberForge is a presentation layer around the existing ForgeAI interactive
+This describes the integrated v0.2.0 CyberForge Edition release (merge
+`c3c6edf`, combining engine `ae323e6` and UI `8a799ed`; published as an
+Experimental Preview GitHub prerelease at `ebe5df6`). CyberForge is a presentation layer around the existing ForgeAI interactive
 controller. It has no engine authority: it receives the same public UI
 callbacks as `TerminalUI`, renders them honestly, and returns user input
 through those callbacks. This page describes how the pieces fit; the exact
@@ -181,7 +181,7 @@ Honesty rules enforced in widgets:
 - Runtime dependencies integrated for the UI:
   `textual>=8.2,<9`, which resolves to 8.2.8 in the 42-package `uv.lock` and
   installs MIT `linkify-it-py==2.2.3` and `mdit-py-plugins==0.8.0`. These
-  additions were accepted for the v0.2.0 candidate; no unrelated upgrades
+  additions were accepted for the v0.2.0 release; no unrelated upgrades
   were made. Their notices are included in source and frozen packages.
 - Hatchling wheel target `packages = ["src/forgeai"]` includes the TUI Python
   modules and `cyberforge.tcss`; the sdist include list adds

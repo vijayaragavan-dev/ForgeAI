@@ -9,9 +9,9 @@ local history databases, private source or logs.
 
 | Version | Status |
 |---|---|
-| 0.2.0 CyberForge Edition candidate | Unreleased release candidate; local unsigned installer built, clean Windows validation and publication pending; supervised use only |
+| 0.2.0 CyberForge Edition | Published Experimental Preview GitHub prerelease (2026-12-30); unsigned Windows installer; genuine clean Windows acceptance pending; supervised use only; security fixes are best effort with no SLA or bug bounty |
 | 0.1.1 Experimental Preview candidate | Superseded unreleased candidate; not published |
-| 0.1.0 Experimental Preview | Security fixes are best effort; no SLA or bug bounty |
+| 0.1.0 Experimental Preview | Published GitHub prerelease; security fixes are best effort; no SLA or bug bounty |
 | Earlier or pre-release snapshots | Unsupported |
 
 ## Reporting a vulnerability
@@ -65,11 +65,12 @@ coordinated before public disclosure.
 
 ## Installation trust
 
-The v0.2.0 Windows x64 installer candidate is **unsigned** and unpublished.
-No v0.2.0 asset, tag or GitHub release exists. Verify the exact asset and
-SHA-256 against trusted release metadata before launching. Do not bypass
-SmartScreen, execution policy or account permissions. The PowerShell install
-command trusts GitHub HTTPS and the official repository; a hash from the same
+The v0.2.0 Windows x64 installer is **unsigned** and published as an
+Experimental Preview GitHub prerelease. Verify the exact asset, size and
+SHA-256 against the [official v0.2.0 release](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.2.0)
+and its `SHA256SUMS.txt` before launching. Do not bypass SmartScreen,
+execution policy or account permissions. The PowerShell install command
+trusts GitHub HTTPS and the official repository; a hash from the same
 compromised source would not independently establish publisher identity.
 Ollama's separately approved Windows download requires the size and SHA-256
 published by the official `ollama/ollama` GitHub release and a valid Windows

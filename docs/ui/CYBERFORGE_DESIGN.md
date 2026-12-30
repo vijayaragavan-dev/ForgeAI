@@ -1,8 +1,8 @@
 # CyberForge — terminal UI redesign
 
 Status: design baseline authored for `feature/cyberforge-ui`; implemented and
-integrated into the unreleased v0.2.0 CyberForge Edition candidate (merge
-`c3c6edf` on `release/v0.2.0-integration`).
+integrated into the v0.2.0 CyberForge Edition release (merge `c3c6edf`),
+published as an Experimental Preview GitHub prerelease on 2026-12-30.
 Product: **ForgeAI** · Design system: **CyberForge** · Default theme: **CyberForge Copper**.
 Tagline: **Local intelligence. Your control.**
 Welcome headline: **What will you forge today?**

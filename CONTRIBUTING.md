@@ -8,11 +8,9 @@ The official repository is
 `https://github.com/vijayaragavan-dev/ForgeAI`. ForgeAI's original code is
 released under the [MIT License](LICENSE); third-party dependencies retain
 their own licenses (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
-The `v0.1.0` GitHub prerelease is published. `v0.1.1` (superseded Windows
-installer candidate) and `v0.2.0` (CyberForge Edition integration candidate,
-with a locally built unsigned Windows installer) are unpublished
-Experimental Preview candidates. No v0.2.0 or v0.1.1 PyPI, WinGet or GitHub
-release package is published.
+The `v0.2.0` CyberForge Edition and `v0.1.0` Experimental Preview GitHub
+prereleases are published. `v0.1.1` remains an unpublished, superseded Windows
+installer candidate. No ForgeAI PyPI or WinGet package is published.
 Do not submit proprietary or unauthorized code, and keep model weights, private
 files and secrets out of commits and artifacts.
 
@@ -100,7 +98,7 @@ version-verified locked dependencies from the current environment.
   (including forced reinstall/upgrade) on Windows, Linux and macOS, plus
   offline research tests and Windows installer verification, with pinned
   actions and read-only permissions. Check
-  [Actions](https://github.com/vijayaragavan-dev/ForgeAI/actions) for runs; the
-  v0.2.0 integration branch is pushed and PR #1 is open against `main`. Live
+  [Actions](https://github.com/vijayaragavan-dev/ForgeAI/actions) for runs;
+  v0.2.0 is merged on `main` and published as a GitHub prerelease. Live
   Ollama and console checks are separate; only Windows 11 x64 CPU has live
   evidence.

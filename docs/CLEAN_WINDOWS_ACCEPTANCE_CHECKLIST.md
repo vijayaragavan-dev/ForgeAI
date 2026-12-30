@@ -1,9 +1,11 @@
 # Clean Windows installation acceptance checklist
 
 Use this checklist on a **clean Windows x64 computer or disposable VM** to
-validate the unsigned v0.2.0 CyberForge Edition candidate before publication.
-Use a standard user account, keep security protections enabled, and do not
-publish or share private captures or logs.
+validate the published unsigned v0.2.0 CyberForge Edition Experimental Preview.
+Genuine clean Windows interactive acceptance remains pending despite the
+prerelease publication; a successful run would close that gap. Use a standard
+user account, keep security protections enabled, and do not publish or share
+private captures or logs.
 
 ## Before starting
 
@@ -14,8 +16,10 @@ publish or share private captures or logs.
       model weights. In a fresh PowerShell window, expect no results from:
       `Get-Command forgeai,python,uv,ollama -ErrorAction SilentlyContinue`
       and no files under `%USERPROFILE%\.ollama\models`.
-- [ ] Obtain `ForgeAI-Setup-v0.2.0-windows-x64.exe` and its trusted SHA-256
-      from the **same** private candidate handoff. Compare all 64 hex digits:
+- [ ] Obtain `ForgeAI-Setup-v0.2.0-windows-x64.exe` and `SHA256SUMS.txt` from
+      the official [v0.2.0 release](https://github.com/vijayaragavan-dev/ForgeAI/releases/tag/v0.2.0)
+      and compare all 64 hex digits with its published SHA-256
+      (`6bf2530f40f8ee4df52a91a7290fc53e984edad3a32512318f1435ac0fc498f7`):
 
       ```powershell
       Get-FileHash -Algorithm SHA256 -LiteralPath .\ForgeAI-Setup-v0.2.0-windows-x64.exe
