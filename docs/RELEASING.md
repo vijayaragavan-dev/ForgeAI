@@ -24,10 +24,10 @@ default and all approval/containment/hash/command constraints are unchanged.
 
 Local candidate artifacts under `dist/` (ignored, never committed) were built
 from the final reviewed tree: unsigned
-`ForgeAI-Setup-v0.2.0-windows-x64.exe` (41,397,978 bytes),
+`ForgeAI-Setup-v0.2.0-windows-x64.exe` (41,399,300 bytes),
 `forgeai-0.2.0-py3-none-any.whl` and `forgeai-0.2.0.tar.gz`, with a
 three-entry `SHA256SUMS.txt`. The installer embeds a verified payload (128
-files, 50,999,488 uncompressed bytes, PyInstaller 6.22.3, CPython 3.12.16)
+files, 51,001,199 uncompressed bytes, PyInstaller 6.22.3, CPython 3.12.16)
 containing `python312.dll`, `forgeai/tui/cyberforge.tcss`, Textual and all
 dependency license notices. Sizes and full SHA-256 values are recorded in the
 private release handoff, not tracked source. A rebuild invalidates earlier

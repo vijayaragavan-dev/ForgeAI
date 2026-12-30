@@ -194,7 +194,7 @@ and native notices, and checks the ZIP inside the installer against the manifest
 stage intended additions before running it. Rebuild all outputs together
 after changing bundled or packaged files. Binaries need not be
 byte-reproducible. On the integrated candidate, the single-file installer was
-41,397,978 bytes with 128 payload files; startup measurements are in
+41,399,300 bytes with 128 payload files; startup measurements are in
 [benchmarks](BENCHMARKS.md).
 
 The Windows CI job exercises the packaging path alongside the three-OS

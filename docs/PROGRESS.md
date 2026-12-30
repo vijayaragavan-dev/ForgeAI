@@ -36,8 +36,8 @@ v0.1.0.
   stylesheet, launcher, help, config and non-TTY checks with 40 locked
   dependencies.
 - Windows packaging and terminals: built unsigned
-  `ForgeAI-Setup-v0.2.0-windows-x64.exe` (41,397,978 bytes) with PyInstaller
-  6.22.3 carrying a verified 128-file payload (50,999,488 uncompressed bytes).
+  `ForgeAI-Setup-v0.2.0-windows-x64.exe` (41,399,300 bytes) with PyInstaller
+  6.22.3 carrying a verified 128-file payload (51,001,199 uncompressed bytes).
   The real frozen executable started/exited cleanly at 40, 60, 80, 100 and 120
   columns (40 in dedicated `conhost.exe` consoles because Windows Terminal
   enforces 46); verified ASCII at all five, classic `--ui classic`
