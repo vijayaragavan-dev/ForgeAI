@@ -26,6 +26,7 @@ dependencies = [
     "prompt-toolkit>=3.0.53",
     "pydantic>=2.14.4",
     "rich>=15.0.0",
+    "textual>=8.2,<9",
     "typer>=0.29.5",
 ]
 
@@ -56,7 +57,7 @@ packages = ["src/forgeai"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "src/forgeai/*.py", "tests/*.py", "scripts/*.py",
+    "src/forgeai/*.py", "src/forgeai/tui/**", "tests/*.py", "scripts/*.py",
     "README.md", "THIRD_PARTY_NOTICES.md", "docs/*.md", "docs/screenshots/*.png",
     "licenses/windows/LICENSE.*.txt",
     "SECURITY.md", "CHANGELOG.md", "CONTRIBUTING.md",

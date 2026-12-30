@@ -1,6 +1,7 @@
 """Terminal entry point."""
 
 import json
+import os
 import signal
 import sqlite3
 import sys
@@ -38,8 +39,19 @@ def root(
     show_version: bool = typer.Option(False, "--version"),
     no_color: bool = typer.Option(False, "--no-color"),
     workspace: Path | None = _workspace_option,
+    ui_mode: str | None = typer.Option(
+        None,
+        "--ui",
+        help="Interactive interface: cyberforge (default when supported) or classic.",
+    ),
 ):
     """ForgeAI — local coding assistance with explicit permissions."""
+    if ui_mode is not None:
+        try:
+            _ui_mode(ui_mode)
+        except Failure as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(2) from None
     if show_version:
         typer.echo(__version__)
         raise typer.Exit()
@@ -48,7 +60,9 @@ def root(
         ctx.call_on_close(lambda: _no_color.reset(token))
     if ctx.invoked_subcommand is None:
         if terminal():
-            interactive(True if no_color else None, workspace=workspace)
+            interactive(
+                True if no_color else None, workspace=workspace, ui_mode=ui_mode
+            )
         else:
             typer.echo(ctx.get_help())
 
@@ -167,8 +181,29 @@ def config():
     typer.echo(load(Path.cwd()).model_dump_json(indent=2))
 
 
+def _is_tty(stream):
+    try:
+        return bool(stream.isatty())
+    except (AttributeError, ValueError, OSError):
+        return False
+
+
+def _stdio_is_tty():
+    """Check real stdio TTYs, unwrapping Textual's stdout capture if active."""
+    out = sys.stdout
+    capture = False
+    if _is_tty(out):
+        try:
+            capture = out.fileno() == -1
+        except (AttributeError, ValueError, OSError):
+            capture = False
+    if capture:
+        out = sys.__stdout__
+    return _is_tty(sys.stdin) and _is_tty(out)
+
+
 def terminal():
-    return sys.stdin.isatty() and sys.stdout.isatty()
+    return _stdio_is_tty()
 
 
 def make_ui(plain=None):
@@ -344,19 +379,13 @@ def _cancel_on_sigint(ui):
                 pass
 
 
-def interactive(plain=None, workspace=None):
+def run_interactive(ui, *, workspace=None, app_version=None):
+    """Shared interactive controller for classic and CyberForge UIs."""
     from . import startup
-    from .ui import StatusInfo, TerminalUI
+    from .ui import StatusInfo
 
-    try:
-        pre_settings = load(None)
-    except Failure:
-        pre_settings = None
-    ui_plain = (
-        True if plain or (pre_settings is not None and not pre_settings.color) else None
-    )
-    ui = TerminalUI(plain=ui_plain)
-    app_version = __version__
+    if app_version is None:
+        app_version = __version__
     cwd = Path.cwd()
 
     explicit_repo = None
@@ -429,6 +458,14 @@ def interactive(plain=None, workspace=None):
         "detail": "",
     }
 
+    def publish_workspace():
+        hook = getattr(ui, "set_workspace", None)
+        if callable(hook):
+            try:
+                hook(str(repo.root) if repo is not None else None)
+            except Exception:  # noqa: BLE001 - presentation metadata only
+                return
+
     def refresh_runtime():
         try:
             caps = LocalModel(cfg).check()
@@ -470,6 +507,9 @@ def interactive(plain=None, workspace=None):
 
     def select_model(name):
         nonlocal cfg, session_model
+        allowed = getattr(ui, "can_select_model", None)
+        if callable(allowed) and not allowed(name):
+            return False
         root = repo.root if repo is not None else None
         try:
             candidate = load(root, model=name)
@@ -515,6 +555,7 @@ def interactive(plain=None, workspace=None):
         prior = ""
         prior_session = None
         ui.reset_cancel()
+        publish_workspace()
         if repo is not None:
             setup_state.remember_workspace(repo.root)
             ui.success(
@@ -578,6 +619,7 @@ def interactive(plain=None, workspace=None):
             prior = ""
 
     ui.set_status_provider(status_info)
+    publish_workspace()
     show_status(welcome=True)
     while True:
         try:
@@ -639,10 +681,14 @@ def interactive(plain=None, workspace=None):
                 elif command == "theme":
                     if not arg:
                         active = "plain" if ui.plain else ui.theme
-                        ui.info(
-                            f"Theme: {active}. Usage: /theme dark|light|plain. "
-                            "NO_COLOR, reduced color, TERM=dumb and non-TTY stay plain."
-                        )
+                        usage_hook = getattr(ui, "theme_usage", None)
+                        if callable(usage_hook):
+                            ui.info(usage_hook())
+                        else:
+                            ui.info(
+                                f"Theme: {active}. Usage: /theme dark|light|plain. "
+                                "NO_COLOR, reduced color, TERM=dumb and non-TTY stay plain."
+                            )
                         continue
                     ok, message = ui.set_theme(arg)
                     if ok:
@@ -810,6 +856,81 @@ def interactive(plain=None, workspace=None):
         except OSError:
             ui.end_stream()
             ui.error("Check workspace permissions, paths and local runtime.")
+
+
+def _real_tty():
+    """True only for real terminal streams, independent of test monkeypatches."""
+    return _stdio_is_tty()
+
+
+def _ui_mode(explicit=None):
+    """Resolve --ui / FORGEAI_UI to ``cyberforge``, ``classic`` or None."""
+    value = explicit if explicit is not None else os.environ.get("FORGEAI_UI", "")
+    chosen = str(value or "").strip().lower()
+    if chosen in ("cyberforge", "classic"):
+        return chosen
+    if explicit is not None:
+        raise Failure("Choose --ui cyberforge or classic.", 2)
+    return None
+
+
+def _tui_environment_allows():
+    from .ui import _env_flag
+
+    theme = os.environ.get("FORGEAI_THEME", "").strip().lower()
+    return not (
+        "NO_COLOR" in os.environ
+        or os.environ.get("TERM", "").strip().lower() == "dumb"
+        or _env_flag("FORGEAI_REDUCED_COLOR")
+        or theme == "plain"
+    )
+
+
+def _should_use_cyberforge(plain=None, pre_settings=None, explicit=None):
+    """Route capable real terminals to CyberForge; fall back to classic."""
+    mode = _ui_mode(explicit)
+    if mode == "classic":
+        return False
+    if plain or (pre_settings is not None and not pre_settings.color):
+        return False
+    if not _tui_environment_allows():
+        return False
+    if not _real_tty():
+        return False
+    try:
+        import textual  # noqa: F401
+    except Exception:  # noqa: BLE001 - fall back to the classic interface
+        return False
+    return True
+
+
+def interactive(plain=None, workspace=None, ui_mode=None):
+    from .ui import TerminalUI
+
+    try:
+        root = None
+        if workspace is None:
+            root = Workspace(Path.cwd()).root
+        elif str(workspace).strip().lower() not in ("none", "no-project", "off"):
+            root = Workspace(Path(workspace).expanduser()).root
+        pre_settings = load(root)
+    except (Failure, OSError):
+        try:
+            pre_settings = load(None)
+        except (Failure, OSError):
+            pre_settings = None
+    ui_plain = (
+        True if plain or (pre_settings is not None and not pre_settings.color) else None
+    )
+    if _should_use_cyberforge(ui_plain, pre_settings, explicit=ui_mode):
+        from .tui import run_cyberforge
+
+        code = run_cyberforge(workspace=workspace, app_version=__version__)
+        if code:
+            raise typer.Exit(code)
+        return
+    ui = TerminalUI(plain=ui_plain)
+    run_interactive(ui, workspace=workspace, app_version=__version__)
 
 
 @app.command()
